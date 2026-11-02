@@ -38,7 +38,6 @@ dependencies
 devDependencies
   @eslint/js@10.0.1
   @playwright/test@1.64.1
-  @testing-library/dom@10.4.1
   @testing-library/jest-dom@7.0.1
   @testing-library/react@16.3.3
   @testing-library/user-event@14.6.8
@@ -126,7 +125,7 @@ Run:
 
 ```bash
 npm_config_cache=/private/tmp/goldear-npm-cache npm install --save-exact react@19.3.1 react-dom@19.3.1 idb@8.0.4
-npm_config_cache=/private/tmp/goldear-npm-cache npm install --save-dev --save-exact @eslint/js@10.0.1 @playwright/test@1.64.1 @testing-library/dom@10.4.1 @testing-library/jest-dom@7.0.1 @testing-library/react@16.3.3 @testing-library/user-event@14.6.8 @types/react@19.3.0 @types/react-dom@19.3.0 @vitejs/plugin-react@6.1.2 @vitest/coverage-v8@5.0.5 eslint@10.14.0 fake-indexeddb@6.2.7 globals@17.14.0 jsdom@30.1.3 typescript@6.0.3 typescript-eslint@8.72.1 vite@8.3.5 vite-plugin-pwa@2.0.0 vitest@5.0.5
+npm_config_cache=/private/tmp/goldear-npm-cache npm install --save-dev --save-exact @eslint/js@10.0.1 @playwright/test@1.64.1 @testing-library/jest-dom@7.0.1 @testing-library/react@16.3.3 @testing-library/user-event@14.6.8 @types/react@19.3.0 @types/react-dom@19.3.0 @vitejs/plugin-react@6.1.2 @vitest/coverage-v8@5.0.5 eslint@10.14.0 fake-indexeddb@6.2.7 globals@17.14.0 jsdom@30.1.3 typescript@6.0.3 typescript-eslint@8.72.1 vite@8.3.5 vite-plugin-pwa@2.0.0 vitest@5.0.5
 ```
 
 Set these package scripts exactly:

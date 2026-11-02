@@ -155,3 +155,52 @@ vite v8.3.5 building client environment for production...
 found 0 vulnerabilities
 ```
 
+---
+
+## Task 1 Testing Library Peer Transitive Fix (2026-11-02)
+
+### Resolution
+
+`@testing-library/dom` is a peer dependency of `@testing-library/jest-dom@7.0.1` and `@testing-library/user-event@14.6.8`. We removed `@testing-library/dom` from the project’s direct dependencies and let npm 10 resolve it from peers; the resolved version is pinned in `package-lock.json`.
+
+### Strict Install + Resolution Proof
+
+_Commands:_
+
+- `npm_config_cache=/private/tmp/goldear-npm-cache npm ci`
+- `npm ls @testing-library/dom`
+
+_Output:_
+
+```
+added 511 packages, and audited 512 packages in 5s
+
+goldear@0.0.0 /Users/simon/playground/GoldEar
+├─┬ @testing-library/jest-dom@7.0.1
+│ └── @testing-library/dom@10.4.2
+├─┬ @testing-library/react@16.3.3
+│ └── @testing-library/dom@10.4.2 deduped
+└─┬ @testing-library/user-event@14.6.8
+  └── @testing-library/dom@10.4.2 deduped
+```
+
+### Verification
+
+_Commands:_
+
+- `npm run lint`
+- `npm test -- src/domain/music.test.ts`
+- `npm run build`
+- `npm audit --omit=dev`
+- `git diff --check`
+
+_Output (summary):_
+
+```
+lint ✅
+test ✅ (10 tests)
+build ✅
+audit --omit=dev ✅ (found 0 vulnerabilities)
+diff --check ✅
+```
+
