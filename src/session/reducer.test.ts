@@ -8,6 +8,30 @@ const question = { id: "q", correctAnswer: "3" } as QuestionV1;
 const awaiting = () => trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }) && trainingReducer(trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }), { type: "PLAYBACK_COMPLETED", now: 1000 });
 
 describe("trainingReducer", () => {
+  it("blocks interrupted preparation without inventing an attempt", () => {
+    const interrupted = trainingReducer(createTrainingState(session, 10), { type: "AUDIO_INTERRUPTED" });
+    expect(interrupted).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, question: null, pendingAttempt: null });
+    expect(trainingReducer(interrupted, { type: "AUDIO_INTERRUPTED" })).toBe(interrupted);
+  });
+  it.each(["persisting", "persistence-blocked"] as const)("preserves an included write interrupted during %s through failure and commit", (phase) => {
+    const answered = trainingReducer(awaiting(), { type: "ANSWER", answer: "3", now: 1200, feedbackPlans: [] });
+    const interrupted = trainingReducer({ ...answered, phase }, { type: "AUDIO_INTERRUPTED" });
+    expect(interrupted).toMatchObject({ phase, audioRecoveryRequired: true, responseStartedAt: null });
+    expect(interrupted.pendingAttempt).toBe(answered.pendingAttempt);
+    expect(trainingReducer(interrupted, { type: "AUDIO_INTERRUPTED" })).toBe(interrupted);
+    const failed = trainingReducer(interrupted, { type: "PERSIST_FAILED" });
+    expect(failed).toMatchObject({ phase: "persistence-blocked", audioRecoveryRequired: true });
+    const committed = trainingReducer(failed, { type: "PERSISTED" });
+    expect(committed).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1, pendingAttempt: null, question: null });
+    expect(trainingReducer(committed, { type: "PERSISTED" })).toBe(committed);
+  });
+  it("retires committed feedback on interruption without changing inclusion", () => {
+    const answered = trainingReducer(awaiting(), { type: "ANSWER", answer: "3", now: 1200, feedbackPlans: [] });
+    const feedback = trainingReducer(answered, { type: "PERSISTED" });
+    const interrupted = trainingReducer(feedback, { type: "AUDIO_INTERRUPTED" });
+    expect(interrupted).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1, pendingAttempt: null, question: null, responseStartedAt: null });
+    expect(trainingReducer(interrupted, { type: "AUDIO_INTERRUPTED" })).toBe(interrupted);
+  });
   it("retires a committed excluded question while preserving included feedback", () => {
     const interrupted = trainingReducer(awaiting(), { type: "AUDIO_INTERRUPTED" });
     const committed = trainingReducer(interrupted, { type: "PERSISTED" });

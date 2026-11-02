@@ -1504,3 +1504,156 @@ local route without calling `finishSession`.
 Already-issued DB operations may settle after exit/unmount, but their old lifecycle
 continuations do not dispatch. Broader cross-phase interruption and playback-error
 classification remain deferred by the Batch C1b scope.
+
+
+## Task 5 Batch C2a — interruption across preparation, persistence, and feedback
+
+Base: `87d5057f4ce6a46ea51ee12ce8d71f4b464ce4c2`. Scope: cross-phase audio
+interruption only. The pure reducer now owns `audioRecoveryRequired`; it survives
+included write failure/retry without changing the exact phase union or attempt
+schema. Interruption cancels and invalidates current audio/preparation immediately;
+issued attempt writes retain their lifecycle so they can settle exactly once.
+
+Preparing without a question blocks without an attempt. Deferred start and recovery
+share a session-creation promise, and a retired preparation continuation cannot
+play. Playing/awaiting-answer still save one excluded attempt. Interrupted included
+writes keep their identity/inclusion, count on commit, retire the question, and skip
+feedback. Persistence-blocked requires retry before recovery. Committed feedback
+retires without another write or count change. Explicit recovery either begins one
+new question or awaits fixed-quota `finishSession`, preserving C1 reservations.
+The recovery marker clears only on question start or successful recovery completion.
+
+Regression-first RED — `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+failed before production edits (Vitest exit 1):
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/reducer.test.ts (10 tests | 4 failed) 9ms
+   ❯ trainingReducer (10)
+     × blocks interrupted preparation without inventing an attempt 4ms
+     × preserves an included write interrupted during persisting through failure and commit 1ms
+     × preserves an included write interrupted during persistence-blocked through failure and commit 1ms
+     × retires committed feedback on interruption without changing inclusion 1ms
+ ❯ src/session/use-training-session.test.tsx (61 tests | 9 failed) 297ms
+   ❯ useTrainingSession (61)
+     × interrupts idle preparation and recovers exactly one question 9ms
+     × interrupts resume preparation and recovers exactly one question 1ms
+     × interrupts createSession preparation and recovers exactly one question 1ms
+     × interrupts an in-flight included write on success without replacing it 2ms
+     × interrupts an in-flight included write on failure without replacing it 2ms
+     × keeps storage retry first after interrupting a blocked included attempt 1ms
+     × keeps storage retry first after interrupting a blocked excluded attempt 4ms
+     × skips interrupted non-final feedback and recovers without another write 1ms
+     × skips interrupted fixed-final feedback and recovers without another write 1ms
+
+Test Files  2 failed (2)
+      Tests  13 failed | 58 passed (71)
+   Start at  19:34:31
+   Duration  835ms (environment 55%, tests 25%, setup 10%, transform 7%, import 2%)
+```
+
+All 58 prior focused tests passed. The 13 failures reproduce missing cancellation
+and state transitions in idle/deferred preparation, in-flight included persistence,
+included/excluded blocked persistence, and committed feedback. They also pin exact
+attempt identity, pending recovery rejection, and recovery routing.
+
+First GREEN — the same focused command exited 0: 2 files / 71 tests at 19:35:01.
+Two further cases were added after that GREEN as supplementary coverage, not
+claimed RED: shared deferred creation with repeated interruption during recovery,
+and fixed-quota recovery after included commit with resume/finish failures.
+Final focused GREEN (exit 0):
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ Test Files  2 passed (2)
+      Tests  73 passed (73)
+   Start at  19:35:44
+   Duration  888ms (environment 54%, tests 29%, setup 10%, transform 4%, import 2%)
+```
+`npm test -- src/audio/audio-engine.test.ts` — exit 0
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:36:05
+   Duration  1.47s (environment 61%, tests 31%, setup 6%, transform 1%)
+```
+
+`npm test` — exit 0
+
+```text
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  12 passed (12)
+      Tests  138 passed (138)
+   Start at  19:36:05
+   Duration  1.58s (environment 76%, setup 14%, tests 8%, transform 1%, import 1%)
+```
+
+`npm run lint` — exit 0
+
+```text
+> goldear@0.0.0 lint
+> eslint .
+```
+
+`npm run build` — exit 0
+
+```text
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 89ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+npm notice
+npm notice New major version of npm available! 10.9.8 -> 12.2.1
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+npm notice To update run: npm install -g npm@12.2.1
+npm notice
+```
+
+`git diff --check` — exit 0, no output (checked after this evidence update).
+
+Final counts: focused 2 files / 73 tests, AudioEngine 1 file / 12 tests, full
+12 files / 138 tests. All 123 prior tests remain passing; 15 cases added.
+No C2a blocker found. Already-issued DB operations can settle after audio
+interruption; exit/unmount still invalidate their continuations. Playback error
+classification outside AudioContext interruption remains deferred. No AudioEngine,
+UI, PWA, dependency, schema, interval, or resource changes in this batch.

@@ -17,6 +17,132 @@ function deps() {
 
 describe("useTrainingSession", () => {
   afterEach(() => vi.restoreAllMocks());
+  it("shares deferred session creation with recovery and retires a second interruption", async () => {
+    const f = deps(); const create = deferred<void>(); const resume = deferred<void>();
+    f.db.createSession.mockReturnValueOnce(create.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    let started!: Promise<void>; act(() => { started = result.current.start(); });
+    f.audio.currentState.mockReturnValue("interrupted"); await act(async () => { for (const listener of f.stateListeners) listener(); });
+    f.audio.currentState.mockReturnValue("running");
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(f.db.createSession).toHaveBeenCalledOnce();
+    f.audio.currentState.mockReturnValue("interrupted");
+    act(() => { for (const listener of f.stateListeners) { listener(); listener(); } });
+    expect(f.audio.cancel).toHaveBeenCalledTimes(2);
+    await act(async () => { create.resolve(); await started; await recovery; });
+    expect(f.generator.next).not.toHaveBeenCalled(); expect(f.audio.play).not.toHaveBeenCalled();
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, pendingAttempt: null });
+    f.audio.resumeFromUserGesture.mockReturnValueOnce(resume.promise);
+    act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    f.audio.currentState.mockReturnValue("interrupted");
+    act(() => { for (const listener of f.stateListeners) { listener(); listener(); } });
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { resume.resolve(); await recovery; });
+    expect(f.generator.next).not.toHaveBeenCalled(); expect(f.audio.cancel).toHaveBeenCalledTimes(3);
+    await act(() => result.current.resumeAudioFromUserGesture());
+    expect(f.db.createSession).toHaveBeenCalledOnce(); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+  });
+  it("retains final recovery after resume and finish failures, then completes the interrupted included quota", async () => {
+    const f = deps(); (f.deps as { questionCount: number }).questionCount = 1;
+    const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let answered!: Promise<void>; act(() => { answered = result.current.answer(3); });
+    f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); });
+    await act(async () => { write.resolve(); await answered; });
+    f.audio.resumeFromUserGesture.mockRejectedValueOnce(new Error("resume-failed"));
+    await act(async () => { await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-failed"); });
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1 });
+    f.audio.currentState.mockReturnValue("running"); f.db.finishSession.mockRejectedValueOnce(new Error("finish-failed"));
+    await act(async () => { await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("finish-failed"); });
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1 });
+    await act(() => result.current.resumeAudioFromUserGesture());
+    expect(result.current.state).toMatchObject({ phase: "completed", audioRecoveryRequired: false, includedCount: 1 });
+    expect(f.db.finishSession).toHaveBeenCalledTimes(2); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+    const cancels = f.audio.cancel.mock.calls.length;
+    await act(async () => { f.audio.currentState.mockReturnValue("closed"); for (const listener of f.stateListeners) listener(); });
+    expect(f.audio.cancel).toHaveBeenCalledTimes(cancels); expect(result.current.state.phase).toBe("completed");
+  });
+  it.each(["idle", "resume", "createSession"] as const)("interrupts %s preparation and recovers exactly one question", async (boundary) => {
+    const f = deps(); const pending = deferred<void>();
+    if (boundary === "resume") { f.audio.currentState.mockReturnValue("suspended"); f.audio.resumeFromUserGesture.mockReturnValueOnce(pending.promise); }
+    if (boundary === "createSession") f.db.createSession.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    let started: Promise<void> = Promise.resolve();
+    if (boundary !== "idle") act(() => { started = result.current.start(); });
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); document.dispatchEvent(new Event("visibilitychange")); });
+    expect(f.audio.cancel).toHaveBeenCalledOnce();
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, pendingAttempt: null, question: null });
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); await started; });
+    expect(f.generator.next).not.toHaveBeenCalled(); expect(f.audio.play).not.toHaveBeenCalled(); expect(f.db.saveAttempt).not.toHaveBeenCalled();
+    await act(() => result.current.resumeAudioFromUserGesture());
+    expect(f.db.createSession).toHaveBeenCalledOnce(); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+    expect(result.current.state).toMatchObject({ phase: "awaiting-answer", audioRecoveryRequired: false });
+  });
+  it.each(["success", "failure"] as const)("interrupts an in-flight included write on %s without replacing it", async (outcome) => {
+    const f = deps(); const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let answered!: Promise<void>; act(() => { answered = result.current.answer(2); });
+    const pending = result.current.state.pendingAttempt;
+    f.audio.currentState.mockReturnValue("interrupted");
+    act(() => { for (const listener of f.stateListeners) { listener(); listener(); } });
+    expect(f.audio.cancel).toHaveBeenCalledOnce(); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    expect(result.current.state).toMatchObject({ phase: "persisting", audioRecoveryRequired: true, includedCount: 0, responseStartedAt: null });
+    expect(result.current.state.pendingAttempt).toBe(pending);
+    await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed");
+    await act(async () => { if (outcome === "success") write.resolve(); else write.reject(new Error("write-failed")); await answered; });
+    if (outcome === "failure") {
+      expect(result.current.state).toMatchObject({ phase: "persistence-blocked", audioRecoveryRequired: true, includedCount: 0 });
+      await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed");
+      await act(() => result.current.retryPersistence());
+      expect(f.db.saveAttempt.mock.calls[1]![0]).toBe(pending);
+    }
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1, question: null, pendingAttempt: null });
+    expect(pending).toMatchObject({ inclusion: "included", userAnswer: "2" });
+    expect(f.db.saveAttempt).toHaveBeenCalledTimes(outcome === "success" ? 1 : 2);
+  });
+  it.each(["included", "excluded"] as const)("keeps storage retry first after interrupting a blocked %s attempt", async (inclusion) => {
+    const f = deps(); f.db.saveAttempt.mockRejectedValueOnce(new Error("disk"));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    if (inclusion === "included") await act(() => result.current.answer(3));
+    else { f.audio.currentState.mockReturnValue("interrupted"); await act(async () => { for (const listener of f.stateListeners) listener(); }); }
+    const pending = result.current.state.pendingAttempt; const cancels = f.audio.cancel.mock.calls.length;
+    f.audio.currentState.mockReturnValue("suspended");
+    await act(async () => { for (const listener of f.stateListeners) { listener(); listener(); } });
+    expect(f.audio.cancel).toHaveBeenCalledTimes(cancels + (inclusion === "included" ? 1 : 0));
+    expect(result.current.state).toMatchObject({ phase: "persistence-blocked", audioRecoveryRequired: true, pendingAttempt: pending });
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed");
+    await act(() => result.current.retryPersistence());
+    expect(f.db.saveAttempt.mock.calls[1]![0]).toBe(pending);
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, pendingAttempt: null, question: null, includedCount: inclusion === "included" ? 1 : 0 });
+  });
+  it.each(["non-final", "fixed-final"] as const)("skips interrupted %s feedback and recovers without another write", async (kind) => {
+    const f = deps(); if (kind === "fixed-final") (f.deps as { questionCount: number }).questionCount = 1;
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-after-feedback" });
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(2));
+    const committed = f.db.saveAttempt.mock.calls[0]![0];
+    f.audio.currentState.mockReturnValue("interrupted");
+    await act(async () => { for (const listener of f.stateListeners) { listener(); listener(); } });
+    expect(f.audio.cancel).toHaveBeenCalledOnce(); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    expect(committed.inclusion).toBe("included");
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, includedCount: 1, pendingAttempt: null, question: null });
+    f.audio.currentState.mockReturnValue("running");
+    const finish = deferred<void>(); if (kind === "fixed-final") f.db.finishSession.mockReturnValue(finish.promise);
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    if (kind === "fixed-final") {
+      await waitFor(() => expect(f.db.finishSession).toHaveBeenCalledOnce());
+      expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true });
+      await expect(result.current.exit()).rejects.toThrow("completion-in-progress");
+      await act(async () => { finish.resolve(); await recovery; });
+      expect(result.current.state).toMatchObject({ phase: "completed", audioRecoveryRequired: false });
+    } else { await act(() => recovery); expect(result.current.state).toMatchObject({ phase: "awaiting-answer", audioRecoveryRequired: false, question: { id: "q-after-feedback" } }); }
+    expect(f.generator.next).toHaveBeenCalledTimes(kind === "fixed-final" ? 1 : 2);
+    expect(f.audio.play).toHaveBeenCalledTimes(kind === "fixed-final" ? 1 : 2); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+  });
   it.each(["included", "excluded"] as const)("reserves a deferred %s retry, preserves identity, and releases a failed reservation", async (inclusion) => {
     const f = deps(); const retry = deferred<void>();
     f.db.saveAttempt.mockRejectedValueOnce(new Error("initial-write")).mockReturnValueOnce(retry.promise);
