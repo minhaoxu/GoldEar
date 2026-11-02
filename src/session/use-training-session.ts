@@ -24,6 +24,7 @@ export function useTrainingSession(deps: Deps) {
   const retrying = useRef(false);
   const completing = useRef(false);
   const exiting = useRef(false);
+  const persistence = useRef<{ attempt: NonNullable<typeof state.pendingAttempt>; promise: Promise<void> } | null>(null);
   const mounted = useRef(true);
   const lifecycleGeneration = useRef(0);
   const playbackGeneration = useRef(0);
@@ -41,11 +42,22 @@ export function useTrainingSession(deps: Deps) {
   const save = useCallback(async (attempt: NonNullable<typeof state.pendingAttempt>) => {
     const lifecycle = lifecycleGeneration.current;
     if (!isCurrent(lifecycle) || exiting.current) return;
+    const operation = {
+      attempt,
+      promise: (async () => {
+        try {
+          await deps.db.saveAttempt(attempt);
+          if (isCurrent(lifecycle)) transition({ type: "PERSISTED" });
+        } catch {
+          if (isCurrent(lifecycle)) transition({ type: "PERSIST_FAILED" });
+        }
+      })(),
+    };
+    persistence.current = operation;
     try {
-      await deps.db.saveAttempt(attempt);
-      if (isCurrent(lifecycle)) transition({ type: "PERSISTED" });
-    } catch {
-      if (isCurrent(lifecycle)) transition({ type: "PERSIST_FAILED" });
+      await operation.promise;
+    } finally {
+      if (persistence.current === operation) persistence.current = null;
     }
   }, [deps.db, isCurrent, transition]);
   const interrupt = useCallback(async (alreadyCancelled = false) => {
@@ -113,6 +125,7 @@ export function useTrainingSession(deps: Deps) {
       retrying.current = false;
       completing.current = false;
       exiting.current = false;
+      persistence.current = null;
       document.removeEventListener("visibilitychange", visibility);
       unsubscribe();
       deps.audio.cancel();
@@ -246,16 +259,25 @@ export function useTrainingSession(deps: Deps) {
     if (completing.current) throw new Error("completion-in-progress");
     completing.current = true;
     exiting.current = true;
-    // Retire prior start, recovery, persistence, and playback continuations.
-    const lifecycle = ++lifecycleGeneration.current;
+    const beforeExit = stateRef.current;
+    const pendingWrite = (beforeExit.phase === "persisting" || beforeExit.phase === "audio-blocked")
+      && persistence.current?.attempt.id === beforeExit.pendingAttempt?.id ? persistence.current : null;
+    // Preserve an initial write's continuation until its outcome is accounted for.
+    // A retry from persistence-blocked still belongs to the retired lifecycle.
+    let lifecycle = pendingWrite ? lifecycleGeneration.current : ++lifecycleGeneration.current;
     starting.current = false;
     recovering.current = false;
     interrupting.current = false;
     retrying.current = false;
-    const current = stateRef.current;
-    const shouldFinish = current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
     try {
       cancelPlayback();
+      if (pendingWrite) {
+        await pendingWrite.promise;
+        if (!isCurrent(lifecycle)) return;
+        lifecycle = ++lifecycleGeneration.current;
+      }
+      const current = stateRef.current;
+      const shouldFinish = current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
       if (shouldFinish) await deps.db.finishSession(deps.session.id, deps.now());
       if (isCurrent(lifecycle)) transition({ type: "EXIT" });
     } finally {

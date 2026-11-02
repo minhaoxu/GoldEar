@@ -1946,3 +1946,226 @@ Final counts: focused 2 files / 89 tests; AudioEngine 1 file / 12 tests; full
 build exit 0. No C2b blocker found. Already-issued DB writes can still settle
 after interruption; the existing exit/unmount continuation guards remain intact.
 No AudioEngine, sample-loader, UI, dependency, schema, PWA, or resource edits.
+
+
+## Task 5 final review fix — reconcile persistence before exit finalization
+
+Base: `5550c0e596c8476736bea2829a577b81ac428ad0`. Scope: exit begun during an
+initial included/excluded write must account for that already-issued operation
+before deciding whether to finish the session. The prior exit generation bump
+discarded its outcome and could strand local persistence after finish failure.
+
+Six parameterized cases were added before production edits: included/excluded
+save success followed by finish failure and a successful second exit; included/
+excluded save failure without DB finalization; included/excluded unmount while
+exit waits for persistence.
+
+Genuine pre-production RED —
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`,
+exit 1:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/use-training-session.test.tsx (84 tests | 6 failed) 779ms
+   ❯ useTrainingSession (84)
+     × reconciles the existing included write before unlimited exit and retains accounted state after finish failure 14ms
+     × reconciles the existing excluded write before unlimited exit and retains accounted state after finish failure 4ms
+     × reconciles failed included write before local exit without finishing the DB session 2ms
+     × reconciles failed excluded write before local exit without finishing the DB session 1ms
+     × unmount invalidates persistence and exit while waiting for a included write 2ms
+     × unmount invalidates persistence and exit while waiting for a excluded write 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > reconciles the existing included write before unlimited exit and retains accounted state after finish failure
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > reconciles the existing excluded write before unlimited exit and retains accounted state after finish failure
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/session/use-training-session.test.tsx:52:37
+     50|     const accountedState = result.current.state;
+     51|     await act(async () => { finish.reject(new Error("finish-failed"));…
+     52|     expect(finishCallsBeforeCommit).toBe(0); expect(await exited).toBe…
+       |                                     ^
+     53|     expect(accountedState).toMatchObject({ phase: accountedPhase, incl…
+     54|     expect(result.current.state).toEqual(accountedState);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > reconciles failed included write before local exit without finishing the DB session
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > reconciles failed excluded write before local exit without finishing the DB session
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/session/use-training-session.test.tsx:76:32
+     74|     const settledBeforeWrite = settled;
+     75|     await act(async () => { write.reject(new Error("write-failed")); a…
+     76|     expect(settledBeforeWrite).toBe(false); expect(f.db.finishSession)…
+       |                                ^
+     77|     expect(reduce.mock.calls.filter(([, action]) => action.type === "P…
+     78|     const exitStates = reduce.mock.calls.filter(([, action]) => action…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > unmount invalidates persistence and exit while waiting for a included write
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > unmount invalidates persistence and exit while waiting for a excluded write
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      "session-1",
+      1000,
+    ]
+
+
+Number of calls: 1
+
+ ❯ src/session/use-training-session.test.tsx:95:75
+     93|     unmount(); const reduce = vi.spyOn(reducerModule, "trainingReducer…
+     94|     await act(async () => { write.resolve(); await answered; await exi…
+     95|     expect(reduce).not.toHaveBeenCalled(); expect(f.db.finishSession).…
+       |                                                                           ^
+     96|   });
+     97|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  6 failed | 89 passed (95)
+   Start at  19:45:08
+   Duration  1.55s (environment 48%, tests 36%, setup 10%, transform 4%, import 1%)
+```
+
+All six failures were expected: finish was issued before save committed, local
+exit settled before a failed write, and finish was issued even when unmounted
+while persistence was outstanding. All 89 prior focused tests passed. The first
+implementation still failed these six cases because React's pure reducer creates
+equivalent pending snapshots with different object references. The operation ref
+now matches the pending logical attempt ID while retaining the exact issued
+attempt and its Promise. Initial-submit assertions compare immutable attempt data;
+existing retry reference-identity assertions remain intact.
+
+The hook tracks the issued write until its persistence transition settles. Exit
+reserves and cancels/invalidate audio immediately, but retains that initial write's
+lifecycle until reconciliation. The exit then advances lifecycle and reads the
+accounted state before deciding to finish. On successful save and failed finish,
+included state remains accounted feedback (includedCount 1), while excluded state
+remains audio-blocked with its question/pending attempt retired. Another exit can
+finish without another save. Save failure transitions through persistence-blocked
+and then completes local exit without finishSession; the DB session remains
+unfinished. This preserves the existing local-exit policy for blocked writes.
+
+While exit waits, start is a no-op and answer/replay/next/retry/resume reject with
+their existing not-allowed errors. Duplicate exit rejects completion-in-progress.
+Unmount invalidates both the write and exit continuations. A retry already in
+flight from persistence-blocked retains the existing behavior: local exit leaves
+the session unfinished and ignores the late retry continuation.
+
+Final GREEN — `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`, exit 0:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  95 passed (95)
+   Start at  19:45:42
+   Duration  1.39s (tests 49%, environment 38%, setup 7%, transform 4%, import 2%)
+```
+
+Final GREEN — `npm test -- src/audio/audio-engine.test.ts`, exit 0:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:46:00
+   Duration  1.65s (environment 59%, tests 27%, setup 12%, transform 1%)
+```
+
+Final GREEN — `npm test`, exit 0:
+
+```text
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  12 passed (12)
+      Tests  160 passed (160)
+   Start at  19:46:00
+   Duration  2.01s (environment 74%, setup 15%, tests 9%, transform 1%, import 1%, worker 1%)
+```
+
+Final GREEN — `npm run lint`, exit 0:
+
+```text
+> goldear@0.0.0 lint
+> eslint .
+```
+
+Final GREEN — `npm run build`, exit 0:
+
+```text
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 178ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
+`git diff --check` — exit 0, no output; checked after recording this evidence.
+
+Final counts: focused 2 files / 95 tests; AudioEngine 1 file / 12 tests; full
+12 files / 160 tests. All 154 prior tests preserved; 6 new cases. Lint/build pass.
+Public API, reducer purity, phase union, and C1/C2 behavior are preserved. No
+AudioEngine, UI, dependency, schema, or resource changes. No blocker found.
+Already-issued writes still cannot be aborted on unmount; their outcomes do not
+dispatch after unmount. This fix does not expand retry-from-blocked exit semantics.

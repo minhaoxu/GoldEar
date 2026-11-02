@@ -18,6 +18,83 @@ function deps() {
 describe("useTrainingSession", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it.each(["included", "excluded"] as const)("reconciles the existing %s write before unlimited exit and retains accounted state after finish failure", async (inclusion) => {
+    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+    const write = deferred<void>(); const finish = deferred<void>();
+    f.db.saveAttempt.mockReturnValueOnce(write.promise);
+    f.db.finishSession.mockReturnValueOnce(finish.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let answered: Promise<void> = Promise.resolve();
+    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
+    const pending = result.current.state.pendingAttempt;
+    const phase = inclusion === "included" ? "persisting" : "audio-blocked";
+    expect(result.current.state.phase).toBe(phase); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    const cancels = f.audio.cancel.mock.calls.length;
+    let exited!: Promise<string | null>;
+    act(() => { exited = result.current.exit().then(() => null, (error: Error) => error.message); });
+    expect(f.audio.cancel).toHaveBeenCalledTimes(cancels + 1);
+    const finishCallsBeforeCommit = f.db.finishSession.mock.calls.length;
+    await act(async () => {
+      await result.current.start();
+      await expect(result.current.answer(3)).rejects.toThrow("answer-not-allowed");
+      await expect(result.current.replayCue()).rejects.toThrow("replay-not-allowed");
+      await expect(result.current.next()).rejects.toThrow("next-not-allowed");
+      await expect(result.current.retryPersistence()).rejects.toThrow("retry-not-allowed");
+      await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed");
+      await expect(result.current.exit()).rejects.toThrow("completion-in-progress");
+      write.resolve(); await answered;
+    });
+    await waitFor(() => expect(f.db.finishSession).toHaveBeenCalledOnce());
+    const accountedPhase = inclusion === "included" ? "feedback" : "audio-blocked";
+    const accountedState = result.current.state;
+    await act(async () => { finish.reject(new Error("finish-failed")); await exited; });
+    expect(finishCallsBeforeCommit).toBe(0); expect(await exited).toBe("finish-failed");
+    expect(accountedState).toMatchObject({ phase: accountedPhase, includedCount: inclusion === "included" ? 1 : 0, pendingAttempt: inclusion === "included" ? pending : null });
+    expect(result.current.state).toEqual(accountedState);
+    if (inclusion === "excluded") expect(result.current.state.question).toBeNull();
+    expect(f.db.saveAttempt.mock.calls[0]![0]).toStrictEqual(pending);
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    await act(() => result.current.exit());
+    expect(result.current.state.phase).toBe("completed"); expect(f.db.finishSession).toHaveBeenCalledTimes(2);
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce(); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+  });
+  it.each(["included", "excluded"] as const)("reconciles failed %s write before local exit without finishing the DB session", async (inclusion) => {
+    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+    const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let answered: Promise<void> = Promise.resolve();
+    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
+    const pending = result.current.state.pendingAttempt;
+    const reduce = vi.spyOn(reducerModule, "trainingReducer");
+    let exited!: Promise<void>; let settled = false;
+    act(() => { exited = result.current.exit().then(() => { settled = true; }); });
+    await act(async () => { await Promise.resolve(); });
+    const settledBeforeWrite = settled;
+    await act(async () => { write.reject(new Error("write-failed")); await answered; await exited; });
+    expect(settledBeforeWrite).toBe(false); expect(f.db.finishSession).not.toHaveBeenCalled();
+    expect(reduce.mock.calls.filter(([, action]) => action.type === "PERSIST_FAILED")).toHaveLength(2);
+    const exitStates = reduce.mock.calls.filter(([, action]) => action.type === "EXIT").map(([state]) => state);
+    expect(exitStates).toHaveLength(2);
+    for (const state of exitStates) expect(state).toMatchObject({ phase: "persistence-blocked", includedCount: 0, pendingAttempt: pending });
+    expect(result.current.state).toMatchObject({ phase: "completed", includedCount: 0 });
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce(); expect(f.db.saveAttempt.mock.calls[0]![0]).toStrictEqual(pending);
+    await act(() => result.current.exit()); expect(f.db.finishSession).not.toHaveBeenCalled();
+  });
+  it.each(["included", "excluded"] as const)("unmount invalidates persistence and exit while waiting for a %s write", async (inclusion) => {
+    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+    const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
+    const { result, unmount } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let answered: Promise<void> = Promise.resolve();
+    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
+    let exited!: Promise<void>; act(() => { exited = result.current.exit(); });
+    unmount(); const reduce = vi.spyOn(reducerModule, "trainingReducer");
+    await act(async () => { write.resolve(); await answered; await exited; });
+    expect(reduce).not.toHaveBeenCalled(); expect(f.db.finishSession).not.toHaveBeenCalled(); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+  });
+
   it.each(["start", "next"] as const)("propagates %s sample failure and explicitly recovers to one fresh question", async (operation) => {
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     const f = deps();
