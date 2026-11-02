@@ -91,9 +91,9 @@ src/ui/TrainingScreen.tsx          listen, answer, persist, feedback flow
 src/ui/MinimumStats.tsx            saved count and exact-fingerprint result
 src/ui/SettingsScreen.tsx          storage and audio diagnostics
 src/test/setup.ts                  DOM and fake IndexedDB setup
-scripts/generate-smoke-sample.mjs  deterministic WAV fixture generator
+scripts/generate-demo-piano-subset.mjs  demo subset materialization script
 scripts/generate-icons.mjs         deterministic local PNG icon generator
-public/audio/piano-demo/          generated decode/cache demo piano subset
+public/audio/piano-demo/           generated decode/cache demo piano subset
 e2e/gate-1.spec.ts                 browser vertical-slice checks
 docs/verification/gate-1.md        RED/GREEN evidence and human checklist
 ```

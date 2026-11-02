@@ -4,7 +4,7 @@
 
 **Goal:** Extend the approved Gate 1 vertical slice into the complete Golden Ear MVP with interval training, approved piano samples, detailed exact-configuration statistics, JSON export, offline PWA behavior, and a production-ready CloudBase build.
 
-**Architecture:** Preserve the Gate 1 pure-domain → generator → AudioPlan → reducer → IndexedDB flow. Task 1 is a pre-Goal asset audit needed to finish the Approved Baseline; Tasks 2–10 add interval and sample-instrument variants after Human Gate 1, compute all statistics from raw attempts, and keep deployment static. The plan ends at Human Gate 2 before production deployment.
+**Architecture:** Preserve the Gate 1 pure-domain → generator → AudioPlan → reducer → IndexedDB flow. Task 1 establishes the piano Demo Baseline; Tasks 2–10 implement interval training and the single piano sample path after Human Gate 1, compute all statistics from raw attempts, and keep deployment static. The plan ends at Human Gate 2 before production deployment.
 
 **Tech Stack:** The exact locked dependency set and versions from the Gate 1 plan; no new production package. Node built-ins, browser OfflineAudioContext, and Playwright implement asset validation without an audio framework or system audio utility.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Normative spec: `docs/superpowers/specs/2026-11-02-golden-ear-mvp-design.md`.
-- Task 1 establishes a **Demo Baseline** for local development first (pinned provenance + hashes + recorded license evidence/status + user approval). Public/production distribution remains blocked until Human Gate 2 clears licensing.
+- Task 1 establishes a **piano-only Demo Baseline** for local development first (pinned provenance + hashes + recorded license evidence/status + user approval). Public/production distribution remains blocked until Human Gate 2 clears piano licensing.
 - Tasks 2–10 require every Task 8 check in `2026-11-02-golden-ear-gate-1.md` to pass and the user to approve Human Gate 1.
 - Preserve minimum iOS 17 support and test the latest generally available iOS.
 - Major scale-degree semantics from Gate 1 are frozen.
@@ -69,7 +69,7 @@ docs/deployment/cloudbase.md             exact static deployment runbook
 - Consumes: the asset thresholds in design section 10.
 - Produces: a user-approved list of upstream archives and exact source-file checksums; no runtime code.
 
-- [ ] **Step 1: Audit the two recommended upstream candidates**
+- [ ] **Step 1: Audit the piano demo sources**
 
 Record source URL, author, license URL, redistribution requirement, archive checksum, available root notes, velocity layers, articulations, file format, total size, and proposed subset for:
 
@@ -103,13 +103,26 @@ The proposed piano range must cover at least C3–C6.
 Run:
 
 ```bash
-rg -n "Upstream|Author|License|Archive SHA-256|Source file|Root MIDI|Playable range|Attribution" docs/assets/sample-candidates.md
+rg -n "Preferred Demo source|Location \\(local, not committed\\)|Files present|Provisional index mapping|Source file: `resource/piano/tone \\(|Source SHA-256|Fallback web candidate|Upstream|Author|License|Archive SHA-256|Archive size|Available roots|Raw README URL|Raw LICENSE URL|Source file: `Samples/|Root MIDI|Playable range|Attribution" docs/assets/sample-candidates.md
 git diff --check
 ```
 
-Expected: each label is populated with a concrete value; every selected source has a SHA-256; the document contains no unfinished-marker tokens.
+Expected (two-part completeness):
 
-- [ ] **Step 4: Hard STOP for Approved Baseline acceptance**
+1) Preferred local pool (Demo):
+- records that `resource/piano` contains exactly 88 files named `tone (1).wav` .. `tone (88).wav` (local, not committed);
+- records the provisional index mapping and the bounded C3–C6 subset indices;
+- records per-selected-source SHA-256 for the chosen subset;
+- includes the exact local verification commands + date/environment (without staging `resource/`).
+
+2) Fallback upstream reference (pinned):
+- records pinned upstream URLs (project + raw README/LICENSE), archive URL + SHA-256 + size, available roots evidence;
+- records per-selected-source SHA-256 for the fallback subset;
+- records concrete attribution wording.
+
+In both sections: no unfinished-marker tokens and no placeholder “N/A” labels used to satisfy grep.
+
+- [ ] **Step 4: Hard STOP for Demo Baseline / Approved Baseline acceptance**
 
 Present `docs/assets/sample-candidates.md` to the user.
 
@@ -140,7 +153,7 @@ git commit -m "docs: approve the instrument asset baseline"
 - Modify: `docs/verification/gate-2.md`
 
 **Interfaces:**
-- Consumes: Approved Baseline files, `AudioPlanV1`, AudioEngine, and sample loader.
+- Consumes: Demo/Approved Baseline files, `AudioPlanV1`, AudioEngine, and sample loader.
 - Produces: `SampleManifestV1` and sample-backed piano plan playback.
 
 - [ ] **Step 1: Write failing manifest and pitch-selection tests**

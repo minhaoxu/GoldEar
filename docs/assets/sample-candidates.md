@@ -14,6 +14,21 @@ It records **authoritative upstream evidence** and proposes an initial **web sub
 - Any **production/public redistribution** clearance is explicitly deferred to **Human Gate 2**.
 - No external deployment is authorized based on this document.
 
+## Local pool verification (piano source)
+
+Verified in this checkout on **2026-11-02** (Asia/Shanghai) without staging or modifying `resource/`:
+
+```bash
+cd /Users/simon/playground/GoldEar
+ls -1 "resource/piano/tone ("*.wav | wc -l
+ls -1 "resource/piano/tone ("*.wav | head
+for i in 28 34 40 46 52 58 64; do shasum -a 256 "resource/piano/tone ($i).wav"; done
+```
+
+Expected/Observed:
+- Exactly **88** files named `tone (1).wav` .. `tone (88).wav`.
+- SHA-256 values for the selected subset match those recorded below.
+
 ---
 
 ## Piano candidate
