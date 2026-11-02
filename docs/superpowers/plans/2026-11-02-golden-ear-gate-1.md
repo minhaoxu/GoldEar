@@ -385,7 +385,7 @@ export function validateScaleDegreeConfig(
 ): { ok: true } | { ok: false; reason: string; candidate?: MajorDegree };
 
 export class ScaleDegreeGenerator {
-  constructor(config: ScaleDegreeConfig, rng: () => number, id: () => string);
+  constructor(config: ScaleDegreeConfig, playableRange: MidiRange, rng: () => number, id: () => string);
   next(): ScaleDegreeQuestion;
 }
 ```

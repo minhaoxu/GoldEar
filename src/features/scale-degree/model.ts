@@ -63,8 +63,6 @@ function offsetPlan(plan: AudioPlanV1, deltaMs: number): AudioPlanV1 {
   };
 }
 
-const PIANO_PLAYABLE_RANGE: MidiRange = { minMidi: 21, maxMidi: 108 };
-
 export function validateScaleDegreeConfig(
   config: ScaleDegreeConfig,
   playableRange: MidiRange,
@@ -105,13 +103,13 @@ export class ScaleDegreeGenerator {
   private readonly scoredRange: MidiRange;
   private readonly promptStartMs: number;
 
-  constructor(config: ScaleDegreeConfig, rng: () => number, id: () => string) {
-    const validated = validateScaleDegreeConfig(config, PIANO_PLAYABLE_RANGE);
+  constructor(config: ScaleDegreeConfig, playableRange: MidiRange, rng: () => number, id: () => string) {
+    const validated = validateScaleDegreeConfig(config, playableRange);
     if (!validated.ok) {
       throw new Error(`Invalid scale-degree config: ${validated.reason}`);
     }
 
-    const scoredRange = intersectRanges(config.questionRange, PIANO_PLAYABLE_RANGE);
+    const scoredRange = intersectRanges(config.questionRange, playableRange);
     if (scoredRange === null) {
       throw new Error("Invalid scale-degree config: questionRange outside playableRange");
     }
@@ -120,7 +118,7 @@ export class ScaleDegreeGenerator {
     this.rng = rng;
     this.id = id;
     this.degreeBag = new ShuffleBag<MajorDegree>(config.candidateSet, rng);
-    this.cuePlan = buildHintPlan(config, PIANO_PLAYABLE_RANGE);
+    this.cuePlan = buildHintPlan(config, playableRange);
     this.scoredRange = scoredRange;
     this.promptStartMs = planEndMs(this.cuePlan) + 400;
   }

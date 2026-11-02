@@ -5,7 +5,7 @@ import type { MidiRange, PitchClass } from "../../domain/music";
 import { buildHintPlan, findCueAnchor } from "./hints";
 import type { ScaleDegreeConfig } from "./model";
 
-const PIANO_RANGE: MidiRange = { minMidi: 21, maxMidi: 108 };
+const PIANO_RANGE: MidiRange = { minMidi: 48, maxMidi: 84 };
 
 function baseConfig(overrides: Partial<ScaleDegreeConfig> = {}): ScaleDegreeConfig {
   return {

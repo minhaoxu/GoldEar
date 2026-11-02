@@ -5,7 +5,7 @@ import { midiForDegreeInRange } from "../../domain/music";
 
 import { ScaleDegreeGenerator, validateScaleDegreeConfig, type ScaleDegreeConfig } from "./model";
 
-const PIANO_RANGE: MidiRange = { minMidi: 21, maxMidi: 108 };
+const PIANO_RANGE: MidiRange = { minMidi: 48, maxMidi: 84 };
 
 function baseConfig(overrides: Partial<ScaleDegreeConfig> = {}): ScaleDegreeConfig {
   return {
@@ -63,6 +63,7 @@ describe("scale-degree model", () => {
   it("emits every candidate once per bag and never repeats across bag boundaries", () => {
     const generator = new ScaleDegreeGenerator(
       baseConfig({ tonicPitchClass: 0, candidateSet: [1, 2, 3], questionRange: { minMidi: 60, maxMidi: 84 } }),
+      PIANO_RANGE,
       () => 0,
       idSequence(),
     );
@@ -80,7 +81,7 @@ describe("scale-degree model", () => {
       candidateSet: [1, 2, 3, 4, 5, 6, 7],
       questionRange: { minMidi: 59, maxMidi: 71 },
     });
-    const generator = new ScaleDegreeGenerator(config, () => 0, idSequence());
+    const generator = new ScaleDegreeGenerator(config, PIANO_RANGE, () => 0, idSequence());
     for (let i = 0; i < 30; i += 1) {
       const q = generator.next();
       expect(q.targetMidi).toBeGreaterThanOrEqual(config.questionRange.minMidi);
@@ -101,8 +102,8 @@ describe("scale-degree model", () => {
     });
     const rngValues = [0, 0.2, 0.9, 0.1, 0.4, 0.7, 0.05, 0.95];
 
-    const a = new ScaleDegreeGenerator(config, rngSequence(rngValues), idSequence("a"));
-    const b = new ScaleDegreeGenerator(config, rngSequence(rngValues), idSequence("a"));
+    const a = new ScaleDegreeGenerator(config, PIANO_RANGE, rngSequence(rngValues), idSequence("a"));
+    const b = new ScaleDegreeGenerator(config, PIANO_RANGE, rngSequence(rngValues), idSequence("a"));
 
     const aQuestions = [a.next(), a.next(), a.next(), a.next(), a.next()];
     const bQuestions = [b.next(), b.next(), b.next(), b.next(), b.next()];
@@ -126,8 +127,8 @@ describe("scale-degree model", () => {
     };
 
     const rngValues = [0, 0.1, 0.6, 0.2, 0.9, 0.3, 0.4, 0.7, 0.8, 0.05];
-    const g1 = new ScaleDegreeGenerator(base, rngSequence(rngValues), idSequence("t"));
-    const g2 = new ScaleDegreeGenerator(transposed, rngSequence(rngValues), idSequence("t"));
+    const g1 = new ScaleDegreeGenerator(base, PIANO_RANGE, rngSequence(rngValues), idSequence("t"));
+    const g2 = new ScaleDegreeGenerator(transposed, transposeRange(PIANO_RANGE, semitones), rngSequence(rngValues), idSequence("t"));
 
     for (let i = 0; i < 10; i += 1) {
       const q1 = g1.next();
@@ -148,6 +149,7 @@ describe("scale-degree model", () => {
           hintKind,
           questionRange: { minMidi: 60, maxMidi: 84 },
         }),
+        PIANO_RANGE,
         () => 0,
         idSequence(),
       );
@@ -168,18 +170,50 @@ describe("scale-degree model", () => {
           tonicPitchClass,
           candidateSet: degrees,
           hintKind,
-          questionRange: { minMidi: 21, maxMidi: 108 },
+          questionRange: { minMidi: 48, maxMidi: 84 },
         });
         expect(validateScaleDegreeConfig(config, PIANO_RANGE)).toEqual({ ok: true });
-        const generator = new ScaleDegreeGenerator(config, () => 0, idSequence(`pc${pc}-${hintKind}`));
+        const generator = new ScaleDegreeGenerator(config, PIANO_RANGE, () => 0, idSequence(`pc${pc}-${hintKind}`));
         for (let i = 0; i < 14; i += 1) {
           const q = generator.next();
-          expect(q.targetMidi).toBeGreaterThanOrEqual(21);
-          expect(q.targetMidi).toBeLessThanOrEqual(108);
+          expect(q.targetMidi).toBeGreaterThanOrEqual(48);
+          expect(q.targetMidi).toBeLessThanOrEqual(84);
           expect(degrees).toContain(q.correctAnswer);
         }
       }
     }
+  });
+
+  it("constrains targets to playableRange even when questionRange extends beyond it", () => {
+    const config = baseConfig({
+      tonicPitchClass: 0,
+      candidateSet: [1, 3, 5, 7],
+      questionRange: { minMidi: 36, maxMidi: 96 },
+    });
+    expect(validateScaleDegreeConfig(config, PIANO_RANGE)).toEqual({ ok: true });
+
+    const generator = new ScaleDegreeGenerator(config, PIANO_RANGE, () => 0, idSequence());
+    for (let i = 0; i < 20; i += 1) {
+      const q = generator.next();
+      expect(q.targetMidi).toBeGreaterThanOrEqual(48);
+      expect(q.targetMidi).toBeLessThanOrEqual(84);
+    }
+  });
+
+  it("rejects the same config at validation-time and constructor-time for the same playableRange", () => {
+    const config = baseConfig({
+      tonicPitchClass: 0,
+      candidateSet: [1, 7],
+      questionRange: { minMidi: 60, maxMidi: 60 },
+    });
+    expect(validateScaleDegreeConfig(config, PIANO_RANGE)).toEqual({
+      ok: false,
+      reason: "candidate-has-no-legal-pitch",
+      candidate: 7,
+    });
+    expect(() => new ScaleDegreeGenerator(config, PIANO_RANGE, () => 0, idSequence())).toThrow(
+      "Invalid scale-degree config: candidate-has-no-legal-pitch",
+    );
   });
 });
 

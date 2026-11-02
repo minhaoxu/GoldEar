@@ -332,3 +332,62 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+## Task 2 Fix/Regression Verification (Approved `PIANO_RANGE` 48..84)
+
+_Commands:_
+
+- `npm test -- src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```
+> goldear@0.0.0 test
+> vitest run src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ Test Files  4 passed (4)
+      Tests  22 passed (22)
+   Start at  18:19:23
+   Duration  568ms (environment 80%, setup 13%, transform 5%, tests 1%, import 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ Test Files  5 passed (5)
+      Tests  32 passed (32)
+   Start at  18:19:41
+   Duration  620ms (environment 82%, setup 13%, transform 2%, import 1%, tests 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 53ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+

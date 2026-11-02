@@ -5,7 +5,7 @@ import type { MajorDegree, MidiRange, PitchClass } from "../../domain/music";
 import { buildScaleDegreeFeedback } from "./feedback";
 import type { ScaleDegreeQuestion } from "./model";
 
-const PIANO_RANGE: MidiRange = { minMidi: 21, maxMidi: 108 };
+const PIANO_RANGE: MidiRange = { minMidi: 48, maxMidi: 84 };
 
 function questionWithTarget(targetMidi: number, correctAnswer: MajorDegree): ScaleDegreeQuestion {
   const tonicPitchClass: PitchClass = 0;
@@ -44,17 +44,31 @@ describe("scale-degree feedback", () => {
   });
 
   it("keeps feedback within playable range at the low edge", () => {
-    const target = PIANO_RANGE.minMidi;
-    const result = buildScaleDegreeFeedback(questionWithTarget(target, 1), 7, PIANO_RANGE);
-    expect(result[0].plan.events.map((e) => e.midi)).toEqual([23]);
-    expect(result[1].plan.events.map((e) => e.midi)).toEqual([24]);
+    const target = 48;
+    const result = buildScaleDegreeFeedback(questionWithTarget(target, 1), 2, PIANO_RANGE);
+
+    expect(result[0].plan.events.map((e) => e.midi)).toEqual([50]);
+    expect(result[1].plan.events.map((e) => e.midi)).toEqual([48]);
+
+    expect(result[2].plan.events.map((e) => e.midi)).toEqual([50, 48, 50, 48]);
+    expect(result[2].plan.events.map((e) => e.startMs)).toEqual([0, 1300, 2600, 3900]);
+
+    expect(result[3].plan.events.map((e) => e.midi)).toEqual([48, 48]);
+    expect(result[3].plan.events.map((e) => e.startMs)).toEqual([0, 1300]);
   });
 
   it("keeps feedback within playable range at the high edge", () => {
-    const target = PIANO_RANGE.maxMidi;
-    const result = buildScaleDegreeFeedback(questionWithTarget(target, 1), 2, PIANO_RANGE);
-    expect(result[0].plan.events.map((e) => e.midi)).toEqual([98]);
-    expect(result[1].plan.events.map((e) => e.midi)).toEqual([108]);
+    const target = 84;
+    const result = buildScaleDegreeFeedback(questionWithTarget(target, 1), 6, PIANO_RANGE);
+
+    expect(result[0].plan.events.map((e) => e.midi)).toEqual([81]);
+    expect(result[1].plan.events.map((e) => e.midi)).toEqual([84]);
+
+    expect(result[2].plan.events.map((e) => e.midi)).toEqual([81, 84, 81, 84]);
+    expect(result[2].plan.events.map((e) => e.startMs)).toEqual([0, 1300, 2600, 3900]);
+
+    expect(result[3].plan.events.map((e) => e.midi)).toEqual([84, 84]);
+    expect(result[3].plan.events.map((e) => e.startMs)).toEqual([0, 1300]);
   });
 });
 
