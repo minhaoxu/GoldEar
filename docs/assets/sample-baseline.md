@@ -4,7 +4,10 @@ This document is the **authoritative local Demo Baseline** for Golden Ear MVP v1
 
 ## Approval basis and scope
 
-- Approved by: explicit user actions/instructions (user supplied the piano pool, removed Bass, and set MVP v1 piano-only).
+- Approved by: explicit user actions/instructions on 2026-11-02:
+  - user placed 88 piano WAVs in `resource/piano/`;
+  - user said Bass should be cancelled (`bass的音色 先取消吧`);
+  - user said MVP v1 only supports piano (`MVP 第一版仅支持钢琴音色即可`).
 - Approval date: **2026-11-02** (Asia/Shanghai)
 - Scope: **local Demo only**, **piano-only**
 - Not authorized:
@@ -59,9 +62,9 @@ Approved subset indices (C3–C6 coverage, 6-semitone spacing)
 
 ## Required pre-use quality gate (hard STOP conditions)
 
-Before this subset is used as the real training voice (beyond a purely technical wiring test), it must pass:
+Before this subset is used as production-quality training audio or used to claim ear-training accuracy, it must pass the quality gates below. Before quality gates pass, the subset may be used only for local implementation tests and Human Gate 1 technical/manual validation as **unvalidated Demo audio**.
 
-- **Pitch verification (required before “training is correct” claim):** each chosen root must be acoustically verified against the intended root MIDI; and each playable MIDI note in 48..84 must be within ±3 semitones of a root.\n+  A mapping/pitch mismatch is a **hard STOP** requiring baseline revision.
+- **Pitch verification (required before “training is correct” claim):** each chosen root must be acoustically verified against the intended root MIDI; and each playable MIDI note in 48..84 must be within ±3 semitones of a root. A mapping/pitch mismatch is a **hard STOP** requiring baseline revision.
 - **Integrity:** SHA-256 of every runtime-intake file must match the table above.
 - **Decode:** every file must decode via Web Audio successfully.
 - **Rendered thresholds (spec section 10):**
