@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "prompt",
+      injectRegister: false,
       includeAssets: ["icons/icon-192.png", "icons/icon-512.png", "audio/piano-demo/*.wav"],
       manifest: {
         name: "金耳朵", short_name: "金耳朵", description: "相对音高训练器",

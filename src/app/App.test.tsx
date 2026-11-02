@@ -58,3 +58,96 @@ it("uses the default piano provider and the same lazy native context for decode 
   expect(contexts).toHaveLength(1);
   vi.unstubAllGlobals();db.close();
 });
+function controlledRegistration() {
+  let notify: (() => void) | undefined;
+  const update = vi.fn<(reloadPage?: boolean) => Promise<void>>().mockResolvedValue(undefined);
+  const register = vi.fn((onNeedRefresh: () => void) => { notify = onNeedRefresh; return update; });
+  return { register, update, notify: () => notify?.() };
+}
+it("registers PWA updates explicitly and offers an actionable inactive-session prompt", async () => {
+  const pwa = controlledRegistration();
+  render(<App registerUpdates={pwa.register}/>);
+  expect(pwa.register).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
+  await act(async () => pwa.notify());
+  expect(screen.getByRole("status")).toHaveTextContent("有新版本可用");
+  await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
+  expect(pwa.update).toHaveBeenCalledExactlyOnceWith(true);
+});
+it("keeps an update pending while an unlimited session exits and shows it after completion", async () => {
+  const pwa = controlledRegistration();
+  const db = await openGoldenEarDb("app-pwa-exit");
+  let finish!: () => void;
+  const savedFinish = db.finishSession;
+  db.finishSession = vi.fn(async (id, endedAt) => {
+    await new Promise<void>(resolve => { finish = resolve; });
+    await savedFinish(id, endedAt);
+  });
+  render(<App registerUpdates={pwa.register} createAudio={() => fakeAudio()} openDb={async () => db}/>);
+  await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
+  await userEvent.click(screen.getByRole("radio", { name: "不限" }));
+  await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+  await screen.findByRole("button", { name: "1级" });
+  await act(async () => pwa.notify());
+  expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
+  expect(pwa.update).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "退出训练" }));
+  expect(db.finishSession).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
+  await act(async () => finish());
+  await screen.findByRole("heading", { name: "训练结束" });
+  await userEvent.click(await screen.findByRole("button", { name: "刷新以更新" }));
+  expect(pwa.update).toHaveBeenCalledExactlyOnceWith(true);
+  db.close();
+});
+it("keeps an update pending through the last fixed-session finish transaction", async () => {
+  const pwa = controlledRegistration();
+  const db = await openGoldenEarDb("app-pwa-fixed-completion");
+  let finish!: () => void;
+  const savedFinish = db.finishSession;
+  db.finishSession = vi.fn(async (id, endedAt) => {
+    await new Promise<void>(resolve => { finish = resolve; });
+    await savedFinish(id, endedAt);
+  });
+  render(<App registerUpdates={pwa.register} createAudio={() => fakeAudio()} openDb={async () => db}/>);
+  await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
+  await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+  await screen.findByRole("button", { name: "1级" });
+  await act(async () => pwa.notify());
+  for (let i = 0; i < 10; i++) {
+    await userEvent.click(await screen.findByRole("button", { name: "1级" }));
+    await screen.findByText("答案已保存");
+    expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: i === 9 ? "结束训练" : "下一题" }));
+  }
+  expect(db.finishSession).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
+  expect(pwa.update).not.toHaveBeenCalled();
+  await act(async () => finish());
+  await screen.findByRole("heading", { name: "训练结束" });
+  expect(await screen.findByRole("button", { name: "刷新以更新" })).toBeVisible();
+  expect(pwa.update).not.toHaveBeenCalled();
+  db.close();
+});
+it("keeps new training blocked after requesting the update until reload takes over", async () => {
+  const pwa = controlledRegistration();
+  const audio = fakeAudio();
+  render(<App registerUpdates={pwa.register} createAudio={() => audio}/>);
+  await act(async () => pwa.notify());
+  await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
+  await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
+  expect(screen.getByRole("button", { name: "正在准备…" })).toBeDisabled();
+  expect(audio.resumeFromUserGesture).not.toHaveBeenCalled();
+  expect(pwa.update).toHaveBeenCalledExactlyOnceWith(true);
+});
+it("reports update failure and allows a direct retry", async () => {
+  const pwa = controlledRegistration();
+  pwa.update.mockRejectedValueOnce(new Error("update-failed"));
+  render(<App registerUpdates={pwa.register}/>);
+  await act(async () => pwa.notify());
+  await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("更新失败，请重试");
+  await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
+  expect(pwa.update).toHaveBeenCalledTimes(2);
+  expect(pwa.update).toHaveBeenLastCalledWith(true);
+});

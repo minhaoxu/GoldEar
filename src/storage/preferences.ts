@@ -15,7 +15,7 @@ function isConfig(value: unknown): value is ScaleDegreeConfig {
   if (!Number.isInteger(c.tonicPitchClass) || Number(c.tonicPitchClass) < 0 || Number(c.tonicPitchClass) > 11
     || !Array.isArray(c.candidateSet) || c.candidateSet.some(d => !Number.isInteger(d) || d < 1 || d > 7)
     || new Set(c.candidateSet).size !== c.candidateSet.length
-    || !["tonic", "scale", "I-V-I"].includes(String(c.hintKind))
+    || typeof c.hintKind !== "string" || !["tonic", "scale", "I-V-I"].includes(c.hintKind)
     || ![10, 20, 50, "unlimited"].includes(c.questionCount as number | string)
     || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v1"
     || !range || !Number.isInteger(range.minMidi) || !Number.isInteger(range.maxMidi)

@@ -13,6 +13,7 @@ import { TrainingScreen } from "../ui/TrainingScreen";
 import { MinimumStats } from "../ui/MinimumStats";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { createBrowserAudio } from "./browser-runtime";
+import { registerPwaUpdates, type RegisterPwaUpdates, type UpdatePwa } from "./pwa-updates";
 import "./app.css";
 
 type View = "home" | "config" | "training" | "stats" | "settings";
@@ -44,7 +45,11 @@ function SessionView({ deps, onHome, onComplete }: { deps: SessionDeps; onHome: 
   return <TrainingScreen session={session} initialError={session.state.phase === "preparing" ? error : ""} onHome={onHome} onFeedback={feedback => deps.audio.play(feedback.plan)}/>;
 }
 
-export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb }: { createAudio?: () => AudioEngine; openDb?: () => Promise<GoldenEarDb> } = {}) {
+export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb, registerUpdates = registerPwaUpdates }: {
+  createAudio?: () => AudioEngine;
+  openDb?: () => Promise<GoldenEarDb>;
+  registerUpdates?: RegisterPwaUpdates;
+} = {}) {
   const [view, setView] = useState<View>("home");
   const [config, setConfig] = useState(readConfig);
   const [deps, setDeps] = useState<SessionDeps | null>(null);
@@ -58,6 +63,15 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
   const audio = useRef<AudioEngine | null>(null);
   const db = useRef<Promise<GoldenEarDb> | null>(null);
   const starting = useRef(false);
+  const updateSW = useRef<UpdatePwa | null>(null);
+  const updating = useRef(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateRequested, setUpdateRequested] = useState(false);
+  useEffect(() => {
+    let live = true;
+    updateSW.current = registerUpdates(() => { if (live) setUpdateAvailable(true); });
+    return () => { live = false; updateSW.current = null; };
+  }, [registerUpdates]);
   const getAudio = () => {
     if (!audio.current) { audio.current = createAudio(); setAudioInstance(audio.current); }
     return audio.current;
@@ -85,7 +99,7 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
     if (next !== "training") { setDeps(null); setActive(false); }
   }
   async function start(nextConfig: Config) {
-    if (starting.current || !validateScaleDegreeConfig(nextConfig, PIANO_DEMO_MANIFEST.playableRange).ok) return;
+    if (starting.current || updating.current || !validateScaleDegreeConfig(nextConfig, PIANO_DEMO_MANIFEST.playableRange).ok) return;
     starting.current = true; setBusy(true); setError("");
     try {
       const engine = getAudio();
@@ -115,6 +129,23 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
     } catch { setError("诊断音播放失败，请检查音频后重试。"); }
     finally { setBusy(false); }
   }
+  async function applyUpdate() {
+    if (active || busy || starting.current || updating.current || !updateAvailable || !updateSW.current) return;
+    updating.current = true;
+    setUpdateRequested(true);
+    setBusy(true);
+    setError("");
+    try {
+      await updateSW.current(true);
+      // The plugin sends SKIP_WAITING before its promise resolves. Keep new
+      // sessions blocked until its subsequent controlling/reload flow finishes.
+    } catch {
+      updating.current = false;
+      setUpdateRequested(false);
+      setBusy(false);
+      setError("更新失败，请重试。");
+    }
+  }
   async function requestPersistence() {
     if (!navigator.storage?.persist) { setStorageState("浏览器不支持持久存储，本地数据可能被清除"); return; }
     try { const granted = await navigator.storage.persist(); setStorageState(granted ? "已获得持久存储" : "浏览器未授予持久存储，本地数据可能被清除"); }
@@ -139,6 +170,10 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
     {view === "training" && deps && <SessionView deps={deps} onHome={() => navigate("home")} onComplete={() => setActive(false)}/>}
     {view === "stats" && <MinimumStats summary={summary}/>}
     {view === "settings" && <SettingsScreen audioState={audioState} storageState={storageState} busy={busy} onDiagnostic={() => { void diagnostic(); }} onPersist={() => { void requestPersistence(); }}/>}
+    {updateAvailable && !active && <div className="update-prompt">
+      <p role="status" aria-live="polite">{updateRequested ? "正在更新，请稍候…" : "有新版本可用"}</p>
+      <button disabled={busy} onClick={() => { void applyUpdate(); }}>刷新以更新</button>
+    </div>}
     {error && <p role="alert" className="error">{error}</p>}
   </main><nav className="bottom-nav" aria-label="主导航">{([["home","训练"],["stats","统计"],["settings","设置"]] as const).map(([target,label]) => <button key={target} disabled={active || busy} aria-current={(target === "home" ? ["home","config","training"].includes(view) : view === target) ? "page" : undefined} onClick={() => navigate(target)}>{label}</button>)}</nav></div>;
 }

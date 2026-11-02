@@ -53,3 +53,5 @@ input { accent-color: #775d2c; margin: 0; width: 16px; height: 16px; }
 .feedback-controls { display: grid; gap: 10px; margin-top: 24px; }
 .stats-card, .settings-card { background: #fcfbf7; border: 1px solid #dfdacf; border-radius: 16px; padding: 22px; margin-top: 24px; }
 @media (max-width: 350px) { .app-shell { padding-left: 16px; padding-right: 16px; } .choice { padding: 8px; } .training-top { font-size: 12px; } }
+
+.update-prompt { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dfdacf; }

@@ -1,4 +1,4 @@
-import {render,screen,cleanup} from "@testing-library/react";
+import {render,screen,cleanup,act} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {afterEach,expect,it,vi} from "vitest";
 import {TrainingScreen} from "./TrainingScreen";
@@ -21,4 +21,68 @@ it.each(["下一题", "退出训练"])("allows %s while saved feedback audio is 
   await userEvent.click(screen.getByRole("button", { name }));
   expect(name === "下一题" ? session.next : session.exit).toHaveBeenCalledOnce();
   finish();
+});
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+const completions = [
+  { label: "结束训练", method: "next", count: 10 },
+  { label: "退出训练", method: "exit", count: "unlimited" },
+] as const;
+it.each(completions)("keeps $method completion locked after cancelled feedback settles", async ({ label, method, count }) => {
+  const session = controlledSession("feedback");
+  session.state = { ...session.state, questionCount: count, includedCount: 10 };
+  const feedback = deferred();
+  const completion = deferred();
+  session[method].mockImplementation(() => completion.promise);
+  const play = vi.fn(() => feedback.promise);
+  const { rerender } = render(<TrainingScreen session={session} onFeedback={play}/>);
+  await userEvent.click(screen.getByRole("button", { name: "交替播放" }));
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  expect(session[method]).toHaveBeenCalledOnce();
+  await act(async () => { feedback.resolve(); await feedback.promise; });
+  for (const name of ["播放你的答案", "播放正确答案", "交替播放", "播放主音与正确音级"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  await userEvent.click(screen.getByRole("button", { name: "交替播放" }));
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  expect(play).toHaveBeenCalledOnce();
+  expect(session[method]).toHaveBeenCalledOnce();
+  await act(async () => { completion.resolve(); await completion.promise; });
+  session.state = { ...session.state, phase: "completed" };
+  rerender(<TrainingScreen session={session} onFeedback={play}/>);
+  expect(screen.queryByRole("button", { name: "交替播放" })).toBeNull();
+});
+it.each(completions)("ignores late feedback rejection after $method completed", async ({ label, method, count }) => {
+  const session = controlledSession("feedback");
+  session.state = { ...session.state, questionCount: count, includedCount: 10 };
+  const feedback = deferred();
+  const completion = deferred();
+  session[method].mockImplementation(() => completion.promise);
+  const play = vi.fn(() => feedback.promise);
+  const { rerender } = render(<TrainingScreen session={session} onFeedback={play}/>);
+  await userEvent.click(screen.getByRole("button", { name: "交替播放" }));
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  await act(async () => { completion.resolve(); await completion.promise; });
+  session.state = { ...session.state, phase: "completed" };
+  rerender(<TrainingScreen session={session} onFeedback={play}/>);
+  await act(async () => { feedback.reject(new Error("retired-feedback")); await feedback.promise.catch(() => {}); });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "交替播放" })).toBeNull();
+  expect(session[method]).toHaveBeenCalledOnce();
+});
+it("allows exit while a nonfinal next question is still playing", async () => {
+  const session = controlledSession("feedback");
+  const nextPlayback = deferred();
+  session.next.mockImplementation(() => nextPlayback.promise);
+  render(<TrainingScreen session={session}/>);
+  await userEvent.click(screen.getByRole("button", { name: "下一题" }));
+  expect(session.next).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "退出训练" }));
+  expect(session.exit).toHaveBeenCalledOnce();
+  await act(async () => { nextPlayback.resolve(); await nextPlayback.promise; });
 });

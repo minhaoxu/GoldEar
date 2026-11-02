@@ -2360,3 +2360,79 @@ and recovery call public hook methods; next/exit remain operable during feedback
 summary inputs originate in the saved DB query; browser imports construct no audio;
 preference writes follow createSession commit; no dependency/schema/resource/native
 changes. `git diff --check` exit 0, no output, checked again after this evidence.
+
+
+## Task 6 review repairs — strict preferences, operation owners, update prompt
+
+Repair base: `94fbd223b5b43a2ee7966856bcc95b6b796a4981`; original task base `2807a6a`.
+Scope remains Task 6 Web/PWA, preserving the Task 5 hook and untracked resource/.
+
+Each Important was tested before implementation:
+
+- Preferences RED: `npm test -- src/storage/preferences.test.ts`, exit 1,
+  1 failed / 8 passed (9). hintKind ["tonic"] was returned as valid after String
+  coercion; object case is an already-passing malformed-data control. Require a
+  primitive string before enum membership. GREEN: 1 file / 9 tests, exit 0.
+- Operation ownership RED: `npm test -- src/ui/TrainingScreen.test.tsx`, exit 1,
+  4 failed / 11 passed (15). Deferred feedback finally enabled buttons while
+  deferred final Next/Exit was pending; late rejected feedback rendered errors
+  after completion. Unique owner tokens now gate catch/finally; feedback is
+  retired on completion/phase/question changes/unmount. GREEN: 1 / 15, exit 0.
+- PWA RED: `npm test -- src/app/App.test.tsx`, exit 1, 5 failed / 6 passed (11),
+  absent registration callback/update button. The narrow adapter test failed on
+  its missing module before implementation. GREEN:
+  `npm test -- src/app/App.test.tsx src/app/pwa-updates.test.ts`, 2 / 12, exit 0.
+- Self-review regression RED: training screen command, exit 1,
+  1 failed / 15 passed (16): nonfinal Next playback must still permit Exit.
+  Advance is now a separate owner from final completion, keeping both playback
+  cancellation and finalization locking. GREEN: 1 / 16, exit 0.
+
+The typed, injectable registerPwaUpdates boundary calls the existing
+virtual:pwa-register registerSW API and returns its updater unchanged. App registers
+explicitly; injectRegister=false prevents a second injected registration script.
+registerType stays prompt and manifest/assets/fallback are unchanged. Pending
+updates display only without an active session. Real hook/DB integration tests
+hold fixed-final and unlimited-exit finishSession promises and verify the update
+stays hidden/uninvoked until completion. The refresh button calls updateSW(true),
+then keeps new training blocked through the plugin's asynchronous reload flow;
+a failed request reports an alert and supports direct retry.
+
+Final focused command, exit 0, 20:07:40:
+
+```text
+npm test -- src/ui src/storage/preferences.test.ts src/test/generated-icons.test.ts src/app/App.test.tsx src/app/pwa-updates.test.ts
+Test Files  9 passed (9)
+     Tests  47 passed (47)
+```
+
+Final `npm run check`, exit 0, 20:07:43:
+
+```text
+> eslint .
+Test Files  21 passed (21)
+     Tests  207 passed (207)
+> tsc -b && vite build
+✓ 40 modules transformed.
+dist/manifest.webmanifest                          0.34 kB
+dist/index.html                                    0.58 kB │ gzip:  0.36 kB
+dist/assets/index-DQN4oEq0.css                     4.02 kB │ gzip:  1.51 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js    5.65 kB │ gzip:  2.20 kB
+dist/assets/index-NplpFw0b.js                    267.12 kB │ gzip: 83.60 kB
+✓ built in 94ms
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (270.88 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-2fbc6a65.js
+```
+
+All 194 previous tests preserved; 13 added. UI 24, preferences 9, icons 2, App 11,
+adapter 1. Artifact assertions pass for manifest/colors/icons, exact PNG sizes,
+14 precache entries, seven existing WAVs, navigation fallback, absence of duplicate
+injected registration, and bundled plugin skipWaiting/reload flow. Icons regenerated
+with byte-identical checksums (cmp exit 0), unchanged from original Task 6 hashes.
+`git diff --check` exit 0 after evidence. Self-review confirms token ownership,
+nonfinal cancellation, saved-only data, no hook/schema/dependency/resource/native
+changes, and no blocker. Detailed actual RED/GREEN outputs and final commit/status
+proof are appended to ignored .superpowers/sdd/task-6-report.md.
