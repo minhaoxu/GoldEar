@@ -23,9 +23,9 @@
 
 - 大调调内音级训练；
 - 无调性提示的音程训练；
-- 钢琴、Bass 和合成音三种音色；
+- 钢琴音色；
 - 旋律上行、旋律下行与和声音程；
-- 完全手动的候选集合、主音、提示方式、音域、音色、播放形式和题数配置；
+- 完全手动的候选集合、主音、提示方式、音域、播放形式和题数配置；
 - 播放、作答、错误对比和用户主动进入下一题；
 - 每道题的正确性、反应时间和重播次数记录；
 - 同一配置下的练习表现趋势、混淆矩阵和单次训练明细；
@@ -192,7 +192,7 @@
 
 ```ts
 type ExerciseKind = "scale-degree" | "interval";
-type InstrumentId = "piano" | "bass" | "synth";
+type InstrumentId = "piano";
 type AttemptInclusion = "included" | "excluded";
 type ExcludedReason = "audio-interrupted" | null;
 
@@ -378,14 +378,14 @@ configuring
 
 所有计分单音使用基准 `velocity = 0.8`，velocity 在线性增益域中解释。AudioEngine 在同一时刻有多个音符时额外使用 `1 / sqrt(并发音符数)` 的增益归一化，再应用统一包络，避免和声音程或和弦因节点数量产生直接的响度答案线索。纯一度和声音程仍只创建一个节点。
 
-合成音由 OscillatorNode 和固定包络生成。钢琴和 Bass 使用本地静态采样。不得静默用合成音替换加载失败的钢琴或 Bass；用户可以明确重试或返回配置页切换音色。
+首版只提供钢琴采样音色。不得静默用其他音色替换加载失败的钢琴；用户可以明确重试或返回配置页。
 
 每个采样音色必须提供版本化 manifest：
 
 ```ts
 type SampleManifestV1 = {
   schemaVersion: 1;
-  instrumentId: "piano" | "bass";
+  instrumentId: "piano";
   assetVersion: string;
   sourceName: string;
   sourceUrl: string;
@@ -401,7 +401,21 @@ type SampleManifestV1 = {
 };
 ```
 
-采用任何钢琴或 Bass 资产前，必须明确许可证允许应用内分发，并由用户批准进入 Approved Baseline。许可证不清楚时 Goal 必须停止。
+### 10.1 Demo Baseline 与 Approved Baseline（资产许可边界）
+
+本规格支持两个阶段的资产基线：
+
+- **Demo Baseline（本地 Demo）**：用于本地开发与真机验证（Safari / 主屏 PWA）。要求：
+  - 锁定上游来源（URL + 固定 archive/commit）；
+  - 记录上游 README / LICENSE 的证据与哈希；
+  - 记录拟用 root 样本的精确文件名、MIDI root 映射与每个源文件 SHA-256；
+  - 用户明确批准“作为本地 Demo 资产来源与子集”。
+  - **许可不确定不阻塞 Demo Goal**，但必须在文档中明确标记为“未完成生产/公开分发许可审查”，且 **禁止** 基于 Demo Baseline 进行任何公开/生产分发或 CloudBase 部署。
+
+- **Approved Baseline（公开/生产）**：用于任何公开/生产分发（包括 CloudBase 生产部署）。要求：
+  - 满足 Demo Baseline 的全部来源与完整性要求；
+  - **许可证必须明确允许应用内分发**，且由用户批准进入 Approved Baseline；
+  - 许可审查在 **人工闸门 2** 形成可复核证据并通过。
 
 资产自动化验收：
 
@@ -411,7 +425,7 @@ type SampleManifestV1 = {
 - 统一渲染 2 秒，去除前导静音后，使用 BS.1770 integrated loudness 计算同音色样本，最大差异目标不超过 3 LU；
 - 每个文件必须成功解码且 SHA-256 与 manifest 一致。
 
-真机验收同时覆盖 iPhone 外放和耳机。对 Bass 分别测试 playableRange 的最低、中央、最高代表音以及低音区小二度。如果指定参考 iPhone 外放无法辨认，必须缩小 Bass playableRange；“建议使用耳机”不能代替外放验收。
+真机验收同时覆盖 iPhone 外放和耳机。
 
 ## 11. 本地存储与导出
 
@@ -605,8 +619,8 @@ ui               页面与组件
 | Safari 离线重开 | 已缓存音色可训练并保存 |
 | 主屏 PWA 离线重开 | 已缓存音色可训练并保存 |
 | JSON 导出 | 两种环境都能产生可读取文件 |
-| 三音色外放 | 目标音域内音高和差异可辨 |
-| 三音色耳机 | 目标音域内音高和差异可辨 |
+| 钢琴外放 | 目标音域内音高与差异可辨 |
+| 钢琴耳机 | 目标音域内音高与差异可辨 |
 
 ## 17. Goal 模式执行契约
 
@@ -643,7 +657,8 @@ Goal 不得自主：
 发生下列任一情况，Goal 必须停止并请求用户决策：
 
 - 需要改变 fingerprint、schema、训练语义或资产；
-- 样本许可证不清楚或无法达到质量阈值；
+- **提出公开/生产分发（含 CloudBase 部署）**，但样本许可证无法明确允许应用内分发；
+- 无法达到质量阈值；
 - iOS 17 或最新正式版行为与本规格冲突；
 - 需要缩小 playableRange 或改变训练规则才能通过真机；
 - 自动化测试与人工验收矛盾；
@@ -654,17 +669,16 @@ Goal 不得自主：
 
 ### 17.3 人工闸门 1：最小纵切片
 
-在实现完整音程模块和三音色组合前，必须先通过：
+在实现完整音程模块和钢琴采样音色（非 smoke fixture）前，必须先通过：
 
 - 一道大调音级题的配置、播放、作答、保存和最小统计；
-- 合成音的真实播放；
-- 至少一个样本资产的 fetch、decodeAudioData、AudioBufferSourceNode、Service Worker 缓存和播放 smoke test；
+- 至少一个钢琴样本资产的 fetch、decodeAudioData、AudioBufferSourceNode、Service Worker 缓存和播放 smoke test；
 - iPhone Safari 与主屏 PWA 的用户手势解锁；
 - 切后台或音频中断后的排除、点按恢复和新题生成；
 - attempt 事务提交及重新打开读取；
 - 离线重新打开。
 
-闸门 1 未获用户批准前，Goal 不得批量扩展到完整音程和三种音色。
+闸门 1 未获用户批准前，Goal 不得批量扩展到完整音程。
 
 ### 17.4 人工闸门 2：生产部署
 
@@ -672,9 +686,10 @@ CloudBase 生产部署前必须完成：
 
 - 全部自动化行为契约；
 - 最低 iOS 17 与最新正式版真机矩阵；
-- 三音色离线渲染阈值；
-- 三音色外放与耳机可辨性步骤；
+- 钢琴离线渲染阈值；
+- 钢琴外放与耳机可辨性步骤；
 - Safari 和主屏 PWA 的离线、导出和存储错误检查；
+- 样本许可证对“公开/生产应用内分发”的明确许可与可复核证据；
 - Approved Baseline 无未批准漂移；
 - 用户明确批准生产部署。
 

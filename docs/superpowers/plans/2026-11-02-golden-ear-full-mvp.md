@@ -2,21 +2,23 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Extend the approved Gate 1 vertical slice into the complete Golden Ear MVP with interval training, approved piano/Bass samples, detailed exact-configuration statistics, JSON export, offline PWA behavior, and a production-ready CloudBase build.
+**Goal:** Extend the approved Gate 1 vertical slice into the complete Golden Ear MVP with interval training, approved piano samples, detailed exact-configuration statistics, JSON export, offline PWA behavior, and a production-ready CloudBase build.
 
 **Architecture:** Preserve the Gate 1 pure-domain → generator → AudioPlan → reducer → IndexedDB flow. Task 1 is a pre-Goal asset audit needed to finish the Approved Baseline; Tasks 2–10 add interval and sample-instrument variants after Human Gate 1, compute all statistics from raw attempts, and keep deployment static. The plan ends at Human Gate 2 before production deployment.
 
 **Tech Stack:** The exact locked dependency set and versions from the Gate 1 plan; no new production package. Node built-ins, browser OfflineAudioContext, and Playwright implement asset validation without an audio framework or system audio utility.
 
+**Instrument scope (current):** MVP first release is **piano-only**. Bass and synth are deferred.
+
 ## Global Constraints
 
 - Normative spec: `docs/superpowers/specs/2026-11-02-golden-ear-mvp-design.md`.
-- Task 1 runs before the initial Goal is created so that asset sources and licenses enter the Approved Baseline.
+- Task 1 establishes a **Demo Baseline** for local development first (pinned provenance + hashes + recorded license evidence/status + user approval). Public/production distribution remains blocked until Human Gate 2 clears licensing.
 - Tasks 2–10 require every Task 8 check in `2026-11-02-golden-ear-gate-1.md` to pass and the user to approve Human Gate 1.
 - Preserve minimum iOS 17 support and test the latest generally available iOS.
 - Major scale-degree semantics from Gate 1 are frozen.
 - Interval training has no tonal cue and supports exactly `P1,m2,M2,m3,M3,P4,TT,P5,m6,M6,m7,M7,P8`.
-- Piano and Bass sources require explicit Approved Baseline acceptance before asset files enter the repository.
+- Piano source requires explicit Demo Baseline approval before any runtime assets enter the repository.
 - Maximum sample pitch shift is 3 semitones; rendered pitch error is at most 5 cents; final peak is at most -1 dBFS; within-instrument loudness difference target is at most 3 LU.
 - Every production behavior follows observed RED → minimal GREEN → refactor.
 - Do not add import, account, cloud sync, microphone, minor mode, chord, curriculum, or adaptive-difficulty features.
@@ -30,12 +32,9 @@
 docs/assets/sample-candidates.md       source, license, range, and approval evidence
 docs/assets/sample-baseline.md         approved source files and extracted roots
 public/audio/piano/                    approved roots named by MIDI number
-public/audio/bass/                     approved roots named by MIDI number
 public/audio/manifests/piano-v1.json   versioned piano manifest
-public/audio/manifests/bass-v1.json    versioned Bass manifest
 public/licenses/salamander-grand-piano-CC-BY-3.0.txt
-public/licenses/karoryfer-meatbass-CC0-1.0.txt
-src/audio/instrument-registry.ts       synth/sample voice selection
+src/audio/instrument-registry.ts       (deferred; MVP is piano-only)
 src/audio/sample-voice.ts              AudioBufferSource playbackRate scheduling
 src/audio/asset-quality.ts             frequency, peak, and BS.1770 analysis
 src/features/interval/model.ts         interval enum, validation, and generator
@@ -58,13 +57,12 @@ docs/verification/gate-2.md             automated and human evidence
 docs/deployment/cloudbase.md             exact static deployment runbook
 ```
 
-### Task 1: Approve the Piano and Bass Asset Baseline
+### Task 1: Approve the Piano Demo Baseline
 
 **Files:**
 - Create: `docs/assets/sample-candidates.md`
 - Create: `docs/assets/sample-baseline.md`
 - Create: `public/licenses/salamander-grand-piano-CC-BY-3.0.txt` after approval
-- Create: `public/licenses/karoryfer-meatbass-CC0-1.0.txt` after approval
 - Create: `docs/verification/gate-2.md`
 
 **Interfaces:**
@@ -82,11 +80,7 @@ Piano candidate
   License: CC BY 3.0
   Intended use: one consistent sustain layer, roots spaced no more than 6 semitones
 
-Bass candidate
-  Name: Karoryfer Meatbass
-  Upstream catalog: https://shop.karoryfer.com/pages/free-samples
-  License: CC0 1.0 according to the current free-samples license notice
-  Intended use: one consistent sustain articulation, roots spaced no more than 6 semitones
+This MVP is piano-only; Bass is deferred.
 ```
 
 Do not rely on a search-result snippet. Fetch and preserve the upstream license text and README from the selected archive, and compare them with the upstream project page.
@@ -102,7 +96,7 @@ For each instrument, list exact source filenames and root MIDI values selected b
 5. retain lossless source WAV until quality analysis passes;
 6. record source SHA-256 before any web conversion.
 
-The proposed piano range must cover at least C3–C6. The proposed Bass range must cover at least E1–E4 before real-device narrowing.
+The proposed piano range must cover at least C3–C6.
 
 - [ ] **Step 3: Verify that the audit is internally complete**
 
@@ -113,11 +107,16 @@ rg -n "Upstream|Author|License|Archive SHA-256|Source file|Root MIDI|Playable ra
 git diff --check
 ```
 
-Expected: each label is populated with a concrete value; the document contains no unfinished-marker tokens or ambiguous-license wording.
+Expected: each label is populated with a concrete value; every selected source has a SHA-256; the document contains no unfinished-marker tokens.
 
 - [ ] **Step 4: Hard STOP for Approved Baseline acceptance**
 
-Present `docs/assets/sample-candidates.md` to the user. The user's explicit approval records the upstream sources and proposed subset in `docs/assets/sample-baseline.md`. If either license is missing, contradictory, or disallows application redistribution, stop and present alternative candidates; do not download runtime assets.
+Present `docs/assets/sample-candidates.md` to the user.
+
+- For **local Demo**: user approval establishes the **Demo Baseline** (pinned sources + hashes + recorded license evidence/status) so implementation can proceed locally. License ambiguity does **not** block the local Demo Goal, but it must remain explicitly marked as “not cleared for production/public redistribution.”
+- For **public/production redistribution (including CloudBase)**: if a license is missing, contradictory, or does not clearly allow application redistribution, this is a hard STOP and requires alternatives or explicit Human Gate 2 clearance.
+
+Do not download runtime assets in this step.
 
 - [ ] **Step 5: Commit the approved baseline**
 
@@ -128,16 +127,12 @@ git add docs/assets public/licenses docs/verification/gate-2.md
 git commit -m "docs: approve the instrument asset baseline"
 ```
 
-### Task 2: Load Approved Sample Instruments Through the Audio Engine
+### Task 2: Load Approved Piano Samples Through the Audio Engine
 
 **Files:**
 - Create: `public/audio/piano/` using only the exact root filenames approved in `docs/assets/sample-baseline.md`
-- Create: `public/audio/bass/` using only the exact root filenames approved in `docs/assets/sample-baseline.md`
 - Create: `public/audio/manifests/piano-v1.json`
-- Create: `public/audio/manifests/bass-v1.json`
 - Create: `scripts/build-sample-manifests.mjs`
-- Create: `src/audio/instrument-registry.test.ts`
-- Create: `src/audio/instrument-registry.ts`
 - Create: `src/audio/sample-voice.test.ts`
 - Create: `src/audio/sample-voice.ts`
 - Modify: `src/audio/audio-engine.ts`
@@ -146,7 +141,7 @@ git commit -m "docs: approve the instrument asset baseline"
 
 **Interfaces:**
 - Consumes: Approved Baseline files, `AudioPlanV1`, AudioEngine, and sample loader.
-- Produces: `SampleManifestV1`, `InstrumentRegistry`, and sample-backed piano/Bass plan playback.
+- Produces: `SampleManifestV1` and sample-backed piano plan playback.
 
 - [ ] **Step 1: Write failing manifest and pitch-selection tests**
 
@@ -202,7 +197,7 @@ export type SampleSelection = Readonly<{
 
 export type SampleManifestV1 = Readonly<{
   schemaVersion: 1;
-  instrumentId: "piano" | "bass";
+  instrumentId: "piano";
   assetVersion: string;
   sourceName: string;
   sourceUrl: string;
@@ -229,7 +224,7 @@ export class InstrumentRegistry {
 }
 ```
 
-AudioEngine delegates source creation to InstrumentRegistry. It must preserve cancellation tokens, envelope gain, and polyphony normalization from Gate 1. Loading failure is surfaced; never silently replace piano/Bass with synth.
+AudioEngine delegates piano source creation to the piano sample loader. It must preserve cancellation tokens, envelope gain, and polyphony normalization from Gate 1. Loading failure is surfaced; never silently replace piano with another sound.
 
 - [ ] **Step 5: Run GREEN and build cache checks**
 
@@ -239,7 +234,7 @@ Run:
 npm test -- src/audio/instrument-registry.test.ts src/audio/sample-voice.test.ts
 npm test
 npm run build
-rg -n "piano-v1|bass-v1" dist/sw.js
+rg -n "piano-v1" dist/sw.js
 ```
 
 Expected: all pass, and Workbox includes manifest/runtime cache rules. Record `Task 2 GREEN`.
@@ -377,7 +372,7 @@ it("moves an out-of-range selected interval to the nearest legal start and repor
 });
 ```
 
-UI tests must cover all 13 labels, multi-select forms, piano/Bass/synth, full visible configuration, answer buttons hidden during playback, feedback audio cancellation on Next, and saved feedbackPlans.
+UI tests must cover all 13 labels, multi-select forms, piano-only configuration (no instrument selector), full visible configuration, answer buttons hidden during playback, feedback audio cancellation on Next, and saved feedbackPlans.
 
 - [ ] **Step 2: Run tests and verify RED**
 
@@ -798,13 +793,10 @@ On iOS 17 and the latest generally available iOS, in both Safari and installed P
 
 - audio unlock, background, lock screen, external audio interruption, headphone/Bluetooth route change;
 - rapid replay and advance-during-feedback cancellation;
-- online warm then offline launch, answer, persistence, and reopen for synth, piano, and Bass;
+- online warm then offline launch, answer, persistence, and reopen for piano;
 - JSON export download;
 - persistent-storage status and failure-risk copy;
-- piano/Bass lowest, center, and highest representative notes on speaker and headphones;
-- Bass low-register minor second on speaker and headphones.
-
-If Bass is not distinguishable on the reference iPhone speaker, hard STOP and request approval for a narrower playableRange; do not quietly adjust it.
+- piano lowest, center, and highest representative notes on speaker and headphones.
 
 - [ ] **Step 3: Write the exact CloudBase runbook without deploying**
 
@@ -855,7 +847,7 @@ From the production HTTPS URL verify:
 
 - app shell and manifest return 200;
 - service worker registers without console errors;
-- synth and one sampled instrument play after a user gesture;
+- piano plays after a user gesture;
 - one answer persists after reload;
 - warmed app reopens offline;
 - JSON export downloads;

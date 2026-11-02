@@ -5,7 +5,7 @@ It records **authoritative upstream evidence** and proposes an initial **web sub
 (root samples only) for later quality analysis.
 
 **Scope:**
-- Two recommended upstream candidates only (piano + bass).
+- Piano demo candidate audit only (Bass is deferred).
 - No runtime assets are added to this repo in this step.
 - No license approval is claimed here.
 
@@ -18,10 +18,28 @@ It records **authoritative upstream evidence** and proposes an initial **web sub
 
 ## Piano candidate
 
+Preferred Demo source (user-supplied local pool)
+- Location (local, not committed): `resource/piano/`
+- Files present (verified by controller): 88 WAV files named `tone (1).wav` .. `tone (88).wav`, total ~128 MiB. PCM WAV, 16-bit stereo, 44.1 kHz.
+- Provisional index mapping (NOT acoustically verified yet): `tone (1)=A0/MIDI 21` … `tone (88)=C8/MIDI 108`. Pitch verification is deferred to later automated analysis (OfflineAudioContext) and is required before any production claim.
+- Proposed Demo subset (bounded, not all 128 MiB): use the same C3–C6 root spacing strategy as the web subset. If the mapping above is used, select indices `28/34/40/46/52/58/64`.
+- Source SHA-256 (local files):
+  - Source file: `resource/piano/tone (28).wav` Root MIDI (provisional): 48  Source SHA-256: `2860ed35618ee617fe8be838bc7057199a93853784bcabb02ef305fbcfdb9538`
+  - Source file: `resource/piano/tone (34).wav` Root MIDI (provisional): 54  Source SHA-256: `14c82e01a63ea7e0644de60987f7d9728aadd5feb93ca49a087aae0d3321ca34`
+  - Source file: `resource/piano/tone (40).wav` Root MIDI (provisional): 60  Source SHA-256: `a404a15f3264ce0cc9c947980034b41919bf78ba60162d85d5ab6e33fb31505d`
+  - Source file: `resource/piano/tone (46).wav` Root MIDI (provisional): 66  Source SHA-256: `e0222b1140f411e94806c42d57d616eabdaec1f2530f90f74aa86026ec9c976c`
+  - Source file: `resource/piano/tone (52).wav` Root MIDI (provisional): 72  Source SHA-256: `fdeb2ea3a20e83f930af2ea0889928ef93227335fc545b6c5909d18703eda98f`
+  - Source file: `resource/piano/tone (58).wav` Root MIDI (provisional): 78  Source SHA-256: `1031a44d4d5ded924866777cb7c9beadeaf7aa363ac1294e6249f0b8a9e28694`
+  - Source file: `resource/piano/tone (64).wav` Root MIDI (provisional): 84  Source SHA-256: `189daaf50b8c77427315bd25b6f8d3dd9f6d2ba4d6020a393b173367217dd4fb`
+
+Fallback web candidate (pinned upstream archive; retained for traceability)
+
 Upstream
 - Name: Salamander Grand Piano v3
 - Upstream project: https://github.com/sfzinstruments/SalamanderGrandPiano
 - Upstream commit (evidence): `3382bf9496bba2486f5ab0de55a264d1dfc38404` (refs/heads/master at time of audit)
+- Raw README URL: https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/README.md
+- Raw LICENSE URL: https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/LICENSE
 - Source (as stated by upstream README): https://archive.org/details/SalamanderGrandPianoV3
 
 Author
@@ -82,68 +100,7 @@ Attribution
 
 ---
 
-## Bass candidate
+## Deferred (historical): Bass
 
-Upstream
-- Name: Karoryfer Meatbass
-- Upstream project: https://github.com/sfzinstruments/karoryfer.meatbass
-- Upstream commit (evidence): `ac9e859564bda286ab5ec672d00ff1aa2fef2895` (refs/heads/master at time of audit)
-- Upstream catalog page (requested in brief): https://shop.karoryfer.com/pages/free-samples (not fetched in this demo-stage audit; production clearance deferred to Human Gate 2)
-
-Author
-- Author(s) (as stated by upstream `readme.txt`):
-  - played & mapped: Drogomir Smolken
-  - recorded by: Ludwik Zamenhof
-
-License
-- License ID: CC0 1.0 Universal
-- License URL: https://creativecommons.org/publicdomain/zero/1.0/
-- License text in selected repository commit: `LICENSE` file at repository root
-- Redistribution requirement (summary): none (CC0; attribution not required). Demo-stage note: production/public redistribution clearance is deferred to Human Gate 2.
-- Upstream README SHA-256 (archive vs raw must match): `7d70e2dc92ff38cab3248fe6f40ed0830f98a2a3b51ba23dcf9b852775e83818` (this upstream uses `readme.txt` rather than `README.md`)
-- Upstream LICENSE SHA-256 (archive vs raw must match): `a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499`
-- Evidence excerpts:
-  - readme (`readme.txt`): `Royalty-free for all commercial and non-commercial use.`
-  - readme (`readme.txt`): `Copyright 2016 Karoryfer Lecolds.`
-
-Archive
-- Selected archive URL: https://github.com/sfzinstruments/karoryfer.meatbass/archive/ac9e859564bda286ab5ec672d00ff1aa2fef2895.zip
-- Archive SHA-256: `d65218770d786535812ddabff7626e300c0159d2e48b0167ffbaaed41216ed32`
-- Archive size: 255,055,329 bytes (244 MiB)
-
-Content characteristics (from repo)
-- File format: WAV samples + SFZ programs
-- Sample directory: `Samples/` (subfolders include `arco_looped/`)
-- Articulations (from `readme.txt`): arco (modwheel), arco (3 vel), arco (5 vel), pizzicato, plus noises
-- Velocity layers: varies by program; `arco_looped_basic_map.sfz` shows 3 velocity splits
-
-Intended use (design constraint)
-- one consistent sustain articulation, roots spaced no more than 6 semitones
-
-Proposed subset (web roots only; **lossless source retained**)
-
-Playable range (proposed)
-- Playable range (MIDI): 28..64 (E1..E4)
-- Max shift semitones: 3 (design threshold)
-
-Consistent articulation / layer choice
-- Articulation: bowed sustain, looped (infinite sustain) samples in `Samples/arco_looped/`
-- Velocity layer: `vl2` (mid velocity split; consistent across roots)
-- Round-robin / direction: choose `_up.wav` consistently (exclude `_down.wav`)
-
-Root selection algorithm (applied)
-- Coverage: every playable MIDI note within 3 semitones of a selected root.
-- Root spacing: 6 semitones.
-
-Roots (selected)
-- Source file: `Samples/arco_looped/gb1_vl2_up.wav` Root MIDI: 30 (Gb1) Source SHA-256: `650a145303d095b8c6e4433d658c1308deb80e2404739c56e4ca14db6ba51ba1`
-- Source file: `Samples/arco_looped/c2_vl2_up.wav`  Root MIDI: 36 (C2)  Source SHA-256: `7a4d0c206302a23a44e231a074b9d1ac3dbe2b3369af8bf7e7f9d5f8561d3599`
-- Source file: `Samples/arco_looped/gb2_vl2_up.wav` Root MIDI: 42 (Gb2) Source SHA-256: `0fb8be592909b4a22b2662ec207e6bc46fd1b3c7b418ebec9a2c5a441bd6d35f`
-- Source file: `Samples/arco_looped/c3_vl2_up.wav`  Root MIDI: 48 (C3)  Source SHA-256: `8eddd1490750de0f2af39b0fbdd4d1efc980aba977fe94be45bf7b92b74cfa09`
-- Source file: `Samples/arco_looped/gb3_vl2_up.wav` Root MIDI: 54 (Gb3) Source SHA-256: `d0ff234a68a8f4eb4d7e18595e0af063d6a7fa09b36f595bd66fe37f7e0046a8`
-- Source file: `Samples/arco_looped/c4_vl2_up.wav`  Root MIDI: 60 (C4)  Source SHA-256: `591e7b8f5d79265fb4bf271c9b2e45a94020a0e4314f0dea6db758eb93234fe1`
-- Source file: `Samples/arco_looped/gb4_vl2_up.wav` Root MIDI: 66 (Gb4) Source SHA-256: `00ce7c411bd383802cbb2f972ff36dd5a8dfcbd31e3bc9da4721f7f05ee144ae`
-
-Attribution
-- Not required by CC0; optional attribution: Drogomir Smolken, Ludwik Zamenhof, and Karoryfer.
+Bass is intentionally removed from the current Demo/MVP scope and deferred to a future iteration. Previous Meatbass audit notes are intentionally not used as an active baseline decision.
 

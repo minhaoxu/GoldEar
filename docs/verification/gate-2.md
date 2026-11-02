@@ -3,6 +3,8 @@
 This file is a **scaffold** for Human Gate 2 (production deployment).
 It is created in Task 1 only to establish where evidence will live.
 
+**No deployment is authorized by this scaffold.**
+
 ## Asset baseline (Task 1)
 
 - Candidate audit: `docs/assets/sample-candidates.md`
@@ -21,5 +23,9 @@ It is created in Task 1 only to establish where evidence will live.
 ## Planned human checks (later tasks)
 
 - iPhone Safari + PWA: user-gesture AudioContext unlock.
-- iPhone external speaker + headphones: piano and bass pitch/interval discernibility.
+- iPhone external speaker + headphones: piano pitch/interval discernibility.
+
+## Gate 2 licensing (required for any public/production distribution)
+
+- Verify piano license evidence clearly allows application redistribution (or switch to an alternative). Public/production distribution and CloudBase deployment are prohibited until this passes.
 

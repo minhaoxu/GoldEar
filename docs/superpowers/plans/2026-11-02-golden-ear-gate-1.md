@@ -4,7 +4,9 @@
 
 **Goal:** Deliver one installable, offline-capable major scale-degree training slice on iPhone, including real audio lifecycle handling, one persisted attempt, minimum statistics, and one decoded sample smoke path.
 
-**Architecture:** Build a React PWA around pure music-domain and exercise-generator functions. A single reducer coordinates a native Web Audio engine and an IndexedDB store; UI code consumes those interfaces without duplicating music, timing, or persistence rules. This plan stops at Human Gate 1 before interval training or production piano/Bass assets are implemented.
+**Architecture:** Build a React PWA around pure music-domain and exercise-generator functions. A single reducer coordinates a native Web Audio engine and an IndexedDB store; UI code consumes those interfaces without duplicating music, timing, or persistence rules. This plan stops at Human Gate 1 before interval training or any public/production distribution.
+
+**Instrument scope (current):** MVP first release is **piano-only**. Bass and synth are deferred.
 
 **Tech Stack:** Node 22.23.1, npm 10.9.8, React 19.3.1, TypeScript 7.0.2, Vite 8.3.5, idb 8.0.4, vite-plugin-pwa 2.0.0, Vitest 5.0.5, Testing Library, Playwright 1.64.1, native Web Audio API.
 
@@ -91,7 +93,7 @@ src/ui/SettingsScreen.tsx          storage and audio diagnostics
 src/test/setup.ts                  DOM and fake IndexedDB setup
 scripts/generate-smoke-sample.mjs  deterministic WAV fixture generator
 scripts/generate-icons.mjs         deterministic local PNG icon generator
-public/audio/smoke-a4.wav          generated decode/cache fixture
+public/audio/piano-demo/          generated decode/cache demo piano subset
 e2e/gate-1.spec.ts                 browser vertical-slice checks
 docs/verification/gate-1.md        RED/GREEN evidence and human checklist
 ```
@@ -323,7 +325,7 @@ Expected: FAIL because the modules do not exist. Record `Task 2 RED`.
 Create `src/audio/types.ts`:
 
 ```ts
-export type InstrumentId = "synth" | "piano" | "bass";
+export type InstrumentId = "piano";
 
 export type NoteEventV1 = Readonly<{
   midi: number;
@@ -362,8 +364,8 @@ export type ScaleDegreeConfig = Readonly<{
   candidateSet: readonly MajorDegree[];
   hintKind: HintKind;
   questionRange: MidiRange;
-  instrumentId: "synth";
-  assetVersion: "synth-v1";
+  instrumentId: "piano";
+  assetVersion: "piano-demo-v1";
   questionCount: 10 | 20 | 50 | "unlimited";
 }>;
 
@@ -409,8 +411,8 @@ export function buildHintPlan(
 export function buildPromptPlan(targetMidi: number): AudioPlanV1 {
   return {
     version: 1,
-    instrumentId: "synth",
-    assetVersion: "synth-v1",
+    instrumentId: "piano",
+    assetVersion: "piano-demo-v1",
     events: [{ midi: targetMidi, startMs: 0, durationMs: 900, velocity: 0.8 }],
   };
 }
@@ -449,7 +451,7 @@ git add src/audio src/domain src/features/scale-degree docs/verification/gate-1.
 git commit -m "feat: generate major scale-degree exercises"
 ```
 
-### Task 3: Schedule, Cancel, Interrupt, and Resume Synth Audio
+### Task 3: Schedule, Cancel, Interrupt, and Resume Piano Sample Audio (Demo subset)
 
 **Files:**
 - Create: `src/audio/audio-engine.test.ts`
@@ -494,7 +496,7 @@ Run: `npm test -- src/audio/audio-engine.test.ts`
 
 Expected: FAIL because `AudioEngine` does not exist. Record `Task 3 RED`.
 
-- [ ] **Step 3: Implement the minimal synth engine**
+- [ ] **Step 3: Implement the minimal piano sample engine**
 
 Create `src/audio/audio-engine.ts` with this public surface:
 
@@ -512,7 +514,7 @@ export class AudioEngine {
 }
 ```
 
-Each note uses `OscillatorNode` with frequency from `midiToFrequency`, a GainNode envelope with 10 ms attack and 40 ms release, and the event velocity as linear gain. Before creating nodes, group events by identical `startMs` and multiply each event gain by `1 / Math.sqrt(groupSize)`. `play()` calls `cancel()` before scheduling, captures a generation token, and resolves an obsolete generation only as `cancelled`. It must inspect `context.state` before every schedule and never call `resume()` implicitly.
+Each note uses `AudioBufferSourceNode` created from a decoded piano sample buffer with `playbackRate` for pitch shifting, plus a GainNode envelope with 10 ms attack and 40 ms release, and the event velocity as linear gain. Before creating nodes, group events by identical `startMs` and multiply each event gain by `1 / Math.sqrt(groupSize)`. `play()` calls `cancel()` before scheduling, captures a generation token, and resolves an obsolete generation only as `cancelled`. It must inspect `context.state` before every schedule and never call `resume()` implicitly.
 
 - [ ] **Step 4: Run GREEN and browser build checks**
 
@@ -530,7 +532,7 @@ Expected: all pass. Record `Task 3 GREEN`.
 
 ```bash
 git add src/audio src/domain/music.ts docs/verification/gate-1.md
-git commit -m "feat: add cancellable synth audio engine"
+git commit -m "feat: add cancellable piano sample audio engine"
 ```
 
 ### Task 4: Persist Sessions and Attempts Before Advancing
@@ -832,7 +834,7 @@ Expected: FAIL because UI components do not exist. Record `Task 6 RED`.
 Build the confirmed A layout:
 
 - Home: two module cards and bottom navigation `训练 / 统计 / 设置`.
-- Config: all tonic, candidate, hint, range, synth, and question-count fields visible.
+- Config: all tonic, candidate, hint, range, and question-count fields visible. (No instrument selector; MVP is piano-only.)
 - Training: separate listening, answering, and feedback bodies; progress and exit remain visible.
 - Stats: Gate 1 included count, correct count, and exact-fingerprint accuracy only.
 - Settings: audio diagnostic and storage capability result.
@@ -889,8 +891,8 @@ git commit -m "feat: add the Gate 1 mobile training flow"
 ### Task 7: Exercise the Real Sample Fetch, Decode, Cache, and Playback Path
 
 **Files:**
-- Create: `scripts/generate-smoke-sample.mjs`
-- Create: `public/audio/smoke-a4.wav`
+- Create: `scripts/generate-demo-piano-subset.mjs`
+- Create: `public/audio/piano-demo/` (generated demo subset WAVs only)
 - Create: `src/audio/sample-loader.test.ts`
 - Create: `src/audio/sample-loader.ts`
 - Modify: `src/ui/SettingsScreen.tsx`
@@ -899,15 +901,21 @@ git commit -m "feat: add the Gate 1 mobile training flow"
 
 **Interfaces:**
 - Consumes: the existing AudioContext owned by AudioEngine.
-- Produces: `loadSampleBuffer()` and a diagnostic sample-play button that exercises the production browser path without adopting a piano/Bass asset.
+- Produces: `loadSampleBuffer()` and a diagnostic sample-play button that exercises the production browser path using the Demo piano subset.
 
-- [ ] **Step 1: Generate a deterministic smoke WAV**
+- [ ] **Step 1: Materialize a demo piano subset (from local lossless pool)**
 
-Create a Node script that writes a mono, 44.1 kHz, 16-bit PCM WAV containing one second of a 440 Hz sine wave at peak amplitude 0.25. The script must compute the RIFF header directly and write only `public/audio/smoke-a4.wav`.
+Create a script that copies only the approved bounded subset from the user-owned `resource/piano/` pool into `public/audio/piano-demo/` (runtime files). The subset is defined in `docs/assets/sample-candidates.md` (currently indices `28/34/40/46/52/58/64` under the provisional mapping).
 
-Run: `node scripts/generate-smoke-sample.mjs`
+The script must:
+- refuse to run if any source file is missing;
+- compute and print SHA-256 for every copied file;
+- never rename `resource/` files;
+- write only under `public/audio/piano-demo/`.
 
-Expected: the file exists and a second run produces the same SHA-256.
+Run: `node scripts/generate-demo-piano-subset.mjs`
+
+Expected: files exist under `public/audio/piano-demo/` and match the recorded source SHA-256.
 
 - [ ] **Step 2: Write failing sample-loader tests**
 
@@ -916,16 +924,16 @@ it("fetches and decodes a sample exactly once per URL", async () => {
   const fetcher = vi.fn().mockResolvedValue(responseWithArrayBuffer(wavFixture));
   const decoder = vi.fn().mockResolvedValue(decodedBuffer);
   const loader = createSampleLoader({ fetcher, decoder });
-  await loader.load("/audio/smoke-a4.wav");
-  await loader.load("/audio/smoke-a4.wav");
+  await loader.load("/audio/piano-demo/tone-28.wav");
+  await loader.load("/audio/piano-demo/tone-28.wav");
   expect(fetcher).toHaveBeenCalledOnce();
   expect(decoder).toHaveBeenCalledOnce();
 });
 
 it("does not cache a failed decode", async () => {
   const loader = createFailThenSucceedLoader();
-  await expect(loader.load("/audio/smoke-a4.wav")).rejects.toThrow("sample-decode-failed");
-  await expect(loader.load("/audio/smoke-a4.wav")).resolves.toBeDefined();
+  await expect(loader.load("/audio/piano-demo/tone-28.wav")).rejects.toThrow("sample-decode-failed");
+  await expect(loader.load("/audio/piano-demo/tone-28.wav")).resolves.toBeDefined();
 });
 ```
 
@@ -946,9 +954,9 @@ export function createSampleLoader(deps: {
 }): { load(url: string): Promise<AudioBuffer>; clear(): void };
 ```
 
-Add a Settings action `播放样本路径测试`. It must be user-gesture initiated, load `/audio/smoke-a4.wav`, create an AudioBufferSourceNode, play it once, and display success only after `ended`. Failure displays a retryable error.
+Add a Settings action `播放样本路径测试`. It must be user-gesture initiated, load a single demo piano file from `public/audio/piano-demo/` (e.g. `/audio/piano-demo/tone-28.wav`), create an AudioBufferSourceNode, play it once, and display success only after `ended`. Failure displays a retryable error.
 
-Add `/audio/smoke-a4.wav` to Workbox precache through `includeAssets`. This asset is a technical smoke fixture, not the approved piano or Bass source.
+Do not add user-owned `resource/` files to the repository; only the generated bounded subset under `public/audio/piano-demo/` may be committed later after explicit Demo Baseline approval.
 
 - [ ] **Step 5: Run GREEN and offline build checks**
 
@@ -957,7 +965,7 @@ Run:
 ```bash
 npm test -- src/audio/sample-loader.test.ts
 npm run check
-rg "smoke-a4.wav" dist/sw.js
+rg "piano-demo" dist/sw.js
 ```
 
 Expected: tests and checks pass; the built service worker references the fixture. Record `Task 7 GREEN`.
