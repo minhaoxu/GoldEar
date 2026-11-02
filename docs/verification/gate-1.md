@@ -2436,3 +2436,148 @@ with byte-identical checksums (cmp exit 0), unchanged from original Task 6 hashe
 nonfinal cancellation, saved-only data, no hook/schema/dependency/resource/native
 changes, and no blocker. Detailed actual RED/GREEN outputs and final commit/status
 proof are appended to ignored .superpowers/sdd/task-6-report.md.
+
+## Task 7 — browser sample-path evidence and approved WebKit offline transfer
+
+Base: `d8de4c316a6d0c78fa3ae4a37ee723ee73e346be`. Scope is Task 7 only:
+Playwright browser evidence against production `npm run build` +
+`vite preview --host 127.0.0.1 --port 4173 --strictPort`, with no app runtime,
+PWA source, dependency, schema, or `resource/` changes.
+
+### Task 7 RED — real browser setup and WebKit protocol mismatch
+
+Initial Playwright RED was missing browser binaries:
+
+```text
+npx playwright test e2e/gate-1.spec.ts --project=chromium --grep 'production piano demo sample requests'
+browserType.launch: Executable doesn't exist ...
+Please run: npx playwright install
+```
+
+After installing Chromium/WebKit, bare WebKit page creation still failed before
+any app code ran:
+
+```text
+browserContext.newPage: Protocol error (Page.overrideSetting): Unknown setting: PushAPIEnabled
+```
+
+This is not a GoldEar failure. The same error reproduces on a bare
+`webkit.launch() -> newContext() -> newPage()` path and comes from Playwright
+1.64.1 sending a `PushAPIEnabled` override that the official macOS 14 WebKit 2251
+protocol does not support.
+
+Task 7 keeps one approved compat layer only for this page-creation mismatch:
+
+- [`playwright.config.ts`](/Users/simon/playground/GoldEar/playwright.config.ts)
+- [`scripts/playwright-webkit-compat.mjs`](/Users/simon/playground/GoldEar/scripts/playwright-webkit-compat.mjs)
+- [`scripts/playwright-webkit-preload.mjs`](/Users/simon/playground/GoldEar/scripts/playwright-webkit-preload.mjs)
+- [`scripts/run-playwright.mjs`](/Users/simon/playground/GoldEar/scripts/run-playwright.mjs)
+- [`src/test/playwright-webkit-compat.test.ts`](/Users/simon/playground/GoldEar/src/test/playwright-webkit-compat.test.ts)
+
+The preload is memory-only, gated to `darwin` + `os.release().startsWith("23.")`
++ `playwright-core === 1.64.1`, strips exactly one in-memory
+`PushAPIEnabled` override statement, and fails closed if the unique match is not
+present. It does not modify disk dependencies, app logic, SW logic, or network
+behavior.
+
+Focused compat GREEN:
+
+```text
+npm test -- src/test/playwright-webkit-compat.test.ts
+Test Files  1 passed (1)
+     Tests  6 passed (6)
+```
+
+Bare WebKit page-creation GREEN through the wrapper:
+
+```text
+node scripts/run-playwright.mjs bare-webkit-check
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+```
+
+### Offline investigation facts
+
+The first offline attempt went offline too early. Before the timing fix, the
+page had a ready registration but no controller:
+
+```text
+{"ready":"http://127.0.0.1:4173/sw.js","controller":null}
+```
+
+After correcting the test to require `navigator.serviceWorker.ready` and a
+non-null `navigator.serviceWorker.controller`, WebKit offline `page.reload()`
+still failed with:
+
+```text
+page.reload: WebKit encountered an internal error
+```
+
+Controller isolation then reproduced the same offline reload error on a static
+page with **no** service worker at all, showing that this is a Playwright 1.64.1
++ macOS 14 WebKit offline navigation runtime defect rather than a GoldEar or SW
+cache failure. A separate reopen experiment (`page.close() -> context.newPage()`)
+also failed under this runtime. Per explicit user approval, Task 7 does not add
+further WebKit offline workarounds.
+
+### Task 7 GREEN — final approved browser evidence
+
+Final browser suite:
+
+```text
+npm run e2e
+Running 4 tests using 2 workers
+✓ [chromium] starts training with production piano demo sample requests
+✓ [webkit] starts training with production piano demo sample requests
+✓ [chromium] restarts training offline after an online warm reopen
+- [webkit] restarts training offline after an online warm reopen
+
+1 skipped
+3 passed
+```
+
+The WebKit offline skip is explicit and approval-backed:
+
+```text
+Playwright 1.64.1 + macOS 14 WebKit offline navigation runtime failure; real Safari/iPhone acceptance moved to Task 8 by user approval
+```
+
+Therefore Task 7 proves:
+
+- Chromium uses real production `/audio/piano-demo/tone-*.wav` requests during
+  training.
+- Chromium, after online SW warm and controlled-page precondition, can reload
+  offline and start training again through real UI.
+- WebKit, through the approved page-creation compat preload, uses real
+  production `/audio/piano-demo/tone-*.wav` requests during training.
+
+Task 7 does **not** prove WebKit offline restart. That acceptance is explicitly
+deferred to Task 8 real-device Safari / installed-PWA validation.
+
+Fresh final verification:
+
+```text
+npm run check
+> eslint .
+> vitest run
+Test Files  22 passed (22)
+     Tests  213 passed (213)
+> tsc -b && vite build
+✓ 40 modules transformed.
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (270.88 KiB)
+```
+
+`git diff --check` exit 0, no output.
+
+Build artifact inspection confirms:
+
+- generated SW still precaches 14 entries
+- the seven tracked WAVs remain in precache:
+  `tone-28`, `tone-34`, `tone-40`, `tone-46`, `tone-52`, `tone-58`, `tone-64`
+- navigation fallback remains `/index.html`
+- no `clientsClaim()` was introduced
+
+Task 8 handoff requirement: `docs/verification/gate-1-device-matrix.md` must
+explicitly carry Safari + installed PWA offline restart and cached sample checks
+on real iPhone hardware. Do not treat Task 7 as WebKit offline acceptance.

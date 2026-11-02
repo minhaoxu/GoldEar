@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "e2e": "playwright test",
+    "e2e": "node scripts/run-playwright.mjs test",
     "check": "npm run lint && npm run test && npm run build"
   },
   "engines": {
