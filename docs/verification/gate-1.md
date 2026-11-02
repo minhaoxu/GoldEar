@@ -82,3 +82,76 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+---
+
+## Task 1 Toolchain Alignment Fix (2026-11-02)
+
+### Human Resolution
+
+The initial locked set pinned `typescript@7.0.2`, but `typescript-eslint@8.72.1` declares a peer range requiring `typescript < 6.1.0`, which forces `npm install` into a peer-conflict unless `--legacy-peer-deps` is used. The approved resolution is to pin TypeScript to `6.0.3` and keep `typescript-eslint@8.72.1`, restoring strict installs and enabling real TypeScript linting.
+
+### Strict Install Proof (`npm ci`, no legacy flags)
+
+_Command:_ `npm_config_cache=/private/tmp/goldear-npm-cache npm ci`
+
+_Output:_
+
+```
+npm warn deprecated glob@11.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 511 packages, and audited 512 packages in 4s
+
+145 packages are looking for funding
+  run `npm fund` for details
+
+20 vulnerabilities (2 low, 18 moderate)
+```
+
+### ESLint TS Config Proof
+
+_Command:_ `npm exec -- eslint --print-config src/domain/music.ts`
+
+_Assertion:_ printed config includes `parser: "typescript-eslint/parser@8.72.1"` and `@typescript-eslint/*` rules, proving TypeScript parsing/linting is active for `.ts`.
+
+_Output excerpt:_
+
+```
+"@typescript-eslint:@typescript-eslint/eslint-plugin@8.72.1"
+"parser": "typescript-eslint/parser@8.72.1"
+```
+
+### Verification Commands
+
+_Commands:_
+
+- `npm run lint`
+- `npm test -- src/domain/music.test.ts`
+- `npm run build`
+- `npm audit --omit=dev`
+- `git diff --check`
+
+_Output:_
+
+```
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 test
+> vitest run src/domain/music.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+✓ built in 61ms
+
+found 0 vulnerabilities
+```
+
