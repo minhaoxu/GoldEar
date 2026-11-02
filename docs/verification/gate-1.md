@@ -1657,3 +1657,292 @@ No C2a blocker found. Already-issued DB operations can settle after audio
 interruption; exit/unmount still invalidate their continuations. Playback error
 classification outside AudioContext interruption remains deferred. No AudioEngine,
 UI, PWA, dependency, schema, interval, or resource changes in this batch.
+
+
+## Task 5 Batch C2b — truthful playback failure classification
+
+Base: `d68bd00c6706c716dede95a8425b059696c14f9c`. Final C2b scope only.
+Catch classification uses current document visibility and AudioEngine state,
+without inspecting the error message. Visible/running question playback failures
+reject with the original error and dispatch the pure, data-free `PLAYBACK_FAILED`
+transition: retire the unplayed question in existing `audio-blocked`, with no
+pending attempt or save. Explicit recovery calls `resumeFromUserGesture` even
+when context is running, reserves recovery, and generates/plays one fresh question.
+The failed question cannot be scored, and early fixed-count exit remains available.
+
+Visible/running cue/prompt rejection preserves awaiting-answer and its timing
+origin, propagates the original error, and creates no attempt or implicit resume.
+Replay counts now increment only for current, completed playback. Hidden or
+non-running rejection continues through C2a's verified interruption/save route.
+Lifecycle/playback generation checks precede classification and counter updates,
+so retired playback cannot dispatch, save, cancel newer playback, or release its
+ownership. The exact phase union and public API are preserved.
+
+Strict pre-production RED: 2 failed files, 8 failed / 81 passed tests (89 total).
+The first test run also found four test-probe failures from reference comparison
+between React's rendered pending attempt and the synchronously reduced DB payload.
+Those probes were corrected to immutable data equality before the definitive RED
+below; they are not product failures. All 73 prior focused tests passed. Four
+control tests each exercise hidden/running, suspended, interrupted, and closed
+observations without emitting listeners, proving catch classification directly.
+Four stale sample rejection tests cover cancelled exit, start/replay unmount,
+and a retired replay rejected after fresh recovery/answer/next. Those controls
+already passed at RED and are not claimed as regression failures.
+
+Definitive RED — before production changes, exit 1:
+
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+```text
+
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/reducer.test.ts (11 tests | 1 failed) 7ms
+   ❯ trainingReducer (11)
+     × retires an unplayed failed question without creating an attempt 4ms
+ ❯ src/session/use-training-session.test.tsx (78 tests | 7 failed) 807ms
+   ❯ useTrainingSession (78)
+     × propagates start sample failure and explicitly recovers to one fresh question 11ms
+     × propagates next sample failure and explicitly recovers to one fresh question 3ms
+     × allows exit after a running-context scheduling failure without scoring the failed question 1ms
+     × propagates replayCue sample-decode-failed without counting it or resetting response timing 2ms
+     × propagates replayPrompt sample-decode-failed without counting it or resetting response timing 1ms
+     × propagates replayCue schedule-failed without counting it or resetting response timing 1ms
+     × propagates replayPrompt schedule-failed without counting it or resetting response timing 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/session/reducer.test.ts > trainingReducer > retires an unplayed failed question without creating an attempt
+AssertionError: expected undefined to match object { phase: 'audio-blocked', …(5) }
+
+- Expected:
+{
+  "audioRecoveryRequired": true,
+  "includedCount": 0,
+  "pendingAttempt": null,
+  "phase": "audio-blocked",
+  "question": null,
+  "responseStartedAt": null,
+}
+
++ Received:
+undefined
+
+ ❯ src/session/reducer.test.ts:14:20
+     12|     const playing = trainingReducer(createTrainingState(session, 10), …
+     13|     const failed = trainingReducer(playing, { type: "PLAYBACK_FAILED" …
+     14|     expect(failed).toMatchObject({ phase: "audio-blocked", audioRecove…
+       |                    ^
+     15|     expect(playing).toMatchObject({ phase: "playing", question, pendin…
+     16|     expect(trainingReducer(failed, { type: "AUDIO_INTERRUPTED" })).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates start sample failure and explicitly recovers to one fresh question
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ src/session/use-training-session.test.tsx:35:70
+
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/react/cjs/react.development.js:890:22
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ src/session/use-training-session.test.tsx:35:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates next sample failure and explicitly recovers to one fresh question
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ src/session/use-training-session.test.tsx:35:70
+
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/react/cjs/react.development.js:890:22
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ src/session/use-training-session.test.tsx:35:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > allows exit after a running-context scheduling failure without scoring the failed question
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ src/session/use-training-session.test.tsx:62:65
+     60|     f.audio.play.mockRejectedValueOnce(error);
+     61|     const { result } = renderHook(() => useTrainingSession(f.deps));
+     62|     await act(async () => { await expect(result.current.start()).rejec…
+       |                                                                 ^
+     63|     expect(result.current.state).toMatchObject({ phase: "audio-blocked…
+     64|     await act(() => result.current.exit());
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/react/cjs/react.development.js:890:22
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ src/session/use-training-session.test.tsx:62:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates replayCue sample-decode-failed without counting it or resetting response timing
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates replayPrompt sample-decode-failed without counting it or resetting response timing
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates replayCue schedule-failed without counting it or resetting response timing
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > propagates replayPrompt schedule-failed without counting it or resetting response timing
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ src/session/use-training-session.test.tsx:80:70
+     78|     const awaiting = result.current.state;
+     79|     f.advance(200); f.audio.play.mockRejectedValueOnce(error);
+     80|     await act(async () => { await expect(result.current[operation]()).…
+       |                                                                      ^
+     81|     expect(result.current.state).toBe(awaiting);
+     82|     expect(f.audio.currentState()).toBe("running");
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/react/cjs/react.development.js:890:22
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ src/session/use-training-session.test.tsx:80:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  8 failed | 81 passed (89)
+   Start at  19:39:24
+   Duration  1.36s (tests 47%, environment 41%, setup 8%, transform 3%, import 2%)
+```
+
+Final GREEN — `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`, exit 0:
+
+```text
+
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  89 passed (89)
+   Start at  19:39:55
+   Duration  1.31s (tests 48%, environment 41%, setup 7%, transform 2%, import 2%)
+```
+
+Final GREEN — `npm test -- src/audio/audio-engine.test.ts`, exit 0:
+
+```text
+
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:40:23
+   Duration  1.53s (environment 62%, tests 30%, setup 6%, transform 1%)
+```
+
+Final GREEN — `npm test`, exit 0:
+
+```text
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  12 passed (12)
+      Tests  154 passed (154)
+   Start at  19:40:23
+   Duration  1.83s (environment 72%, setup 12%, tests 11%, transform 2%, import 2%)
+
+npm notice
+npm notice New major version of npm available! 10.9.8 -> 12.2.1
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+npm notice To update run: npm install -g npm@12.2.1
+npm notice
+```
+
+Final GREEN — `npm run lint`, exit 0:
+
+```text
+
+> goldear@0.0.0 lint
+> eslint .
+```
+
+Final GREEN — `npm run build`, exit 0:
+
+```text
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 91ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+npm notice
+npm notice New major version of npm available! 10.9.8 -> 12.2.1
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+npm notice To update run: npm install -g npm@12.2.1
+npm notice
+```
+
+`git diff --check` — exit 0, no output; checked again after recording evidence.
+
+Final counts: focused 2 files / 89 tests; AudioEngine 1 file / 12 tests; full
+12 files / 154 tests. All 138 prior tests preserved; 16 added cases. Lint and
+build exit 0. No C2b blocker found. Already-issued DB writes can still settle
+after interruption; the existing exit/unmount continuation guards remain intact.
+No AudioEngine, sample-loader, UI, dependency, schema, PWA, or resource edits.

@@ -6,6 +6,7 @@ export type TrainingState = Readonly<{ phase: TrainingPhase; session: SessionV1;
 export type TrainingAction =
   | { type: "QUESTION_READY"; question: QuestionV1 }
   | { type: "PLAYBACK_COMPLETED"; now: number }
+  | { type: "PLAYBACK_FAILED" }
   | { type: "REPLAY_CUE" } | { type: "REPLAY_PROMPT" }
   | { type: "ANSWER"; answer: string; now: number; feedbackPlans: readonly FeedbackPlanV1[] }
   | { type: "AUDIO_INTERRUPTED" } | { type: "AUDIO_BLOCKED" } | { type: "PERSISTED" } | { type: "PERSIST_FAILED" }
@@ -21,6 +22,9 @@ function attempt(state: TrainingState, values: Pick<AttemptV1, "inclusion" | "ex
 export function trainingReducer(state: TrainingState, action: TrainingAction): TrainingState {
   switch (action.type) {
     case "QUESTION_READY": return { ...state, audioRecoveryRequired: false, phase: "playing", question: action.question, responseStartedAt: null, cueReplayCount: 0, promptReplayCount: 0, pendingAttempt: null };
+    case "PLAYBACK_FAILED":
+      if (state.phase !== "playing") return state;
+      return { ...state, phase: "audio-blocked", audioRecoveryRequired: true, question: null, pendingAttempt: null, responseStartedAt: null };
     case "PLAYBACK_COMPLETED": if (state.phase !== "playing") throw new Error("playback-not-allowed"); return { ...state, phase: "awaiting-answer", responseStartedAt: action.now };
     case "REPLAY_CUE": if (state.phase !== "awaiting-answer") throw new Error("replay-not-allowed"); return { ...state, cueReplayCount: state.cueReplayCount + 1 };
     case "REPLAY_PROMPT": if (state.phase !== "awaiting-answer") throw new Error("replay-not-allowed"); return { ...state, promptReplayCount: state.promptReplayCount + 1 };

@@ -83,8 +83,14 @@ export function useTrainingSession(deps: Deps) {
       if (result === "completed" && stateRef.current.phase === "playing" && stateRef.current.question?.id === question.id) {
         transition({ type: "PLAYBACK_COMPLETED", now: deps.now() });
       }
-    } catch {
-      if (isCurrent(lifecycle) && playbackGeneration.current === playback) await interrupt();
+    } catch (error) {
+      if (!isCurrent(lifecycle) || playbackGeneration.current !== playback) return;
+      if (document.hidden || deps.audio.currentState() !== "running") {
+        await interrupt();
+        return;
+      }
+      transition({ type: "PLAYBACK_FAILED" });
+      throw error;
     } finally {
       if (isCurrent(lifecycle) && playbackGeneration.current === playback) playing.current = false;
     }
@@ -150,13 +156,21 @@ export function useTrainingSession(deps: Deps) {
       await interrupt(true);
       return;
     }
-    transition({ type: kind === "cue" ? "REPLAY_CUE" : "REPLAY_PROMPT" });
     const playback = ++playbackGeneration.current;
     playing.current = true;
     try {
-      await deps.audio.play(plan);
-    } catch {
-      if (isCurrent(lifecycle) && playbackGeneration.current === playback) await interrupt();
+      const result = await deps.audio.play(plan);
+      if (!isCurrent(lifecycle) || playbackGeneration.current !== playback) return;
+      if (result === "completed" && stateRef.current.phase === "awaiting-answer" && stateRef.current.question?.id === current.question?.id) {
+        transition({ type: kind === "cue" ? "REPLAY_CUE" : "REPLAY_PROMPT" });
+      }
+    } catch (error) {
+      if (!isCurrent(lifecycle) || playbackGeneration.current !== playback) return;
+      if (document.hidden || deps.audio.currentState() !== "running") {
+        await interrupt();
+        return;
+      }
+      throw error;
     } finally {
       if (isCurrent(lifecycle) && playbackGeneration.current === playback) playing.current = false;
     }

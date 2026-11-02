@@ -8,6 +8,14 @@ const question = { id: "q", correctAnswer: "3" } as QuestionV1;
 const awaiting = () => trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }) && trainingReducer(trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }), { type: "PLAYBACK_COMPLETED", now: 1000 });
 
 describe("trainingReducer", () => {
+  it("retires an unplayed failed question without creating an attempt", () => {
+    const playing = trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question });
+    const failed = trainingReducer(playing, { type: "PLAYBACK_FAILED" });
+    expect(failed).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, question: null, pendingAttempt: null, responseStartedAt: null, includedCount: 0 });
+    expect(playing).toMatchObject({ phase: "playing", question, pendingAttempt: null });
+    expect(trainingReducer(failed, { type: "AUDIO_INTERRUPTED" })).toBe(failed);
+    expect(() => trainingReducer(failed, { type: "ANSWER", answer: "3", now: 1500, feedbackPlans: [] })).toThrow("answer-not-allowed");
+  });
   it("blocks interrupted preparation without inventing an attempt", () => {
     const interrupted = trainingReducer(createTrainingState(session, 10), { type: "AUDIO_INTERRUPTED" });
     expect(interrupted).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, question: null, pendingAttempt: null });
