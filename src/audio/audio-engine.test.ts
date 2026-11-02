@@ -59,17 +59,50 @@ class FakeAudioParam {
 class FakeGainNode {
   readonly gain = new FakeAudioParam(1);
   readonly connect = vi.fn();
-  readonly disconnect = vi.fn();
+  readonly disconnect = vi.fn(() => {
+    this.disconnectCount += 1;
+    if (this.throwOnRepeatedDisconnect && this.disconnectCount > 1) {
+      throw new Error("gain-double-disconnect");
+    }
+  });
+  disconnectCount = 0;
+  throwOnRepeatedDisconnect = false;
 }
 
 class FakeBufferSourceNode {
   buffer: AudioBuffer | null = null;
   readonly playbackRate = new FakeAudioParam(1);
-  onended: (() => void) | null = null;
+  private currentOnEnded: (() => void) | null = null;
+  lastAssignedOnEnded: (() => void) | null = null;
   readonly connect = vi.fn();
-  readonly disconnect = vi.fn();
+  readonly disconnect = vi.fn(() => {
+    this.disconnectCount += 1;
+    if (this.throwOnRepeatedDisconnect && this.disconnectCount > 1) {
+      throw new Error("source-double-disconnect");
+    }
+  });
   readonly start: ReturnType<typeof vi.fn>;
-  readonly stop = vi.fn();
+  readonly stop = vi.fn(() => {
+    this.stopCount += 1;
+    if (this.throwOnRepeatedStop && this.stopCount > 2) {
+      throw new Error("source-extra-stop");
+    }
+  });
+  disconnectCount = 0;
+  stopCount = 0;
+  throwOnRepeatedDisconnect = false;
+  throwOnRepeatedStop = false;
+
+  get onended() {
+    return this.currentOnEnded;
+  }
+
+  set onended(value: (() => void) | null) {
+    if (value) {
+      this.lastAssignedOnEnded = value;
+    }
+    this.currentOnEnded = value;
+  }
 
   constructor(onStart?: (source: FakeBufferSourceNode) => void) {
     this.start = vi.fn(() => {
@@ -78,7 +111,7 @@ class FakeBufferSourceNode {
   }
 
   finish() {
-    this.onended?.();
+    this.currentOnEnded?.();
   }
 }
 
@@ -220,6 +253,99 @@ describe("AudioEngine", () => {
     expect(context.sources[0]?.disconnect).toHaveBeenCalledOnce();
     expect(context.gains).toHaveLength(1);
     expect(context.gains[0]?.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a queued late onended callback after cancellation without tearing down twice", async () => {
+    const context = new FakeAudioContext();
+    const decodedBuffer = { duration: 1 } as AudioBuffer;
+    const sampleProvider = {
+      load: vi.fn().mockResolvedValue(decodedBuffer),
+      resolveUrl: vi.fn((targetMidi: number) => ({
+        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        rootMidi: targetMidi,
+        shift: 0,
+      })),
+    };
+    const engine = new AudioEngine({
+      createContext: () => context as unknown as AudioContext,
+      sampleProvider,
+    });
+
+    const playback = engine.play(oneNotePlan(60));
+    await vi.waitFor(() => {
+      expect(context.sources).toHaveLength(1);
+    });
+
+    const source = context.sources[0]!;
+    const gain = context.gains[0]!;
+    const lateOnEnded = source.onended!;
+    source.throwOnRepeatedDisconnect = true;
+    gain.throwOnRepeatedDisconnect = true;
+
+    engine.cancel();
+    await expect(playback).resolves.toBe("cancelled");
+    expect(source.disconnect).toHaveBeenCalledTimes(1);
+    expect(gain.disconnect).toHaveBeenCalledTimes(1);
+    expect(source.stop).toHaveBeenCalledTimes(2);
+
+    expect(() => lateOnEnded()).not.toThrow();
+    expect(source.disconnect).toHaveBeenCalledTimes(1);
+    expect(gain.disconnect).toHaveBeenCalledTimes(1);
+    expect(source.stop).toHaveBeenCalledTimes(2);
+    await expect(playback).resolves.toBe("cancelled");
+  });
+
+  it("ignores a queued late onended callback after error teardown without changing the original rejection", async () => {
+    const context = new FakeAudioContext();
+    context.onSourceStart = () => {
+      context.state = "suspended";
+      context.onSourceStart = undefined;
+    };
+    const decodedBuffer = { duration: 1 } as AudioBuffer;
+    const sampleProvider = {
+      load: vi.fn().mockResolvedValue(decodedBuffer),
+      resolveUrl: vi.fn((targetMidi: number) => ({
+        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        rootMidi: targetMidi,
+        shift: 0,
+      })),
+    };
+    const engine = new AudioEngine({
+      createContext: () => context as unknown as AudioContext,
+      sampleProvider,
+    });
+    const plan: AudioPlanV1 = {
+      version: 1,
+      instrumentId: "piano",
+      assetVersion: "piano-demo-v1",
+      events: [
+        { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
+        { midi: 64, startMs: 600, durationMs: 900, velocity: 0.8 },
+      ],
+    };
+
+    const playback = engine.play(plan);
+    const rejection = expect(playback).rejects.toThrow("audio-context-blocked");
+    await vi.waitFor(() => {
+      expect(context.sources).toHaveLength(1);
+      expect(context.sources[0]?.lastAssignedOnEnded).toBeTypeOf("function");
+    });
+    const source = context.sources[0]!;
+    const gain = context.gains[0]!;
+    const lateOnEnded = source.lastAssignedOnEnded!;
+    source.throwOnRepeatedDisconnect = true;
+    gain.throwOnRepeatedDisconnect = true;
+
+    await rejection;
+    expect(source.disconnect).toHaveBeenCalledTimes(1);
+    expect(gain.disconnect).toHaveBeenCalledTimes(1);
+    expect(source.stop).toHaveBeenCalledTimes(2);
+
+    expect(() => lateOnEnded()).not.toThrow();
+    expect(source.disconnect).toHaveBeenCalledTimes(1);
+    expect(gain.disconnect).toHaveBeenCalledTimes(1);
+    expect(source.stop).toHaveBeenCalledTimes(2);
+    await expect(playback).rejects.toThrow("audio-context-blocked");
   });
 
   it("waits for the final scheduled note to finish before completing playback", async () => {

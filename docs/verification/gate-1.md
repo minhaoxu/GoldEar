@@ -366,6 +366,114 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+## Task 3 Final Fix Round RED (late `onended`)
+
+_Command:_ `npm test -- src/audio/audio-engine.test.ts`
+
+_Expected failure reason:_ a previously queued `onended` callback still runs after cancellation or error teardown and attempts a second disconnect before any obsolescence guard, so the callback throws instead of becoming a harmless no-op.
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/audio/audio-engine.test.ts (11 tests | 2 failed) 376ms
+   ❯ AudioEngine (11)
+     × ignores a queued late onended callback after cancellation without tearing down twice 56ms
+     × ignores a queued late onended callback after error teardown without changing the original rejection 1ms
+
+ FAIL  src/audio/audio-engine.test.ts > AudioEngine > ignores a queued late onended callback after cancellation without tearing down twice
+AssertionError: expected [Function] to not throw an error but 'Error: source-double-disconnect' was thrown
+
+ FAIL  src/audio/audio-engine.test.ts > AudioEngine > ignores a queued late onended callback after error teardown without changing the original rejection
+AssertionError: expected [Function] to not throw an error but 'Error: source-double-disconnect' was thrown
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  18:47:38
+   Duration  828ms (tests 50%, environment 41%, setup 6%, transform 3%, import 1%)
+```
+
+## Task 3 Final Fix Round GREEN
+
+_Commands:_
+
+- `npm test -- src/audio/audio-engine.test.ts`
+- `npm test -- src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  18:49:03
+   Duration  1.34s (environment 50%, tests 35%, setup 12%, transform 2%, import 1%)
+
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  18:49:03
+   Duration  1.35s (environment 61%, tests 21%, setup 14%, transform 2%, import 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  7 passed (7)
+      Tests  50 passed (50)
+   Start at  18:49:03
+   Duration  1.29s (environment 81%, setup 10%, tests 8%, transform 1%, import 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 255ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
 ---
 
 ## Task 1 Toolchain Alignment Fix (2026-11-02)

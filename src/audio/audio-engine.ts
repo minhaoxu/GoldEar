@@ -6,6 +6,8 @@ export type ObservableAudioState = "running" | "suspended" | "interrupted" | "cl
 type ScheduledNodePair = {
   source: AudioBufferSourceNode;
   gain: GainNode;
+  tornDown: boolean;
+  completionConsumed: boolean;
 };
 
 type ActivePlayback = {
@@ -142,14 +144,22 @@ export class AudioEngine {
           return;
         }
 
-        const node = this.scheduleResolvedEvent(resolvedEvent.event, resolvedEvent.buffer, resolvedEvent.groupSize, resolvedEvent.resolvedSample.shift);
+        const node = this.scheduleResolvedEvent(
+          resolvedEvent.event,
+          resolvedEvent.buffer,
+          resolvedEvent.groupSize,
+          resolvedEvent.resolvedSample.shift,
+        );
         playback.nodes.push(node);
         node.source.onended = () => {
-          node.source.disconnect();
-          node.gain.disconnect();
+          this.teardownNode(node);
+          if (node.completionConsumed) {
+            return;
+          }
           if (this.isObsolete(playback)) {
             return;
           }
+          node.completionConsumed = true;
           remaining -= 1;
           if (remaining === 0) {
             this.finishPlayback(playback, "completed");
@@ -210,27 +220,38 @@ export class AudioEngine {
     source.start(startTime);
     source.stop(releaseEnd);
 
-    return { source, gain };
+    return { source, gain, tornDown: false, completionConsumed: false };
   }
 
   private teardownPlaybackNodes(playback: ActivePlayback): void {
     const nodes = playback.nodes.splice(0, playback.nodes.length);
     for (const node of nodes) {
-      try {
-        node.source.stop();
-      } catch {
-        // Best-effort teardown: a node may have already ended or been stopped.
-      }
-      try {
-        node.source.disconnect();
-      } catch {
-        // Best-effort teardown: duplicate disconnects should not surface.
-      }
-      try {
-        node.gain.disconnect();
-      } catch {
-        // Best-effort teardown: duplicate disconnects should not surface.
-      }
+      this.teardownNode(node);
+    }
+  }
+
+  private teardownNode(node: ScheduledNodePair): void {
+    if (node.tornDown) {
+      return;
+    }
+
+    node.tornDown = true;
+    node.source.onended = null;
+
+    try {
+      node.source.stop();
+    } catch {
+      // Best-effort teardown: a node may have already ended or been stopped.
+    }
+    try {
+      node.source.disconnect();
+    } catch {
+      // Best-effort teardown: duplicate disconnects should not surface.
+    }
+    try {
+      node.gain.disconnect();
+    } catch {
+      // Best-effort teardown: duplicate disconnects should not surface.
     }
   }
 
