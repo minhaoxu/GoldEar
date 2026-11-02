@@ -2528,8 +2528,8 @@ npm run e2e
 Running 4 tests using 2 workers
 ✓ [chromium] starts training with production piano demo sample requests
 ✓ [webkit] starts training with production piano demo sample requests
-✓ [chromium] restarts training offline after an online warm reopen
-- [webkit] restarts training offline after an online warm reopen
+✓ [chromium] restarts training offline after an online warm reload
+- [webkit] restarts training offline after an online warm reload
 
 1 skipped
 3 passed
@@ -2543,12 +2543,16 @@ Playwright 1.64.1 + macOS 14 WebKit offline navigation runtime failure; real Saf
 
 Therefore Task 7 proves:
 
-- Chromium uses real production `/audio/piano-demo/tone-*.wav` requests during
-  training.
-- Chromium, after online SW warm and controlled-page precondition, can reload
-  offline and start training again through real UI.
+- Chromium uses real production requests from the exact committed 7-WAV subset:
+  `tone-28`, `tone-34`, `tone-40`, `tone-46`, `tone-52`, `tone-58`, `tone-64`.
+- Chromium, after online SW warm and controlled-page precondition, reloads
+  offline, and the offline reloaded page remains SW-controlled before UI
+  interaction resumes.
+- Chromium then starts training again through real UI and the offline request
+  still belongs to that same exact committed 7-WAV subset.
 - WebKit, through the approved page-creation compat preload, uses real
-  production `/audio/piano-demo/tone-*.wav` requests during training.
+  production requests from the same exact committed 7-WAV subset during
+  training.
 
 Task 7 does **not** prove WebKit offline restart. That acceptance is explicitly
 deferred to Task 8 real-device Safari / installed-PWA validation.
