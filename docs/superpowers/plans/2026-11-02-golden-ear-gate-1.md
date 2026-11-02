@@ -813,9 +813,12 @@ export function useTrainingSession(deps: {
   replayPrompt(): Promise<void>;
   next(): Promise<void>;
   resumeAudioFromUserGesture(): Promise<void>;
+  retryPersistence(): Promise<void>;
   exit(): Promise<void>;
 };
 ```
+
+`start()` first creates the supplied Session before generating the first question. After the final fixed-count included attempt, completion waits for `finishSession`; unlimited sessions finish only through explicit exit, which also waits for `finishSession`. An early fixed-count exit leaves `endedAt` null and does not finish the session.
 
 The hook must await `db.saveAttempt()` before dispatching `PERSISTED`. `session`, `questionCount`, and `playableRange` are explicit dependencies because they cannot be recovered losslessly from `ScaleDegreeGenerator` or the normalized fingerprint payload. Add `visibilitychange` and AudioContext-state handling that cancels audio, writes the excluded attempt, and requires explicit user recovery. Extend `AudioEngine` with the minimal `subscribeState(listener): () => void` surface backed by `AudioContext` `statechange`, and remove both document and audio-state listeners on unmount.
 

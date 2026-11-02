@@ -33,7 +33,7 @@ export function trainingReducer(state: TrainingState, action: TrainingAction): T
       if (!state.question || state.pendingAttempt || state.phase === "feedback" || state.phase === "completed") return state;
       return { ...state, phase: "audio-blocked", responseStartedAt: null, pendingAttempt: attempt(state, { inclusion: "excluded", excludedReason: "audio-interrupted", userAnswer: null, isCorrect: null, responseMs: null, answeredAt: null, feedbackPlans: [] }) };
     }
-    case "PERSIST_FAILED": if (state.phase !== "persisting") return state; return { ...state, phase: "persistence-blocked" };
+    case "PERSIST_FAILED": if (state.phase !== "persisting" && state.phase !== "audio-blocked") return state; return { ...state, phase: "persistence-blocked" };
     case "PERSISTED": {
       if (state.phase !== "persisting" && state.phase !== "persistence-blocked" && state.phase !== "audio-blocked") return state;
       const includedCount = state.includedCount + (state.pendingAttempt?.inclusion === "included" ? 1 : 0);

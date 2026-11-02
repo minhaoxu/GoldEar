@@ -18,6 +18,21 @@ _Commands:_
 
 _Result:_ focused suites passed (3 files, 18 tests). Full-suite and final command results are recorded with the Task 5 commit report.
 
+## Task 5 lifecycle regression RED/GREEN
+
+_RED command:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+_RED result:_ 2 hook tests failed: `start()` never called `db.createSession`, and the old playback/timing lifecycle did not satisfy the new integration assertions.
+
+_GREEN commands:_
+
+- `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+- `npm test -- src/audio/audio-engine.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
 ## Task 1 RED
 
 _Command:_ `npm test -- src/domain/music.test.ts`
