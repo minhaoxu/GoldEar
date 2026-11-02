@@ -1340,3 +1340,167 @@ regressions. Reducer calls are explicitly spied on after unmount, so the cleanup
 checks do not rely on React warnings or the last rendered state. Already-issued
 DB writes can settle without dispatch. Next/retry/exit concurrency and broader
 interruption/error classification remain outside this batch.
+
+
+## Task 5 Batch C1b — retry, completion, and exit reservations
+
+Base: `0047fd8541be6a3ef1f6ee8ec3efe026af2df857`. Scope: reserve retries and
+finalization synchronously; cancel/invalidate playback before next or exit;
+block new work during exit; preserve unfinished DB sessions when exiting with a
+blocked pending attempt. The public API, pure reducer, exact phase union, and
+C1a lifecycle guards are preserved. No AudioEngine or resource changes.
+
+Regression-first RED (exit 1), before production edits:
+
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/use-training-session.test.tsx (48 tests | 16 failed) 293ms
+   ❯ useTrainingSession (48)
+     × reserves a deferred included retry, preserves identity, and releases a failed reservation 11ms
+     × reserves a deferred excluded retry, preserves identity, and releases a failed reservation 2ms
+     × reserves fixed-final completion synchronously on success 2ms
+     × reserves fixed-final completion synchronously on failure 1ms
+     × reserves unlimited exit synchronously on success and allows retry after failure 2ms
+     × reserves unlimited exit synchronously on failure and allows retry after failure 1ms
+     × blocks new work during deferred exit from preparing 1ms
+     × blocks new work during deferred exit from feedback 1ms
+     × blocks new work during deferred exit from audio-blocked 2ms
+     × exits a blocked included attempt without finishing the unlimited DB session 1ms
+     × exits a blocked excluded attempt without finishing the unlimited DB session 1ms
+     × rejects answers during replay, then cancels before exactly one non-final advance 1ms
+     × cancels audio before fixed-final next advances 1ms
+     × cancels audio before non-final next advances 1ms
+     × invalidates deferred retry success after exit 2ms
+     × invalidates deferred retry failure after exit 1ms
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  16 failed | 38 passed (54)
+     Errors  1 error
+   Start at  19:28:39
+   Duration  819ms (environment 58%, tests 25%, setup 10%, transform 4%, import 2%)
+```
+
+The 16 failures demonstrate duplicate included/excluded retry writes, duplicate
+fixed-final completion, unreserved unlimited exit and new work during exit,
+unlimited blocked-attempt finalization, answers accepted during replay, missing
+cancel-before-next ordering, and retry reducer dispatches after exit. Three new
+unmount continuation cases already passed because C1a mounted guards protected
+retry, final-next, and exit. All 35 prior focused tests stayed passing.
+
+The first implementation run passed 53/54 tests but exposed test instrumentation
+issues: an unused queued generator mock prevented the order probe, and persistent
+cancel assertions were also invoked by later visibility cleanup. The test probes
+were corrected; no product behavior was changed for those issues. Four additional
+checks then passed on the implementation: successful concurrent included/excluded
+retry routing, sharing the completion reservation between next/exit, and old replay
+ownership after failed exit. These four are supplementary coverage, not claimed REDs.
+
+Build verification initially caught TS2367 on a redundant completed-phase check
+narrowed by the exit entry guard. The shared completion reservation and lifecycle
+guard already ensure one exit dispatch; removing the redundant comparison fixed
+the type check. Focused/full tests, lint, and build were rerun after this change.
+
+Final GREEN (all commands exit 0):
+
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  58 passed (58)
+   Start at  19:30:55
+   Duration  1.63s (environment 70%, tests 14%, setup 13%, transform 2%, import 2%)
+```
+
+`npm test -- src/audio/audio-engine.test.ts`
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:30:41
+   Duration  1.68s (environment 57%, tests 27%, setup 14%, transform 1%, worker 1%)
+```
+
+`npm test`
+
+```text
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  12 passed (12)
+      Tests  123 passed (123)
+   Start at  19:30:55
+   Duration  1.61s (environment 78%, setup 12%, tests 7%, transform 2%, import 1%)
+```
+
+`npm run lint`
+
+```text
+> goldear@0.0.0 lint
+> eslint .
+```
+
+`npm run build`
+
+```text
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 90ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
+`git diff --check` — exit 0, no output (checked after this evidence update).
+
+Final counts: focused 2 files / 58 tests; AudioEngine 1 file / 12 tests; full
+12 files / 123 tests. All 100 prior tests preserved, with 23 added hook cases.
+Duplicate retry uses `persistence-in-progress`; duplicate finalization uses
+`completion-in-progress`. Exit rejects competing operations with their existing
+not-allowed errors; start remains a no-op. Failed retry/finalization releases its
+reservation, and failed exit keeps the uncompleted state available for another
+operation or exit. Included/excluded blocked exits cancel audio and complete the
+local route without calling `finishSession`.
+
+Already-issued DB operations may settle after exit/unmount, but their old lifecycle
+continuations do not dispatch. Broader cross-phase interruption and playback-error
+classification remain deferred by the Batch C1b scope.

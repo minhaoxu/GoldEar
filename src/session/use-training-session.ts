@@ -20,6 +20,9 @@ export function useTrainingSession(deps: Deps) {
   const recovering = useRef(false);
   const playing = useRef(false);
   const interrupting = useRef(false);
+  const retrying = useRef(false);
+  const completing = useRef(false);
+  const exiting = useRef(false);
   const mounted = useRef(true);
   const lifecycleGeneration = useRef(0);
   const playbackGeneration = useRef(0);
@@ -35,7 +38,7 @@ export function useTrainingSession(deps: Deps) {
   }, []);
   const save = useCallback(async (attempt: NonNullable<typeof state.pendingAttempt>) => {
     const lifecycle = lifecycleGeneration.current;
-    if (!isCurrent(lifecycle)) return;
+    if (!isCurrent(lifecycle) || exiting.current) return;
     try {
       await deps.db.saveAttempt(attempt);
       if (isCurrent(lifecycle)) transition({ type: "PERSISTED" });
@@ -44,7 +47,7 @@ export function useTrainingSession(deps: Deps) {
     }
   }, [deps.db, isCurrent, transition]);
   const interrupt = useCallback(async (alreadyCancelled = false) => {
-    if (!mounted.current || interrupting.current) return;
+    if (!mounted.current || exiting.current || interrupting.current) return;
     const current = stateRef.current;
     if (!current.question || current.pendingAttempt || current.phase === "feedback" || current.phase === "completed") return;
     const lifecycle = lifecycleGeneration.current;
@@ -62,7 +65,7 @@ export function useTrainingSession(deps: Deps) {
   }, [deps.audio, isCurrent, save, transition]);
   const playQuestion = useCallback(async () => {
     const lifecycle = lifecycleGeneration.current;
-    if (!isCurrent(lifecycle) || playing.current || stateRef.current.phase === "completed") return;
+    if (!isCurrent(lifecycle) || exiting.current || playing.current || stateRef.current.phase === "completed") return;
     if (deps.audio.currentState() !== "running") {
       if (stateRef.current.question === null) transition({ type: "AUDIO_BLOCKED" });
       else await interrupt();
@@ -99,6 +102,9 @@ export function useTrainingSession(deps: Deps) {
       recovering.current = false;
       playing.current = false;
       interrupting.current = false;
+      retrying.current = false;
+      completing.current = false;
+      exiting.current = false;
       document.removeEventListener("visibilitychange", visibility);
       unsubscribe();
       deps.audio.cancel();
@@ -106,7 +112,7 @@ export function useTrainingSession(deps: Deps) {
   }, [deps.audio, interrupt]);
   const start = useCallback(async () => {
     const lifecycle = lifecycleGeneration.current;
-    if (!isCurrent(lifecycle) || starting.current || created.current || playing.current || stateRef.current.phase !== "preparing") return;
+    if (!isCurrent(lifecycle) || exiting.current || starting.current || created.current || playing.current || stateRef.current.phase !== "preparing") return;
     starting.current = true;
     try {
       if (deps.audio.currentState() !== "running") {
@@ -121,12 +127,12 @@ export function useTrainingSession(deps: Deps) {
       if (isCurrent(lifecycle)) starting.current = false;
     }
   }, [deps.audio, deps.db, deps.session, isCurrent, playQuestion]);
-  const answer = useCallback(async (degree: MajorDegree) => { const question = stateRef.current.question; if (!question) throw new Error("answer-not-allowed"); const feedback = String(degree) === question.correctAnswer ? [] : buildScaleDegreeFeedback({ id: question.id, tonicPitchClass: question.musicMetadata.tonicPitchClass as number as never, correctAnswer: Number(question.correctAnswer) as MajorDegree, targetMidi: question.musicMetadata.targetMidi as number, questionRange: { minMidi: (question.musicMetadata.questionRange as number[])[0]!, maxMidi: (question.musicMetadata.questionRange as number[])[1]! }, cuePlan: question.cuePlan!, promptPlan: question.promptPlan }, degree, deps.playableRange); const next = transition({ type: "ANSWER", answer: String(degree), now: deps.now(), feedbackPlans: feedback }); if (next.pendingAttempt) await save(next.pendingAttempt); }, [deps.now, deps.playableRange, save, transition]);
+  const answer = useCallback(async (degree: MajorDegree) => { const question = stateRef.current.question; if (!mounted.current || exiting.current || playing.current || !question) throw new Error("answer-not-allowed"); const feedback = String(degree) === question.correctAnswer ? [] : buildScaleDegreeFeedback({ id: question.id, tonicPitchClass: question.musicMetadata.tonicPitchClass as number as never, correctAnswer: Number(question.correctAnswer) as MajorDegree, targetMidi: question.musicMetadata.targetMidi as number, questionRange: { minMidi: (question.musicMetadata.questionRange as number[])[0]!, maxMidi: (question.musicMetadata.questionRange as number[])[1]! }, cuePlan: question.cuePlan!, promptPlan: question.promptPlan }, degree, deps.playableRange); const next = transition({ type: "ANSWER", answer: String(degree), now: deps.now(), feedbackPlans: feedback }); if (next.pendingAttempt) await save(next.pendingAttempt); }, [deps.now, deps.playableRange, save, transition]);
   const replay = useCallback(async (kind: "cue" | "prompt") => {
     const lifecycle = lifecycleGeneration.current;
     const current = stateRef.current;
     const plan = kind === "cue" ? current.question?.cuePlan : current.question?.promptPlan;
-    if (!isCurrent(lifecycle) || playing.current || current.phase !== "awaiting-answer" || !plan) throw new Error("replay-not-allowed");
+    if (!isCurrent(lifecycle) || exiting.current || playing.current || current.phase !== "awaiting-answer" || !plan) throw new Error("replay-not-allowed");
     deps.audio.cancel();
     if (deps.audio.currentState() !== "running") {
       await interrupt(true);
@@ -144,12 +150,48 @@ export function useTrainingSession(deps: Deps) {
     }
   }, [deps.audio, interrupt, isCurrent, transition]);
   const replayCue = useCallback(() => replay("cue"), [replay]); const replayPrompt = useCallback(() => replay("prompt"), [replay]);
-  const retryPersistence = useCallback(async () => { const current = stateRef.current; if (current.phase !== "persistence-blocked" || !current.pendingAttempt) throw new Error("retry-not-allowed"); await save(current.pendingAttempt); }, [save]);
-  const next = useCallback(async () => { const current = stateRef.current; if (current.phase !== "feedback") throw new Error("next-not-allowed"); const final = current.questionCount !== "unlimited" && current.includedCount >= current.questionCount; if (final) { await deps.db.finishSession(deps.session.id, deps.now()); transition({ type: "NEXT" }); return; } transition({ type: "NEXT" }); await playQuestion(); }, [deps.db, deps.now, deps.session.id, playQuestion, transition]);
+  const retryPersistence = useCallback(async () => {
+    const lifecycle = lifecycleGeneration.current;
+    const current = stateRef.current;
+    if (!isCurrent(lifecycle) || exiting.current || current.phase !== "persistence-blocked" || !current.pendingAttempt) throw new Error("retry-not-allowed");
+    if (retrying.current) throw new Error("persistence-in-progress");
+    retrying.current = true;
+    try {
+      await save(current.pendingAttempt);
+    } finally {
+      if (isCurrent(lifecycle)) retrying.current = false;
+    }
+  }, [isCurrent, save]);
+  const cancelPlayback = useCallback(() => {
+    playbackGeneration.current += 1;
+    playing.current = false;
+    deps.audio.cancel();
+  }, [deps.audio]);
+  const next = useCallback(async () => {
+    const lifecycle = lifecycleGeneration.current;
+    const current = stateRef.current;
+    if (!isCurrent(lifecycle) || exiting.current || current.phase !== "feedback") throw new Error("next-not-allowed");
+    if (completing.current) throw new Error("completion-in-progress");
+    const final = current.questionCount !== "unlimited" && current.includedCount >= current.questionCount;
+    if (final) {
+      completing.current = true;
+      try {
+        cancelPlayback();
+        await deps.db.finishSession(deps.session.id, deps.now());
+        if (isCurrent(lifecycle) && !exiting.current && stateRef.current.phase === "feedback") transition({ type: "NEXT" });
+      } finally {
+        if (isCurrent(lifecycle)) completing.current = false;
+      }
+      return;
+    }
+    cancelPlayback();
+    transition({ type: "NEXT" });
+    await playQuestion();
+  }, [cancelPlayback, deps.db, deps.now, deps.session.id, isCurrent, playQuestion, transition]);
   const resumeAudioFromUserGesture = useCallback(async () => {
     if (recovering.current) throw new Error("recovery-in-progress");
     const lifecycle = lifecycleGeneration.current;
-    if (!isCurrent(lifecycle) || stateRef.current.phase !== "audio-blocked" || stateRef.current.pendingAttempt) throw new Error("resume-not-allowed");
+    if (!isCurrent(lifecycle) || exiting.current || stateRef.current.phase !== "audio-blocked" || stateRef.current.pendingAttempt) throw new Error("resume-not-allowed");
     recovering.current = true;
     const playback = playbackGeneration.current;
     try {
@@ -160,6 +202,29 @@ export function useTrainingSession(deps: Deps) {
       if (isCurrent(lifecycle)) recovering.current = false;
     }
   }, [deps.audio, isCurrent, playQuestion]);
-  const exit = useCallback(async () => { deps.audio.cancel(); const current = stateRef.current; const shouldFinish = current.questionCount === "unlimited" ? true : current.includedCount >= current.questionCount; if (shouldFinish) await deps.db.finishSession(deps.session.id, deps.now()); transition({ type: "EXIT" }); }, [deps.audio, deps.db, deps.now, deps.session.id, transition]);
+  const exit = useCallback(async () => {
+    if (!mounted.current || stateRef.current.phase === "completed") return;
+    if (completing.current) throw new Error("completion-in-progress");
+    completing.current = true;
+    exiting.current = true;
+    // Retire prior start, recovery, persistence, and playback continuations.
+    const lifecycle = ++lifecycleGeneration.current;
+    starting.current = false;
+    recovering.current = false;
+    interrupting.current = false;
+    retrying.current = false;
+    const current = stateRef.current;
+    const shouldFinish = current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
+    try {
+      cancelPlayback();
+      if (shouldFinish) await deps.db.finishSession(deps.session.id, deps.now());
+      if (isCurrent(lifecycle)) transition({ type: "EXIT" });
+    } finally {
+      if (isCurrent(lifecycle)) {
+        completing.current = false;
+        exiting.current = false;
+      }
+    }
+  }, [cancelPlayback, deps.db, deps.now, deps.session.id, isCurrent, transition]);
   return { state, start, answer, replayCue, replayPrompt, next, resumeAudioFromUserGesture, retryPersistence, exit };
 }
