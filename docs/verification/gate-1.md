@@ -2899,3 +2899,107 @@ Carried final-review Minors, intentionally unmodified in this wave:
 - the 19 EOF blank-line warnings across the full Gate diff.
 
 Human Gate 1 remains pending the real iPhone Safari/installed-PWA matrix.
+
+## Final runner fix — restore Chromium native audio render-clock progress
+
+Base: `9761bd0210df66de323bd12f837f1390ae14921c`. The prior three real-audio
+browser failures were investigated before changing configuration. This follow-up
+changes only Chromium's project-level `launchOptions.args` in
+`playwright.config.ts` to add `--disable-audio-output`; existing device/channel,
+production AudioEngine, samples, tests and skips remain intact. WebKit does not
+inherit this Chromium argument.
+
+### Root-cause evidence, systematic-debugging Phase 1–3
+
+Observational probes ran in an isolated export of the base commit, with
+Playwright `addInitScript` native method wrappers and temporary logging at
+provider/cache, engine settlement and hook transitions. Native methods retained
+original return values/errors. No diagnostic code is part of this commit.
+
+A single Chromium/headless production sample scenario reproduced the failure:
+
+- provider loads reached the loader (two cache misses);
+- fetch body completed for both actual WAVs: 1,587,644 bytes, RIFF/WAVE headers;
+- native decode resolved in roughly 12ms: stereo, 432,000 frames, 9s, 48kHz;
+- BufferSource and Gain creation, source→gain→destination connection, start at
+  0/1.2s and stop at 0.84/2.14s all returned without exceptions;
+- the context reported running, but currentTime froze at 0.005333333s across
+  30 timer samples over 15s; document remained visible/focused;
+- no native ended, engine onended/finish/promise settlement or hook
+  PLAYBACK_COMPLETED occurred. QUESTION_READY reached playing normally.
+
+A bare ordinary page, direct user click, new native AudioContext/resume, same
+committed tone-40 WAV/decode, BufferSource connected to destination and
+start/stop at +0.2s reproduced the frozen clock and no ended for 8s. A headed
+Chromium control reproduced both app and bare failures. The bare context blocked
+service workers, ruling out SW/cache and tab visibility as explanations.
+External host inventory confirmed default speakers/microphone at 48kHz; browser
+verbose logs did not identify a precise underlying CoreAudio error.
+
+The single hypothesis is a failure in this host's native hardware-output render
+clock, rather than fetch/decode/scheduling/hook logic. With only
+`--disable-audio-output` changed, the bare native source ended at currentTime
+0.224s (repeat 0.234667s). The full app produced real native ended at 0.88s and
+2.181333s, engine completed once, play promise resolved completed, and hook
+PLAYBACK_COMPLETED at about 2.525s made the actual answer button visible.
+Chromium null output removes the hardware-output dependency while retaining the
+real AudioContext, decoded PCM, native scheduling and onended test boundary.
+
+### WebKit comparison and bounded unsuccessful backend probes
+
+Locked WebKit2251 with the existing macOS compat preload also completed bodies,
+decode and native source scheduling successfully. Its app clock stayed exactly
+0 while running for 15s; bare direct-click/native decode/destination/start/stop
+stayed at 0 with no ended for 8s. Two independent backend probes failed:
+
+1. `--disable-audio-output` appeared in WebKit launch argv, but clock/onended
+   behavior did not change. The argument was removed.
+2. `AudioContext({sinkId:{type:"none"}})` silently ignored the unsupported
+   dictionary member. The instance had no sinkId property and setSinkId was
+   undefined; bare clock remained 0 with no ended. No constructor wrapper was
+   added to the suite or product.
+
+Installed protocol, Playwright WebKit launch/environment code and mac app
+switches exposed no verified output/null-sink setting. WebCore contains a
+MockAudioDestinationCocoa implementation, but upstream source routes it through
+a testing-only Internals hook, not an exposed installed Playwright API. No third
+unsupported flag was guessed. WebKit's online real-audio blocker therefore
+requires a compatible external host or an explicit human-gate scope decision.
+The approved offline-only WebKit skip has not been expanded.
+
+### RED → GREEN and final verification
+
+Existing Chromium real sample and offline scenarios failed before the runner
+change, with the actual answer-button assertion and offline warm path retained.
+After the single verified configuration change:
+
+```text
+npm run e2e -- --project chromium --grep 'production piano demo|restarts training offline'
+2 passed (13.0s)
+```
+
+This includes online native sample-backed playback, SW-controlled offline
+reload, and starting sample-backed training after that reload. Full browser
+verification reports the remaining blocker without weakening acceptance:
+
+```text
+npm run e2e
+8 passed / 1 failed / 1 approved WebKit offline skip (21.0s)
+```
+
+All five Chromium scenarios pass, including native online/offline paths. The
+three WebKit deterministic persistence/new local-exit scenarios pass. WebKit
+online production sample playback still fails waiting for the actual 1级 button
+while status remains playing; Human Gate 1 is not passed.
+
+Final `npm run check`: lint, 23 files / 227 tests and TypeScript/build pass;
+PWA precache remains 14 entries (272.08 KiB). The exact seven tone-28/34/40/46/
+52/58/64 WAVs, `/index.html` fallback and absence of clientsClaim are unchanged.
+`git diff --check` for this wave is clean; `git diff --check 772d962..HEAD` still
+exits 2 with the same 19 pre-existing EOF blank-line warnings. All previously
+carried Minors remain unmodified.
+
+The isolated probe exports, temporary source wrappers/scripts/logs and browser
+traces were summarized in the ignored final-fix report and removed. Probe preview
+server was stopped; generated test-results are excluded and cleaned. Only runner
+configuration and this tracked evidence are committed in this follow-up.

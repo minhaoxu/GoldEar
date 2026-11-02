@@ -21,6 +21,11 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         channel: "chromium",
+        launchOptions: {
+          // macOS hardware output can freeze WebAudio's render clock. Null
+          // output keeps real decoding, native scheduling and onended active.
+          args: ["--disable-audio-output"],
+        },
       },
     },
     {
