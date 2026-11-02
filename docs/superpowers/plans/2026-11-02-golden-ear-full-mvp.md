@@ -178,9 +178,9 @@ Also test lower-root tie breaking, checksums, playable-range edges, missing lice
 
 - [ ] **Step 2: Run tests and verify RED**
 
-Run: `npm test -- src/audio/instrument-registry.test.ts src/audio/sample-voice.test.ts`
+Run: `npm test -- src/audio/sample-voice.test.ts`
 
-Expected: FAIL because instrument registry and sample voice do not exist. Record `Task 2 RED`.
+Expected: FAIL because sample-voice code does not exist. Record `Task 2 RED`.
 
 - [ ] **Step 3: Build versioned manifests and copy only approved files**
 
@@ -225,26 +225,16 @@ export function selectSample(
   manifest: SampleManifestV1,
   targetMidi: number,
 ): SampleSelection;
-
-export class InstrumentRegistry {
-  registerSampleManifest(manifest: SampleManifestV1): void;
-  prepare(instrumentId: InstrumentId): Promise<void>;
-  createSources(
-    context: AudioContext,
-    instrumentId: InstrumentId,
-    event: NoteEventV1,
-  ): AudioScheduledSourceNode[];
-}
 ```
 
-AudioEngine delegates piano source creation to the piano sample loader. It must preserve cancellation tokens, envelope gain, and polyphony normalization from Gate 1. Loading failure is surfaced; never silently replace piano with another sound.
+AudioEngine creates sample-backed sources using `selectSample()` and the piano sample loader. It must preserve cancellation tokens, envelope gain, and polyphony normalization from Gate 1. Loading failure is surfaced; never silently replace piano with another sound.
 
 - [ ] **Step 5: Run GREEN and build cache checks**
 
 Run:
 
 ```bash
-npm test -- src/audio/instrument-registry.test.ts src/audio/sample-voice.test.ts
+npm test -- src/audio/sample-voice.test.ts
 npm test
 npm run build
 rg -n "piano-v1" dist/sw.js

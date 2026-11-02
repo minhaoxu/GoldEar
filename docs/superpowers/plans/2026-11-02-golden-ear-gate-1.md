@@ -454,8 +454,12 @@ git commit -m "feat: generate major scale-degree exercises"
 ### Task 3: Schedule, Cancel, Interrupt, and Resume Piano Sample Audio (Demo subset)
 
 **Files:**
+- Create: `scripts/generate-demo-piano-subset.mjs`
+- Create: `public/audio/piano-demo/` (generated demo subset WAVs only)
 - Create: `src/audio/audio-engine.test.ts`
 - Create: `src/audio/audio-engine.ts`
+- Create: `src/audio/sample-loader.test.ts`
+- Create: `src/audio/sample-loader.ts`
 - Modify: `src/audio/types.ts`
 - Modify: `docs/verification/gate-1.md`
 
@@ -463,14 +467,69 @@ git commit -m "feat: generate major scale-degree exercises"
 - Consumes: `AudioPlanV1` from Task 2.
 - Produces: `AudioEngine.play()`, `AudioEngine.cancel()`, `AudioEngine.resumeFromUserGesture()`, and `AudioEngine.currentState()`.
 
-- [ ] **Step 1: Write failing engine lifecycle tests**
+- [ ] **Step 1: Materialize a demo piano subset (from local lossless pool)**
+
+Create a script that copies only the approved bounded subset from the user-owned `resource/piano/` pool into `public/audio/piano-demo/` (runtime files). The subset is defined in `docs/assets/sample-candidates.md` (currently indices `28/34/40/46/52/58/64` under the provisional mapping).
+
+The script must:
+- refuse to run if any source file is missing;
+- compute and print SHA-256 for every copied file;
+- never rename `resource/` files;
+- write only under `public/audio/piano-demo/`.
+
+Run: `node scripts/generate-demo-piano-subset.mjs`
+
+Expected: files exist under `public/audio/piano-demo/` and match the recorded source SHA-256.
+
+- [ ] **Step 2: Write failing sample-loader tests**
+
+Create `src/audio/sample-loader.test.ts` and require it to fail until the loader exists:
+
+```ts
+it("fetches and decodes a sample exactly once per URL", async () => {
+  const fetcher = vi.fn().mockResolvedValue(responseWithArrayBuffer(wavFixture));
+  const decoder = vi.fn().mockResolvedValue(decodedBuffer);
+  const loader = createSampleLoader({ fetcher, decoder });
+  await loader.load("/audio/piano-demo/tone-28.wav");
+  await loader.load("/audio/piano-demo/tone-28.wav");
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(decoder).toHaveBeenCalledOnce();
+});
+
+it("does not cache a failed decode", async () => {
+  const loader = createFailThenSucceedLoader();
+  await expect(loader.load("/audio/piano-demo/tone-28.wav")).rejects.toThrow("sample-decode-failed");
+  await expect(loader.load("/audio/piano-demo/tone-28.wav")).resolves.toBeDefined();
+});
+```
+
+- [ ] **Step 3: Run loader tests and verify RED**
+
+Run: `npm test -- src/audio/sample-loader.test.ts`
+
+Expected: FAIL because `sample-loader.ts` does not exist. Record `Task 3 RED (loader)`.
+
+- [ ] **Step 4: Implement the sample loader**
+
+Create `src/audio/sample-loader.ts` exposing:
+
+```ts
+export function createSampleLoader(deps: {
+  fetcher: typeof fetch;
+  decoder: (data: ArrayBuffer) => Promise<AudioBuffer>;
+}): { load(url: string): Promise<AudioBuffer>; clear(): void };
+```
+
+Re-run: `npm test -- src/audio/sample-loader.test.ts` and record GREEN.
+
+- [ ] **Step 5: Write failing engine lifecycle + sample-backed tests**
 
 Use a small fake implementing only the AudioContext members exercised by the engine. Assert:
 
 ```ts
 it("cancels every node from the prior playback before scheduling a new plan", async () => {
   const context = new FakeAudioContext();
-  const engine = new AudioEngine(() => context);
+  const engine = new AudioEngine({ createContext: () => context, sampleProvider });
   const first = engine.play(oneNotePlan(60));
   const second = engine.play(oneNotePlan(62));
   expect(context.sources[0].stop).toHaveBeenCalledOnce();
@@ -481,7 +540,7 @@ it("cancels every node from the prior playback before scheduling a new plan", as
 
 it("requires a direct resume call when the context is interrupted", async () => {
   const context = new FakeAudioContext("interrupted");
-  const engine = new AudioEngine(() => context);
+  const engine = new AudioEngine({ createContext: () => context, sampleProvider });
   await expect(engine.play(oneNotePlan(60))).rejects.toThrow("audio-context-blocked");
   await engine.resumeFromUserGesture();
   expect(context.resume).toHaveBeenCalledOnce();
@@ -490,13 +549,18 @@ it("requires a direct resume call when the context is interrupted", async () => 
 
 Also test completion timing, polyphony gain normalization, `closed` state rejection, and cancellation of an unresolved old Promise.
 
-- [ ] **Step 2: Run the engine test and verify RED**
+Additionally, prove the engine is sample-backed:
+- a training `AudioPlanV1` note loads the correct nearest-root `/audio/piano-demo/...` sample URL (within ±3 semitones), decodes it once, and schedules a buffer source at the expected `playbackRate`;
+- repeated usage of the same URL does not decode twice;
+- load/decode failure rejects without reporting false completion.
+
+- [ ] **Step 6: Run engine tests and verify RED**
 
 Run: `npm test -- src/audio/audio-engine.test.ts`
 
 Expected: FAIL because `AudioEngine` does not exist. Record `Task 3 RED`.
 
-- [ ] **Step 3: Implement the minimal piano sample engine**
+- [ ] **Step 7: Implement the minimal piano sample engine**
 
 Create `src/audio/audio-engine.ts` with this public surface:
 
@@ -505,7 +569,13 @@ export type PlaybackResult = "completed" | "cancelled";
 export type ObservableAudioState = "running" | "suspended" | "interrupted" | "closed";
 
 export class AudioEngine {
-  constructor(createContext: () => AudioContext = () => new AudioContext());
+  constructor(deps: {
+    createContext?: () => AudioContext;
+    sampleProvider: {
+      load(url: string): Promise<AudioBuffer>;
+      resolveUrl(targetMidi: number): { url: string; rootMidi: number; shift: number };
+    };
+  });
   currentState(): ObservableAudioState;
   resumeFromUserGesture(): Promise<void>;
   play(plan: AudioPlanV1): Promise<PlaybackResult>;
@@ -516,7 +586,7 @@ export class AudioEngine {
 
 Each note uses `AudioBufferSourceNode` created from a decoded piano sample buffer with `playbackRate` for pitch shifting, plus a GainNode envelope with 10 ms attack and 40 ms release, and the event velocity as linear gain. Before creating nodes, group events by identical `startMs` and multiply each event gain by `1 / Math.sqrt(groupSize)`. `play()` calls `cancel()` before scheduling, captures a generation token, and resolves an obsolete generation only as `cancelled`. It must inspect `context.state` before every schedule and never call `resume()` implicitly.
 
-- [ ] **Step 4: Run GREEN and browser build checks**
+- [ ] **Step 8: Run GREEN and browser build checks**
 
 Run:
 
@@ -528,7 +598,7 @@ npm run build
 
 Expected: all pass. Record `Task 3 GREEN`.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add src/audio src/domain/music.ts docs/verification/gate-1.md
@@ -850,7 +920,11 @@ In `vite.config.ts`, configure `VitePWA` with:
 ```ts
 VitePWA({
   registerType: "prompt",
-  includeAssets: ["icons/icon-192.png", "icons/icon-512.png"],
+  includeAssets: [
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "audio/piano-demo/*.wav",
+  ],
   manifest: {
     name: "金耳朵",
     short_name: "金耳朵",
@@ -888,100 +962,39 @@ git add vite.config.ts src/app src/ui public/icons docs/verification/gate-1.md
 git commit -m "feat: add the Gate 1 mobile training flow"
 ```
 
-### Task 7: Exercise the Real Sample Fetch, Decode, Cache, and Playback Path
-
-**Files:**
-- Create: `scripts/generate-demo-piano-subset.mjs`
-- Create: `public/audio/piano-demo/` (generated demo subset WAVs only)
-- Create: `src/audio/sample-loader.test.ts`
-- Create: `src/audio/sample-loader.ts`
-- Modify: `src/ui/SettingsScreen.tsx`
-- Modify: `vite.config.ts`
-- Modify: `docs/verification/gate-1.md`
-
-**Interfaces:**
-- Consumes: the existing AudioContext owned by AudioEngine.
-- Produces: `loadSampleBuffer()` and a diagnostic sample-play button that exercises the production browser path using the Demo piano subset.
-
-- [ ] **Step 1: Materialize a demo piano subset (from local lossless pool)**
-
-Create a script that copies only the approved bounded subset from the user-owned `resource/piano/` pool into `public/audio/piano-demo/` (runtime files). The subset is defined in `docs/assets/sample-candidates.md` (currently indices `28/34/40/46/52/58/64` under the provisional mapping).
-
-The script must:
-- refuse to run if any source file is missing;
-- compute and print SHA-256 for every copied file;
-- never rename `resource/` files;
-- write only under `public/audio/piano-demo/`.
-
-Run: `node scripts/generate-demo-piano-subset.mjs`
-
-Expected: files exist under `public/audio/piano-demo/` and match the recorded source SHA-256.
-
-- [ ] **Step 2: Write failing sample-loader tests**
-
-```ts
-it("fetches and decodes a sample exactly once per URL", async () => {
-  const fetcher = vi.fn().mockResolvedValue(responseWithArrayBuffer(wavFixture));
-  const decoder = vi.fn().mockResolvedValue(decodedBuffer);
-  const loader = createSampleLoader({ fetcher, decoder });
-  await loader.load("/audio/piano-demo/tone-28.wav");
-  await loader.load("/audio/piano-demo/tone-28.wav");
-  expect(fetcher).toHaveBeenCalledOnce();
-  expect(decoder).toHaveBeenCalledOnce();
-});
-
-it("does not cache a failed decode", async () => {
-  const loader = createFailThenSucceedLoader();
-  await expect(loader.load("/audio/piano-demo/tone-28.wav")).rejects.toThrow("sample-decode-failed");
-  await expect(loader.load("/audio/piano-demo/tone-28.wav")).resolves.toBeDefined();
-});
-```
-
-- [ ] **Step 3: Run the loader tests and verify RED**
-
-Run: `npm test -- src/audio/sample-loader.test.ts`
-
-Expected: FAIL because `sample-loader.ts` does not exist. Record `Task 7 RED`.
-
-- [ ] **Step 4: Implement loader, diagnostic playback, and cache rule**
-
-Expose:
-
-```ts
-export function createSampleLoader(deps: {
-  fetcher: typeof fetch;
-  decoder: (data: ArrayBuffer) => Promise<AudioBuffer>;
-}): { load(url: string): Promise<AudioBuffer>; clear(): void };
-```
-
-Add a Settings action `播放样本路径测试`. It must be user-gesture initiated, load a single demo piano file from `public/audio/piano-demo/` (e.g. `/audio/piano-demo/tone-28.wav`), create an AudioBufferSourceNode, play it once, and display success only after `ended`. Failure displays a retryable error.
-
-Do not add user-owned `resource/` files to the repository; only the generated bounded subset under `public/audio/piano-demo/` may be committed later after explicit Demo Baseline approval.
-
-- [ ] **Step 5: Run GREEN and offline build checks**
-
-Run:
-
-```bash
-npm test -- src/audio/sample-loader.test.ts
-npm run check
-rg "piano-demo" dist/sw.js
-```
-
-Expected: tests and checks pass; the built service worker references the fixture. Record `Task 7 GREEN`.
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add scripts public/audio src/audio src/ui/SettingsScreen.tsx vite.config.ts docs/verification/gate-1.md
-git commit -m "test: add the sample playback smoke path"
-```
-
-### Task 8: Prove the Browser Slice and Prepare Human Gate 1
+### Task 7: Integration Evidence — Training Uses the Production Sample Path and SW Caches Piano Demo Subset
 
 **Files:**
 - Create: `playwright.config.ts`
 - Create: `e2e/gate-1.spec.ts`
+- Modify: `docs/verification/gate-1.md`
+
+**Interfaces:**
+- Consumes: the complete Gate 1 build.
+- Produces: browser/integration evidence that training uses the same piano-demo sample loader path and that the Service Worker caches the demo subset after an online warm.
+
+- [ ] **Step 1: Write a failing Playwright check for the sample-backed training flow**
+
+Configure Playwright to run Chromium and WebKit against `npm run dev -- --host 127.0.0.1` on a fixed test port. Write a test that starts an actual training question and asserts a request for `/audio/piano-demo/` occurs (or is intercepted), proving the training engine is using the production sample path.
+
+- [ ] **Step 2: Run Playwright and verify RED**
+
+Run:
+
+```bash
+npx playwright install chromium webkit
+npm run e2e
+```
+
+Expected: FAIL until deterministic hooks and accessible names are connected. Record `Task 7 RED`.
+
+- [ ] **Step 3: Extend the integration test to cover offline reopen**
+
+After a successful online warm that fetches at least one `/audio/piano-demo/` asset, reload in offline mode and ensure training can start and play again (integration-level evidence; exact audio analysis remains out of Gate 1 scope). Record `Task 7 GREEN` once passing.
+
+### Task 8: Prove the Browser Slice and Prepare Human Gate 1
+
+**Files:**
 - Modify: `docs/verification/gate-1.md`
 - Create: `docs/verification/gate-1-device-matrix.md`
 
@@ -989,24 +1002,7 @@ git commit -m "test: add the sample playback smoke path"
 - Consumes: the complete Gate 1 build.
 - Produces: automated browser evidence, a deterministic preview workflow, and the Human Gate 1 checklist.
 
-- [ ] **Step 1: Write the failing Playwright path**
-
-Configure Playwright to run Chromium and WebKit against `npm run dev -- --host 127.0.0.1` on a fixed test port. Write one deterministic vertical slice using a test-only seed query parameter:
-
-```ts
-test("completes and persists one major scale-degree attempt", async ({ page }) => {
-  await page.goto("/?seed=1");
-  await page.getByRole("button", { name: "调内音级" }).click();
-  await page.getByRole("button", { name: "开始训练" }).click();
-  await page.getByRole("button", { name: "3级" }).click();
-  await expect(page.getByText(/正确答案|回答正确/)).toBeVisible();
-  await page.reload();
-  await page.getByRole("button", { name: "统计" }).click();
-  await expect(page.getByText("已保存题目 1")).toBeVisible();
-});
-```
-
-Add browser cases for persistence-blocked UI, audio recovery UI, sample diagnostic, and offline reload after a successful online load. Test hooks may inject seed, clock, audio completion, and deliberate IDB failure; they must be excluded from production behavior when `import.meta.env.MODE !== "test"`.
+Task 7 establishes the Playwright harness and the integration evidence that training uses `/audio/piano-demo/`. In Task 8, extend the evidence set and prepare the Human Gate 1 device matrix documentation.
 
 - [ ] **Step 2: Run Playwright and verify RED**
 
@@ -1048,7 +1044,7 @@ In `docs/verification/gate-1-device-matrix.md`, record device model, exact iOS v
 4. explicit tap-to-resume and new-question generation;
 5. committed attempt visible after restart;
 6. offline restart after one online load;
-7. smoke sample fetch/decode/cache/play in Safari and PWA;
+7. piano-demo sample-backed training request is cached (Safari and PWA);
 8. no overlap after rapid replay taps;
 9. no feedback audio after advancing.
 
