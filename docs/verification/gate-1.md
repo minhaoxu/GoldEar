@@ -33,6 +33,12 @@ _GREEN commands:_
 - `npm run build`
 - `git diff --check`
 
+## Task 5 required-matrix follow-up
+
+_Focused commands:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx` (2 files, 10 tests) and `npm test -- src/audio/audio-engine.test.ts` (1 file, 12 tests).
+
+_Final commands:_ `npm test` (12 files, 75 tests), `npm run lint`, `npm run build`, and `git diff --check`; all passed.
+
 ## Task 1 RED
 
 _Command:_ `npm test -- src/domain/music.test.ts`

@@ -32,4 +32,17 @@ describe("useTrainingSession", () => {
     expect(result.current.retryPersistence).toBeTypeOf("function");
   });
   it("cleans up audio state subscriptions on unmount", async () => { const f = deps(); const { unmount } = renderHook(() => useTrainingSession(f.deps)); await waitFor(() => expect(f.audio.subscribeState).toHaveBeenCalledOnce()); unmount(); });
+  it("keeps a failed included attempt immutable and retries it", async () => {
+    const f = deps(); const retry = deferred<void>(); f.db.saveAttempt.mockRejectedValueOnce(new Error("disk")).mockReturnValueOnce(retry.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(100); await act(() => result.current.answer(3));
+    expect(result.current.state.phase).toBe("persistence-blocked"); const pending = result.current.state.pendingAttempt;
+    act(() => { void result.current.retryPersistence(); }); expect(f.db.saveAttempt.mock.calls[1]![0]).toBe(pending);
+    await act(() => retry.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("feedback"));
+  });
+  it("finishes a fixed final session without generating another question", async () => {
+    const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(10); await act(() => result.current.answer(3));
+    act(() => { void result.current.next(); }); expect(f.generator.next).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("feedback");
+    await act(() => done.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("completed"));
+  });
 });

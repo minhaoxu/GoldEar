@@ -8,7 +8,7 @@ export type TrainingAction =
   | { type: "PLAYBACK_COMPLETED"; now: number }
   | { type: "REPLAY_CUE" } | { type: "REPLAY_PROMPT" }
   | { type: "ANSWER"; answer: string; now: number; feedbackPlans: readonly FeedbackPlanV1[] }
-  | { type: "AUDIO_INTERRUPTED" } | { type: "PERSISTED" } | { type: "PERSIST_FAILED" }
+  | { type: "AUDIO_INTERRUPTED" } | { type: "AUDIO_BLOCKED" } | { type: "PERSISTED" } | { type: "PERSIST_FAILED" }
   | { type: "NEXT" } | { type: "EXIT" };
 
 export function createTrainingState(session: SessionV1, questionCount: TrainingState["questionCount"]): TrainingState {
@@ -33,6 +33,7 @@ export function trainingReducer(state: TrainingState, action: TrainingAction): T
       if (!state.question || state.pendingAttempt || state.phase === "feedback" || state.phase === "completed") return state;
       return { ...state, phase: "audio-blocked", responseStartedAt: null, pendingAttempt: attempt(state, { inclusion: "excluded", excludedReason: "audio-interrupted", userAnswer: null, isCorrect: null, responseMs: null, answeredAt: null, feedbackPlans: [] }) };
     }
+    case "AUDIO_BLOCKED": return state.question === null ? { ...state, phase: "audio-blocked", responseStartedAt: null } : state;
     case "PERSIST_FAILED": if (state.phase !== "persisting" && state.phase !== "audio-blocked") return state; return { ...state, phase: "persistence-blocked" };
     case "PERSISTED": {
       if (state.phase !== "persisting" && state.phase !== "persistence-blocked" && state.phase !== "audio-blocked") return state;
