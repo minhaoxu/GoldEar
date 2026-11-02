@@ -41,6 +41,12 @@ describe("scale-degree feedback", () => {
     ]);
     expect(result[0].plan.events.map((event) => event.midi)).toEqual([65]);
     expect(result[1].plan.events.map((event) => event.midi)).toEqual([64]);
+
+    expect(result[2].plan.events.map((event) => event.midi)).toEqual([65, 64, 65, 64]);
+    expect(result[2].plan.events.map((event) => event.startMs)).toEqual([0, 1300, 2600, 3900]);
+
+    expect(result[3].plan.events.map((event) => event.midi)).toEqual([60, 64]);
+    expect(result[3].plan.events.map((event) => event.startMs)).toEqual([0, 1300]);
   });
 
   it("keeps feedback within playable range at the low edge", () => {
