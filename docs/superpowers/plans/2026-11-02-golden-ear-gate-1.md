@@ -282,14 +282,14 @@ it("emits every candidate once before starting the next bag", () => {
 });
 
 it("rejects fewer than two candidates", () => {
-  const result = validateScaleDegreeConfig(baseConfig({ candidateSet: [1] }), SYNTH_RANGE);
+  const result = validateScaleDegreeConfig(baseConfig({ candidateSet: [1] }), PIANO_RANGE);
   expect(result).toEqual({ ok: false, reason: "select-at-least-two-candidates" });
 });
 
 it("rejects a selected degree that has no pitch in the question range", () => {
   const result = validateScaleDegreeConfig(
     baseConfig({ tonicPitchClass: 0, candidateSet: [1, 7], questionRange: { minMidi: 60, maxMidi: 60 } }),
-    SYNTH_RANGE,
+    PIANO_RANGE,
   );
   expect(result).toEqual({ ok: false, reason: "candidate-has-no-legal-pitch", candidate: 7 });
 });
@@ -301,7 +301,7 @@ Add `src/features/scale-degree/feedback.test.ts` with at least this behavior bef
 
 ```ts
 it("builds selected, correct, alternating, and tonic-to-correct plans", () => {
-  const result = buildScaleDegreeFeedback(questionWithTarget(64, 3), 4, SYNTH_RANGE);
+  const result = buildScaleDegreeFeedback(questionWithTarget(64, 3), 4, PIANO_RANGE);
   expect(result.map((item) => item.kind)).toEqual([
     "selected-answer", "correct-answer", "alternating", "reference-and-correct",
   ]);
