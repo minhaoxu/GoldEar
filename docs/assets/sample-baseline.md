@@ -4,10 +4,10 @@ This document is the **authoritative local Demo Baseline** for Golden Ear MVP v1
 
 ## Approval basis and scope
 
-- Approved by: explicit user actions/instructions on 2026-11-02:
-  - user placed 88 piano WAVs in `resource/piano/`;
-  - user said Bass should be cancelled (`bass的音色 先取消吧`);
-  - user said MVP v1 only supports piano (`MVP 第一版仅支持钢琴音色即可`).
+- Interactive approval record (not a verbatim transcript; not independently verifiable repository evidence): during Task 1 approval on **2026-11-02**, the user:
+  - supplied the 88-file piano pool under `resource/piano/`;
+  - removed Bass from the current scope;
+  - set MVP v1 to piano-only.
 - Approval date: **2026-11-02** (Asia/Shanghai)
 - Scope: **local Demo only**, **piano-only**
 - Not authorized:
