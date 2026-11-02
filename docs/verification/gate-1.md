@@ -45,6 +45,12 @@ _RED:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session
 
 _GREEN:_ reducer/hook focused suite passed 2 files/13 tests; AudioEngine focused suite passed 1 file/12 tests; full suite passed 12 files/78 tests. `npm run lint`, `npm run build`, and `git diff --check` passed.
 
+## Task 5 Batch B replay and session boundaries
+
+_RED:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx` failed the non-running replay regression because replay cancelled audio and then interruption cancelled it again (2 calls instead of 1).
+
+_GREEN:_ reducer/hook focused suite passed 2 files/20 tests; AudioEngine focused suite passed 1 file/12 tests; full suite passed 12 files/85 tests. `npm run lint`, `npm run build`, and `git diff --check` passed.
+
 ## Task 1 RED
 
 _Command:_ `npm test -- src/domain/music.test.ts`

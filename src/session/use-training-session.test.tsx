@@ -67,4 +67,30 @@ describe("useTrainingSession", () => {
     act(() => { void result.current.start(); }); expect(f.audio.resumeFromUserGesture).toHaveBeenCalledOnce(); expect(f.db.createSession).not.toHaveBeenCalled();
     f.audio.currentState.mockReturnValue("running"); await act(() => resumed.resolve()); await waitFor(() => expect(f.db.createSession).toHaveBeenCalledOnce()); expect(f.generator.next).toHaveBeenCalledOnce();
   });
+  it("persists cue/prompt replay counts without resetting the original response clock", async () => {
+    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    await act(() => result.current.replayCue()); await act(() => result.current.replayPrompt()); f.advance(500); await act(() => result.current.answer(3));
+    expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ cueReplayCount: 1, promptReplayCount: 1, responseMs: 500 });
+  });
+  it("rejects replay requests while a replay is in flight without queuing audio", async () => {
+    const f = deps(); const replay = deferred<"completed">(); f.audio.play.mockResolvedValueOnce("completed").mockReturnValueOnce(replay.promise); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    act(() => { void result.current.replayCue(); }); await expect(result.current.replayPrompt()).rejects.toThrow("replay-not-allowed"); expect(f.audio.play).toHaveBeenCalledTimes(2); await act(() => replay.resolve("completed"));
+  });
+  it("excludes a non-running replay without implicitly resuming or double-cancelling", async () => {
+    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.audio.currentState.mockReturnValue("suspended"); await act(() => result.current.replayCue());
+    await waitFor(() => expect(result.current.state.phase).toBe("audio-blocked")); expect(f.audio.cancel).toHaveBeenCalledOnce(); expect(f.audio.resumeFromUserGesture).not.toHaveBeenCalled(); expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ inclusion: "excluded" });
+  });
+  it("prepares exactly one non-final next question and blocks safely before generation when audio is unavailable", async () => {
+    const f = deps(); const second = { ...question, id: "q-next" }; f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce(second); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(1); await act(() => result.current.answer(3)); await act(() => result.current.next()); expect(result.current.state.question?.id).toBe("q-next"); expect(f.generator.next).toHaveBeenCalledTimes(2);
+  });
+  it("enters audio-blocked without fabricating a question when audio blocks before next preparation", async () => {
+    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3)); f.audio.currentState.mockReturnValue("suspended"); await act(() => result.current.next()); expect(result.current.state).toMatchObject({ phase: "audio-blocked", question: null, pendingAttempt: null }); expect(f.generator.next).toHaveBeenCalledOnce();
+  });
+  it("finishes a fixed quota exit from feedback", async () => {
+    const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3)); await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("completed");
+  });
+  it("awaits unlimited exit completion and leaves fixed early exits unfinished", async () => {
+    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited"; const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); act(() => { void result.current.exit(); }); expect(result.current.state.phase).not.toBe("completed"); expect(f.db.saveAttempt).not.toHaveBeenCalled(); await act(() => done.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("completed"));
+    const fixed = deps(); const hook = renderHook(() => useTrainingSession(fixed.deps)); await act(() => hook.result.current.exit()); expect(fixed.db.finishSession).not.toHaveBeenCalled();
+  });
 });
