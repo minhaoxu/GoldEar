@@ -1,0 +1,82 @@
+import { expect, it } from "vitest";
+
+import type { AudioPlanV1 } from "../audio/types";
+import { createE2EAppDeps, type GoldenEarE2EBridge } from "./e2e-bridge";
+
+const plan: AudioPlanV1 = {
+  version: 1,
+  instrumentId: "piano",
+  assetVersion: "piano-demo-v1",
+  events: [{ midi: 60, startMs: 0, durationMs: 100, velocity: 0.8 }],
+};
+
+const plan2: AudioPlanV1 = {
+  ...plan,
+  events: [{ midi: 62, startMs: 0, durationMs: 100, velocity: 0.8 }],
+};
+
+function bridge(): GoldenEarE2EBridge {
+  return {
+    audio: {
+      completeNext: null,
+      lastPlan: null,
+      playCount: 0,
+    },
+  };
+}
+
+async function flushMicrotasks() {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+it("settles the active fake playback as cancelled when cancelled", async () => {
+  const controls = bridge();
+  const audio = createE2EAppDeps(controls).createAudio!();
+  let result: unknown;
+
+  const playback = audio.play(plan).then((value) => {
+    result = value;
+  });
+  expect(controls.audio?.completeNext).toEqual(expect.any(Function));
+
+  audio.cancel();
+  await flushMicrotasks();
+
+  expect(result).toBe("cancelled");
+  expect(controls.audio?.completeNext).toBeNull();
+  await expect(playback).resolves.toBeUndefined();
+});
+
+it("cancels the previous fake playback when a new one starts", async () => {
+  const controls = bridge();
+  const audio = createE2EAppDeps(controls).createAudio!();
+  let first: unknown;
+  let second: unknown;
+
+  const firstPlayback = audio.play(plan).then((value) => {
+    first = value;
+  });
+  const staleComplete = controls.audio?.completeNext;
+
+  const secondPlayback = audio.play(plan2).then((value) => {
+    second = value;
+  });
+  await flushMicrotasks();
+
+  expect(first).toBe("cancelled");
+  expect(second).toBeUndefined();
+  expect(controls.audio?.lastPlan).toEqual(plan2);
+  expect(controls.audio?.completeNext).not.toBe(staleComplete);
+
+  staleComplete?.();
+  await flushMicrotasks();
+  expect(second).toBeUndefined();
+
+  controls.audio?.completeNext?.();
+  await flushMicrotasks();
+
+  expect(second).toBe("completed");
+  await expect(firstPlayback).resolves.toBeUndefined();
+  await expect(secondPlayback).resolves.toBeUndefined();
+});

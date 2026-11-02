@@ -2738,3 +2738,68 @@ vite preview --host 127.0.0.1 --port 4173 --strictPort
 The matrix records that real iPhone Safari/PWA validation requires an HTTPS
 origin reachable by the device; desktop `127.0.0.1` preview alone does not pass
 the real-device rows.
+
+### Task 8 reviewer Important fix — e2e fake audio cancellation parity
+
+Reviewer issue: `src/app/e2e-bridge.ts` fake audio cleared
+`controls.completeNext` on `cancel()` but did not settle the active `play()`
+promise as `"cancelled"`. Real `AudioEngine.cancel()` resolves the active
+playback as `"cancelled"`, and real `play()` cancels prior playback before
+starting the next one.
+
+Focused RED:
+
+```text
+npm test -- src/app/e2e-bridge.test.ts
+Test Files  1 failed (1)
+Tests       2 failed (2)
+
+expected undefined to be 'cancelled'
+```
+
+The RED covered:
+
+- `play(plan)` followed by `cancel()` must settle the original promise as
+  `"cancelled"` and clear `completeNext`;
+- second `play(plan2)` must settle the first promise as `"cancelled"`, keep the
+  second pending until the current `completeNext`, and prevent the stale resolver
+  from completing the new playback.
+
+Fix: `createControlledAudio` now owns one active resolver. Both explicit
+`cancel()` and replacement `play()` call the same cancel path, which clears
+active ownership and `controls.completeNext` exactly once before resolving
+`"cancelled"`. The installed completion closure checks ownership before
+resolving `"completed"`, so stale closures cannot affect later playback.
+
+Focused GREEN:
+
+```text
+npm test -- src/app/e2e-bridge.test.ts
+Test Files  1 passed (1)
+Tests       2 passed (2)
+
+npm run e2e -- --grep "saves one scale-degree|blocks progression"
+4 passed
+```
+
+Final reviewer-fix verification:
+
+```text
+npm run check
+Test Files  23 passed (23)
+Tests       215 passed (215)
+PWA v2.0.0
+precache  14 entries (271.78 KiB)
+
+npm run e2e
+1 skipped
+7 passed
+
+git diff --check
+exit 0, no output
+```
+
+Self-review: this fix changes only the optional e2e bridge fake-audio behavior.
+The production default path still uses `createBrowserAudio` and real
+`AudioEngine`. The reviewer Minor about retry-after-reload stats remains a final
+review input and was intentionally not implemented in this focused fix.

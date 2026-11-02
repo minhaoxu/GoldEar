@@ -27,6 +27,13 @@ export type E2EAppDeps = {
 
 function createControlledAudio(controls: E2EAudioControls): AudioEngine {
   let state: ReturnType<AudioEngine["currentState"]> = "running";
+  let active: { resolve: (result: PlaybackResult) => void } | null = null;
+  const cancelActive = () => {
+    const playback = active;
+    active = null;
+    controls.completeNext = null;
+    playback?.resolve("cancelled");
+  };
   return {
     currentState: () => state,
     subscribeState: () => () => {},
@@ -34,17 +41,22 @@ function createControlledAudio(controls: E2EAudioControls): AudioEngine {
       state = "running";
     },
     play(plan: AudioPlanV1) {
+      cancelActive();
       controls.lastPlan = plan;
       controls.playCount += 1;
       return new Promise<PlaybackResult>((resolve) => {
+        const playback = { resolve };
+        active = playback;
         controls.completeNext = () => {
+          if (active !== playback) return;
+          active = null;
           controls.completeNext = null;
           resolve("completed");
         };
       });
     },
     cancel() {
-      controls.completeNext = null;
+      cancelActive();
     },
   } as unknown as AudioEngine;
 }
