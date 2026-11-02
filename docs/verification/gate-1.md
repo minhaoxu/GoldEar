@@ -2803,3 +2803,99 @@ Self-review: this fix changes only the optional e2e bridge fake-audio behavior.
 The production default path still uses `createBrowserAudio` and real
 `AudioEngine`. The reviewer Minor about retry-after-reload stats remains a final
 review input and was intentionally not implemented in this focused fix.
+
+## Final whole-branch Important fix — exit before session creation
+
+Base: `9034f169f667e375d9ede9d55d80a17dd75ae921`. This wave fixes the
+single Important from final review: unlimited exit attempted `finishSession`
+when session creation had failed or had not committed, leaving the hook in
+preparing and App navigation locked by active training.
+
+Persistence success now records `created.current` independently of whether the
+UI continuation is current. Exit synchronously reserves completion, retires the
+old playback/lifecycle and cancels audio, then reconciles the captured exact
+creation promise. Successful unlimited creation is finished once; failed or
+absent creation completes local EXIT without finish. The start caller still
+receives the original creation failure. Fixed early exit retains unfinished
+created records, and failed finish remains retryable without duplicate creation.
+
+Regression-first RED, before hook changes:
+
+```text
+npm test -- src/session/use-training-session.test.tsx -t 'locally exits unlimited preparation|reconciles exact in-flight|before creation without'
+8 failed
+create transaction abort / pre-create exit: SessionNotFoundError instead of local completion
+in-flight success/failure: finish called before creation settled
+fixed in-flight: exit completed before creation reconciliation
+
+npm test -- src/app/App.test.tsx -t 'unlocks App navigation'
+1 failed: training-end heading absent; preparing and disabled navigation remain
+
+npm test -- src/app/e2e-bridge.test.ts
+1 failed / 2 passed: one-shot creation failure wrapper missing
+
+npm run e2e -- --grep 'unlocks navigation' --project chromium
+1 failed: after creation failure and exit, training-end heading remains absent
+```
+
+The browser RED required execution outside the filesystem sandbox because the
+sandbox browser launch failed with SIGABRT / kill EPERM before reaching app
+code. Final hook tests use unique `openGoldenEarDb` databases with fake-indexeddb,
+including a real add-success-then-abort creation transaction. Deferred success
+commits a real session and asserts endedAt; deferred failure preserves the start
+error and leaves no record. Preparing, audio-blocked, deferred resume, fixed
+early exit, finish retry, fresh start after create failure, and unmount are
+covered. App integration uses real finish semantics; the browser bridge only
+injects one create failure and leaves actual finishSession unchanged.
+
+Final focused GREEN:
+
+```text
+npm test -- src/session/use-training-session.test.tsx src/app/App.test.tsx src/app/e2e-bridge.test.ts
+3 files / 109 tests passed; no React act warnings
+
+npm run check
+23 files / 227 tests passed
+lint and TypeScript/build exit 0
+PWA precache 14 entries (272.08 KiB)
+```
+
+Final full browser command was run and **did not pass**:
+
+```text
+npm run e2e
+6 passed / 3 failed / 1 approved WebKit offline skip (38.3s)
+```
+
+Both Chromium and WebKit passed the new failed-unlimited-create/local-exit
+scenario, including completed heading, all three bottom-navigation buttons
+available, opening stats, and returning home. Both deterministic saved-attempt
+and failed-save/retry scenarios also passed. Existing real-audio scenarios
+failed waiting for the answer button while status stayed playing: production
+sample requests in Chromium and WebKit, plus Chromium offline scenario during
+its online warm phase. An isolated unchanged export of baseline `9034f16` in
+`/private/tmp/golden-ear-gate1-baseline-9034f16` reproduced the same Chromium
+production sample failure (15.7s). This is an existing verification concern;
+the precise current runtime/audio cause is unconfirmed, and this wave makes no
+claim of 9 browser passes or offline acceptance.
+
+The first full verification accidentally overlapped check/build and the e2e
+webServer build, producing a temporary 10-entry/0-KiB SW glob warning. It was
+superseded by sequential check and e2e runs; the sequential build had 14 entries
+and no SW glob warning. Browser runs retain the existing NO_COLOR/FORCE_COLOR
+warning. Generated SW inspection confirms the same exact seven WAVs
+(tone-28/34/40/46/52/58/64), `/index.html` fallback, and no clientsClaim.
+
+`git diff --check` for this fix is clean. The separately executed
+`git diff --check 772d962..HEAD` exits 2 with 19 pre-existing EOF blank-line
+warnings; a clean working diff is not whole-Gate whitespace acceptance.
+
+Carried final-review Minors, intentionally unmodified in this wave:
+
+- replayPrompt retains original plan startMs and 1.2/4.85/2.8s leading silence;
+- persistence retry e2e does not reload and verify stats;
+- run-playwright wrapper does not forward parent signals;
+- hook metadata casts and dense long JSX;
+- the 19 EOF blank-line warnings across the full Gate diff.
+
+Human Gate 1 remains pending the real iPhone Safari/installed-PWA matrix.

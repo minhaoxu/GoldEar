@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import type { AudioPlanV1 } from "../audio/types";
 import { createE2EAppDeps, type GoldenEarE2EBridge } from "./e2e-bridge";
+import { sessionData } from "../test/ui-fixtures";
 
 const plan: AudioPlanV1 = {
   version: 1,
@@ -14,6 +15,23 @@ const plan2: AudioPlanV1 = {
   ...plan,
   events: [{ midi: 62, startMs: 0, durationMs: 100, velocity: 0.8 }],
 };
+
+it("fails creation once while preserving real database finish semantics", async () => {
+  const controls = { failCreateSessionsRemaining: 1 };
+  const openDb = createE2EAppDeps(controls).openDb;
+  expect(openDb).toEqual(expect.any(Function));
+  const db = await openDb!();
+  const session = { ...sessionData, id: `bridge-create-${crypto.randomUUID()}` };
+  try {
+    await expect(db.createSession(session)).rejects.toThrow("e2e-create-session-failure");
+    expect(await db.getSession(session.id)).toBeUndefined();
+    await expect(db.finishSession(session.id, 1000)).rejects.toMatchObject({ name: "SessionNotFoundError" });
+    await db.createSession(session);
+    await db.finishSession(session.id, 1000);
+    expect(await db.getSession(session.id)).toEqual({ ...session, endedAt: 1000 });
+    expect(controls.failCreateSessionsRemaining).toBe(0);
+  } finally { db.close(); }
+});
 
 function bridge(): GoldenEarE2EBridge {
   return {

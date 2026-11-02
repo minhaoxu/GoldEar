@@ -12,6 +12,7 @@ declare global {
         playCount: number;
       };
       failSaveAttemptsRemaining: number;
+      failCreateSessionsRemaining: number;
     };
   }
 }
@@ -65,8 +66,9 @@ function expectExactDemoSubsetPath(pathname: string, label: string) {
 
 async function installDeterministicBridge(page: Page, options: {
   failFirstSaveAttempt?: boolean;
+  failFirstCreateSession?: boolean;
 } = {}) {
-  await page.addInitScript(({ failFirstSaveAttempt }) => {
+  await page.addInitScript(({ failFirstSaveAttempt, failFirstCreateSession }) => {
     if (!window.sessionStorage.getItem("golden-ear:e2e-cleared")) {
       window.localStorage.clear();
       window.indexedDB.deleteDatabase("golden-ear");
@@ -95,6 +97,7 @@ async function installDeterministicBridge(page: Page, options: {
         playCount: 0,
       },
       failSaveAttemptsRemaining: failFirstSaveAttempt ? 1 : 0,
+      failCreateSessionsRemaining: failFirstCreateSession ? 1 : 0,
     };
   }, options);
 }
@@ -174,6 +177,27 @@ test("blocks progression on one failed save and retries without double counting"
   await page.getByRole("button", { name: "重试保存" }).click();
   await expect(page.getByText("答案已保存")).toBeVisible();
   await expect(page.getByText("已保存有效题数：1 / 10")).toBeVisible();
+});
+
+test("unlocks navigation after failed unlimited session creation and local exit", async ({ page }) => {
+  await installDeterministicBridge(page, { failFirstCreateSession: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: /调内音级/ }).click();
+  await page.getByRole("radio", { name: "不限", exact: true }).click();
+  await page.getByRole("button", { name: "开始训练" }).click();
+  await expect(page.getByRole("alert")).toHaveText(/无法开始训练/);
+  await expect(page.getByRole("status")).toHaveText("正在准备训练…");
+  await expect(page.getByRole("button", { name: "统计", exact: true })).toBeDisabled();
+  expect(await page.evaluate(() => window.__goldenEarE2E?.audio.playCount)).toBe(0);
+  await page.getByRole("button", { name: "退出训练" }).click();
+  await expect(page.getByRole("heading", { name: "训练结束", exact: true })).toBeVisible();
+  for (const name of ["训练", "统计", "设置"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  }
+  await page.getByRole("button", { name: "统计", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "练习表现" })).toBeVisible();
+  await page.getByRole("button", { name: "训练", exact: true }).click();
+  await expect(page.getByRole("button", { name: /调内音级/ })).toBeVisible();
 });
 
 test("restarts training offline after an online warm reload", async ({ page, context, browserName }) => {

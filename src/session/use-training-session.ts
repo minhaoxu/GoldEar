@@ -134,13 +134,16 @@ export function useTrainingSession(deps: Deps) {
   const ensureSessionCreated = useCallback(async () => {
     if (created.current) return;
     if (!creation.current) {
-      const lifecycle = lifecycleGeneration.current;
-      creation.current = deps.db.createSession(deps.session).then(() => {
-        if (isCurrent(lifecycle)) created.current = true;
-      }).finally(() => { creation.current = null; });
+      const operation = deps.db.createSession(deps.session).then(() => {
+        // Persistence truth survives retirement of the UI continuation.
+        created.current = true;
+      }).finally(() => {
+        if (creation.current === operation) creation.current = null;
+      });
+      creation.current = operation;
     }
     await creation.current;
-  }, [deps.db, deps.session, isCurrent]);
+  }, [deps.db, deps.session]);
   const start = useCallback(async () => {
     const lifecycle = lifecycleGeneration.current;
     if (!isCurrent(lifecycle) || exiting.current || starting.current || created.current || playing.current || stateRef.current.phase !== "preparing") return;
@@ -260,6 +263,7 @@ export function useTrainingSession(deps: Deps) {
     completing.current = true;
     exiting.current = true;
     const beforeExit = stateRef.current;
+    const pendingCreation = creation.current;
     const pendingWrite = (beforeExit.phase === "persisting" || beforeExit.phase === "audio-blocked")
       && persistence.current?.attempt.id === beforeExit.pendingAttempt?.id ? persistence.current : null;
     // Preserve an initial write's continuation until its outcome is accounted for.
@@ -271,13 +275,22 @@ export function useTrainingSession(deps: Deps) {
     retrying.current = false;
     try {
       cancelPlayback();
+      if (pendingCreation) {
+        try {
+          await pendingCreation;
+        } catch {
+          // Only exit reconciles a failed creation locally. Its start/recovery
+          // caller still receives the original rejection from the same promise.
+        }
+        if (!isCurrent(lifecycle)) return;
+      }
       if (pendingWrite) {
         await pendingWrite.promise;
         if (!isCurrent(lifecycle)) return;
         lifecycle = ++lifecycleGeneration.current;
       }
       const current = stateRef.current;
-      const shouldFinish = current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
+      const shouldFinish = created.current && current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
       if (shouldFinish) await deps.db.finishSession(deps.session.id, deps.now());
       if (isCurrent(lifecycle)) transition({ type: "EXIT" });
     } finally {

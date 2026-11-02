@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as reducerModule from "./reducer";
 import { useTrainingSession } from "./use-training-session";
+import { openGoldenEarDb } from "../storage/db";
+import { sessionData } from "../test/ui-fixtures";
 
 const session = { id: "session-1", configFingerprint: "fingerprint", normalizedConfig: { generatorVersion: "generator-v1" } } as never;
 const question = { id: "q-1", tonicPitchClass: 0, correctAnswer: 3, targetMidi: 64, questionRange: { minMidi: 48, maxMidi: 72 }, cuePlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [{ midi: 60, startMs: 0, durationMs: 800, velocity: .8 }] }, promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [{ midi: 64, startMs: 1200, durationMs: 900, velocity: .8 }] } };
@@ -17,6 +19,149 @@ function deps() {
 
 describe("useTrainingSession", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  async function realDbFixture(questionCount: Parameters<typeof useTrainingSession>[0]["questionCount"] = "unlimited") {
+    const name = `session-exit-${crypto.randomUUID()}`;
+    const db = await openGoldenEarDb(name);
+    const f = deps();
+    const createSession = db.createSession;
+    const create = vi.spyOn(db, "createSession");
+    const finish = vi.spyOn(db, "finishSession");
+    const input = { ...(f.deps as Parameters<typeof useTrainingSession>[0]), db, session: sessionData, questionCount };
+    const hook = renderHook(() => useTrainingSession(input));
+    return { ...f, ...hook, db, create, createSession, finish, async dispose() {
+      hook.unmount();
+      db.close();
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    } };
+  }
+
+  it("locally exits unlimited preparation after a real create transaction fails", async () => {
+    const f = await realDbFixture();
+    const nativeAdd = IDBObjectStore.prototype.add;
+    const abort = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+      const request = nativeAdd.apply(this, args);
+      if (this.name === "sessions") request.addEventListener("success", () => this.transaction.abort(), { once: true });
+      return request;
+    });
+    try {
+      await act(async () => { await expect(f.result.current.start()).rejects.toMatchObject({ name: "PersistenceError", operation: "createSession" }); });
+      abort.mockRestore();
+      expect(f.result.current.state.phase).toBe("preparing");
+      await act(async () => { await expect(f.result.current.exit()).resolves.toBeUndefined(); });
+      expect(f.result.current.state.phase).toBe("completed");
+      expect(f.finish).not.toHaveBeenCalled();
+      expect(await f.db.getSession(sessionData.id)).toBeUndefined();
+      expect(f.audio.play).not.toHaveBeenCalled();
+    } finally { abort.mockRestore(); await f.dispose(); }
+  });
+
+  it.each(["success", "failure", "finish-failure", "fixed"] as const)("reconciles exact in-flight creation on %s before exiting", async (outcome) => {
+    const f = await realDbFixture(outcome === "fixed" ? 10 : "unlimited");
+    const pending = deferred<void>();
+    const create = f.createSession;
+    f.create.mockImplementationOnce(async value => { await pending.promise; await create(value); });
+    const error = new Error("create-failed");
+    if (outcome === "finish-failure") f.finish.mockRejectedValueOnce(new Error("finish-failed"));
+    try {
+      let started!: Promise<unknown>; let exited!: Promise<unknown>; let duplicate!: Promise<unknown>; let settled = false;
+      act(() => { started = f.result.current.start().then(() => undefined, value => value); });
+      act(() => {
+        exited = f.result.current.exit().then(() => { settled = true; }, value => { settled = true; return value; });
+        duplicate = f.result.current.exit().then(() => undefined, value => value);
+      });
+      await act(async () => { await Promise.resolve(); });
+      const settledBeforeCreate = settled;
+      const finishBeforeCreate = f.finish.mock.calls.length;
+      expect(f.audio.cancel).toHaveBeenCalledOnce();
+      await act(async () => {
+        expect(await duplicate).toEqual(new Error("completion-in-progress"));
+        if (outcome === "failure") pending.reject(error); else pending.resolve();
+        await started; await exited;
+      });
+      expect(settledBeforeCreate).toBe(false);
+      expect(finishBeforeCreate).toBe(0);
+      expect(await started).toBe(outcome === "failure" ? error : undefined);
+      if (outcome === "finish-failure") {
+        expect(await exited).toEqual(new Error("finish-failed"));
+        expect(f.result.current.state.phase).toBe("preparing");
+        await act(() => f.result.current.start());
+        await act(() => f.result.current.exit());
+      } else expect(await exited).toBeUndefined();
+      expect(f.result.current.state.phase).toBe("completed");
+      expect(f.create).toHaveBeenCalledOnce();
+      expect(f.generator.next).not.toHaveBeenCalled();
+      expect(f.audio.play).not.toHaveBeenCalled();
+      expect(f.finish).toHaveBeenCalledTimes(outcome === "failure" || outcome === "fixed" ? 0 : outcome === "finish-failure" ? 2 : 1);
+      const stored = await f.db.getSession(sessionData.id);
+      if (outcome === "failure") expect(stored).toBeUndefined();
+      else expect(stored?.endedAt).toBe(outcome === "fixed" ? null : 1000);
+    } finally { await f.dispose(); }
+  });
+
+  it.each(["preparing", "audio-blocked", "resume"] as const)("exits unlimited %s before creation without finishing a missing record", async (boundary) => {
+    const f = await realDbFixture();
+    const resume = deferred<void>();
+    let started = Promise.resolve();
+    try {
+      if (boundary === "audio-blocked") act(() => { for (const listener of f.stateListeners) listener(); });
+      if (boundary === "resume") {
+        f.audio.currentState.mockReturnValue("suspended");
+        f.audio.resumeFromUserGesture.mockReturnValueOnce(resume.promise);
+        act(() => { started = f.result.current.start(); });
+      }
+      await act(async () => { await expect(f.result.current.exit()).resolves.toBeUndefined(); });
+      await act(async () => { resume.resolve(); await started; });
+      expect(f.result.current.state.phase).toBe("completed");
+      expect(f.create).not.toHaveBeenCalled();
+      expect(f.finish).not.toHaveBeenCalled();
+      expect(f.generator.next).not.toHaveBeenCalled();
+      expect(f.audio.play).not.toHaveBeenCalled();
+      expect(await f.db.getSession(sessionData.id)).toBeUndefined();
+    } finally { resume.resolve(); await started; await f.dispose(); }
+  });
+
+  it("releases a failed creation so a fresh start can create and finish the same session", async () => {
+    const f = await realDbFixture();
+    const error = new Error("create-failed");
+    f.create.mockRejectedValueOnce(error);
+    try {
+      await act(async () => { await expect(f.result.current.start()).rejects.toBe(error); });
+      expect(await f.db.getSession(sessionData.id)).toBeUndefined();
+      await act(() => f.result.current.start());
+      expect(f.result.current.state.phase).toBe("awaiting-answer");
+      await act(() => f.result.current.start());
+      await act(() => f.result.current.exit());
+      expect(f.create).toHaveBeenCalledTimes(2);
+      expect(f.generator.next).toHaveBeenCalledOnce();
+      expect(f.audio.play).toHaveBeenCalledOnce();
+      expect(f.finish).toHaveBeenCalledOnce();
+      expect((await f.db.getSession(sessionData.id))?.endedAt).toBe(1000);
+    } finally { await f.dispose(); }
+  });
+
+  it("lets creation commit after unmount without dispatching or generating a question", async () => {
+    const f = await realDbFixture();
+    const pending = deferred<void>();
+    f.create.mockImplementationOnce(async value => { await pending.promise; await f.createSession(value); });
+    let started!: Promise<void>;
+    act(() => { started = f.result.current.start(); });
+    f.unmount();
+    const reduce = vi.spyOn(reducerModule, "trainingReducer");
+    try {
+      await act(async () => { pending.resolve(); await started; });
+      expect(reduce).not.toHaveBeenCalled();
+      expect(f.generator.next).not.toHaveBeenCalled();
+      expect(f.audio.play).not.toHaveBeenCalled();
+      expect(f.create).toHaveBeenCalledOnce();
+      expect(f.finish).not.toHaveBeenCalled();
+      expect((await f.db.getSession(sessionData.id))?.endedAt).toBeNull();
+    } finally { await f.dispose(); }
+  });
 
   it.each(["included", "excluded"] as const)("reconciles the existing %s write before unlimited exit and retains accounted state after finish failure", async (inclusion) => {
     const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
@@ -612,9 +757,9 @@ describe("useTrainingSession", () => {
     } else f.db.createSession.mockReturnValue(pending.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps));
     let started!: Promise<void>; act(() => { started = result.current.start(); });
-    await act(() => result.current.exit());
+    let exited!: Promise<void>; act(() => { exited = result.current.exit(); });
     f.audio.currentState.mockReturnValue("running");
-    await act(async () => { pending.resolve(); await started; });
+    await act(async () => { pending.resolve(); await started; await exited; });
     expect(f.generator.next).not.toHaveBeenCalled();
     expect(f.audio.play).not.toHaveBeenCalled();
     if (boundary === "resume") expect(f.db.createSession).not.toHaveBeenCalled();
