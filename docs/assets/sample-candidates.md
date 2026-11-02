@@ -4,6 +4,8 @@ This document is **pre-approval** research for Golden Ear Task 1.
 It records **authoritative upstream evidence** and proposes an initial **web subset**
 (root samples only) for later quality analysis.
 
+Approved Demo Baseline: `docs/assets/sample-baseline.md`
+
 **Scope:**
 - Piano demo candidate audit only (Bass is deferred).
 - No runtime assets are added to this repo in this step.
