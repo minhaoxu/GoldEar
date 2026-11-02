@@ -6,15 +6,17 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
+      includeAssets: ["icons/icon-192.png", "icons/icon-512.png", "audio/piano-demo/*.wav"],
       manifest: {
-        name: "金耳朵",
-        short_name: "金耳朵",
-        start_url: "/",
-        display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#ffffff"
-      }
+        name: "金耳朵", short_name: "金耳朵", description: "相对音高训练器",
+        display: "standalone", start_url: "/", background_color: "#f7f5ef", theme_color: "#282b37",
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+        ],
+      },
+      workbox: { navigateFallback: "/index.html" },
     })
   ],
   test: {

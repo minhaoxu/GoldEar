@@ -2169,3 +2169,194 @@ Public API, reducer purity, phase union, and C1/C2 behavior are preserved. No
 AudioEngine, UI, dependency, schema, or resource changes. No blocker found.
 Already-issued writes still cannot be aborted on unmount; their outcomes do not
 dispatch after unmount. This fix does not expand retry-from-blocked exit semantics.
+
+
+## Task 6 — approved A layout, production runtime, preferences and PWA
+
+Base: `2807a6a`. Scope is local Web/PWA only. The approved iPhone-first A layout
+uses `#f7f5ef`, `#282b37`, a restrained gold ear mark, one responsive column,
+44px minimum controls, visible focus, safe-area padding and `viewport-fit=cover`.
+The two home modules, all scale-degree configuration fields, eight session phases,
+exact-fingerprint saved statistics, audio diagnostic and storage capability UI are
+implemented with semantic headings, labels, buttons, status and alert roles.
+No native package/project, router, dependency, CloudBase deployment or resource
+mutation is part of Task 6.
+
+### Task 6 RED — tests before production UI/preferences
+
+`npm test -- src/ui src/storage/preferences.test.ts`, exit 1, 19:51:05:
+
+```text
+❯ src/storage/preferences.test.ts (0 test)
+❯ src/ui/ScaleDegreeConfig.test.tsx (0 test)
+❯ src/ui/MinimumStats.test.tsx (0 test)
+❯ src/ui/TrainingScreen.test.tsx (0 test)
+❯ src/ui/HomeScreen.test.tsx (0 test)
+❯ src/ui/SettingsScreen.test.tsx (0 test)
+Test Files  6 failed (6)
+     Tests  no tests
+```
+
+All six failed because their production modules did not exist, matching the
+brief's prescribed initial RED. After preferences existed, before replacing the
+placeholder App, `npm test -- src/app/App.test.tsx`, exit 1, 19:52:04:
+
+```text
+❯ src/app/App.test.tsx (4 tests | 4 failed)
+× imports and navigates without constructing browser audio
+× resumes inside Start before opening DB and starts a real controller once
+× does not remember config if session creation fails
+× diagnostic resumes before playing and tolerates persist false
+Test Files  1 failed (1)
+     Tests  4 failed (4)
+```
+
+Failures were missing role/name buttons in the placeholder `<h1>金耳朵</h1>`.
+The earlier App import attempt failed on absent preferences and is not counted as
+behavioral App RED.
+
+### Task 6 icons — RED, deterministic generation, GREEN
+
+Before either PNG existed, `npm test -- src/test/generated-icons.test.ts`, exit 1,
+19:51:07:
+
+```text
+❯ src/test/generated-icons.test.ts (2 tests | 2 failed)
+× has a valid PNG signature and exact 192 IHDR size
+× has a valid PNG signature and exact 512 IHDR size
+Error: ENOENT: no such file or directory, open '.../public/icons/icon-192.png'
+Error: ENOENT: no such file or directory, open '.../public/icons/icon-512.png'
+Test Files  1 failed (1)
+     Tests  2 failed (2)
+```
+
+`node scripts/generate-icons.mjs` generated both PNGs using only Node fs and zlib,
+a deterministic cubic ear geometry matching `public/icons/source.svg`, RGBA
+scanlines, PNG chunks and internal CRC-32. The test reads the PNG signature, IHDR,
+width/height, 8-bit depth and RGBA color type.
+
+`npm test -- src/test/generated-icons.test.ts`, exit 0, 19:53:54:
+
+```text
+Test Files  1 passed (1)
+     Tests  2 passed (2)
+```
+
+A second generator run at 19:56 produced byte-identical files (`cmp` exit 0).
+SHA-256 before and after:
+
+```text
+8d750b4412f5272aaed72457971ca9983e11693b4dc875e953f1ab8471b76653  public/icons/icon-192.png
+a2ba33a536b2ad2f1a7429c683ee5b676b6e131e8f1a0c07dce5d207f1d9b583  public/icons/icon-512.png
+```
+
+### Runtime decisions and additional regression RED
+
+The production App uses internal view state and lazily creates one native
+AudioContext only inside a Start/diagnostic handler. `resumeFromUserGesture()` is
+the first awaited audio operation, before DB/fingerprint/session creation. The
+same context decodes samples and schedules AudioEngine playback through the real
+seven-root `PIANO_DEMO_MANIFEST` and `/audio/piano-demo/tone-*.wav` provider. No
+oscillator/fake path exists in production. Native objects and DB opening can be
+injected in tests; production defaults remain real.
+
+A mounted child uses the existing `useTrainingSession`. StrictMode was removed
+from the entrypoint to avoid development effect-remount cancellation/start hazards.
+Successful IndexedDB `createSession` is the preference-save boundary; invalid
+config, failed audio startup and failed session creation leave preferences alone.
+Malformed/schema-mismatched stored configs return null. Feedback renders only in
+committed `feedback` state and plays the saved attempt's `feedbackPlans` through
+the same engine. Next/exit use the hook lifecycle to cancel it. Stats query only
+DB-saved attempts by exact config fingerprint. `persist()` false/non-support only
+reports risk and does not block training.
+
+Before cancellation support, `npm test -- src/ui/TrainingScreen.test.tsx`, exit 1,
+19:54:58:
+
+```text
+❯ src/ui/TrainingScreen.test.tsx (11 tests | 2 failed)
+× allows 下一题 while saved feedback audio is still playing
+× allows 退出训练 while saved feedback audio is still playing
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+Test Files  1 failed (1)
+     Tests  2 failed | 9 passed (11)
+```
+
+The UI playback lock now allows these cancellation actions through the hook API.
+Before the preparation gesture guard, `npm test -- src/app/App.test.tsx`, exit 1,
+19:55:36:
+
+```text
+❯ src/app/App.test.tsx (5 tests | 1 failed)
+× requires a fresh gesture if audio suspends during session preparation
+AssertionError: expected "vi.fn()" to be called once, but got 2 times
+Test Files  1 failed (1)
+     Tests  1 failed | 4 passed (5)
+```
+
+The mount effect now calls start only while context is running; suspension during
+DB/fingerprint preparation requires a direct retry click. No normal-flow extra
+step was introduced. A subsequent probe queried the retry button before its mount
+effect rendered; changing that query to `findByRole` fixed the test timing without
+production changes. One extra default-runtime control test passes with native
+objects injected: no context before Start, exactly one after Start, real tone-40
+fetch, decoding on that context, and reuse for diagnostic. This control is
+additional GREEN coverage rather than a claimed new behavioral RED.
+
+### Task 6 final GREEN and accessibility evidence
+
+`npm test -- src/ui src/storage/preferences.test.ts src/test/generated-icons.test.ts src/app/App.test.tsx`,
+exit 0, 19:56:07:
+
+```text
+Test Files  8 passed (8)
+     Tests  34 passed (34)
+```
+
+Breakdown: UI 5 files / 19 tests; preferences 1 / 7; icons 1 / 2; App 1 / 6.
+Role/name interaction queries include disabled `音程 … 闸门1后开放`, `主音`,
+`最低音`, `最高音`, all seven candidate checkboxes, hint/count radios,
+`开始训练`, `1级`, `重播提示`, `交替播放`, `下一题`, `退出训练`,
+`点按恢复音频`, `重试保存`, `重试开始`, navigation `训练 / 统计 / 设置`,
+`播放诊断音` and `请求持久存储`. Errors use alert and status text uses aria-live.
+
+`npm run check`, exit 0, 19:56:28:
+
+```text
+> goldear@0.0.0 lint
+> eslint .
+Test Files  20 passed (20)
+     Tests  194 passed (194)
+> goldear@0.0.0 build
+> tsc -b && vite build
+✓ 36 modules transformed.
+dist/registerSW.js                0.13 kB
+dist/manifest.webmanifest         0.34 kB
+dist/index.html                   0.65 kB │ gzip:  0.39 kB
+dist/assets/index-BbmNeVyN.css    3.94 kB │ gzip:  1.49 kB
+dist/assets/index-DxL_bVsX.js   263.15 kB │ gzip: 82.14 kB
+✓ built in 84ms
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (261.61 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-2fbc6a65.js
+```
+
+All 160 prior tests remain passing; 34 Task 6 tests were added. Lint and build
+exit 0. The built Chinese name/description, standalone display, `/` start URL,
+colors and 192/512 PNG icon entries match the brief. `registerType` is prompt,
+includeAssets contains both PNGs and `audio/piano-demo/*.wav`, and navigation
+fallback is `/index.html`. Build inspection confirms the two PNGs, seven existing
+tracked WAVs, manifest, register script and SW. SW precaches shell/icons/WAVs;
+`skipWaiting()` is only inside the explicit SKIP_WAITING message listener and
+is not an unconditional update activation. No browser/native/offline/pitch quality
+acceptance is claimed by Task 6; those remain subsequent gates.
+
+Self-review: all eight phase bodies have independent rendering; only awaiting-answer
+has answer controls; unsaved pending attempts never render saved feedback; retry
+and recovery call public hook methods; next/exit remain operable during feedback;
+summary inputs originate in the saved DB query; browser imports construct no audio;
+preference writes follow createSession commit; no dependency/schema/resource/native
+changes. `git diff --check` exit 0, no output, checked again after this evidence.

@@ -1,0 +1,3 @@
+export function SettingsScreen({ audioState, storageState, onDiagnostic, onPersist, busy = false }: { audioState: string; storageState: string; onDiagnostic: () => void; onPersist: () => void; busy?: boolean }) {
+  return <section aria-labelledby="settings-title"><h1 id="settings-title">设置</h1><div className="settings-card"><h2>音频</h2><p aria-live="polite">音频状态：{audioState}</p><button disabled={busy} onClick={onDiagnostic}>播放诊断音</button></div><div className="settings-card"><h2>本地存储</h2><p role="status" aria-live="polite">{storageState}</p><p className="muted">练习记录保存在本设备浏览器中。清除网站数据会删除记录。</p><button disabled={busy} onClick={onPersist}>请求持久存储</button></div></section>;
+}

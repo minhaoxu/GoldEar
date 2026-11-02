@@ -1,0 +1,60 @@
+import {render,screen,cleanup,waitFor,act} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import type {AudioEngine} from "../audio/audio-engine";
+import {App} from "./App";
+import {openGoldenEarDb} from "../storage/db";
+import {validConfig} from "../test/ui-fixtures";
+import {loadLastConfig} from "../storage/preferences";
+beforeEach(()=>localStorage.clear());afterEach(cleanup);
+function fakeAudio() {return {currentState:vi.fn(()=>"running"),subscribeState:vi.fn(()=>()=>{}),resumeFromUserGesture:vi.fn().mockResolvedValue(undefined),play:vi.fn().mockResolvedValue("completed"),cancel:vi.fn()} as unknown as AudioEngine;}
+it("imports and navigates without constructing browser audio",async()=>{const create=vi.fn(()=>fakeAudio());render(<App createAudio={create}/>);await userEvent.click(screen.getByRole("button",{name:"统计"}));expect(await screen.findByRole("heading",{name:"练习表现"})).toBeVisible();await userEvent.click(screen.getByRole("button",{name:"设置"}));expect(screen.getByRole("button",{name:"播放诊断音"})).toBeVisible();expect(create).not.toHaveBeenCalled();});
+it("resumes inside Start before opening DB and starts a real controller once",async()=>{const db=await openGoldenEarDb("app-start");const audio=fakeAudio();const order:string[]=[];let release!:()=>void;audio.resumeFromUserGesture=vi.fn(()=>{order.push("resume");return new Promise<void>(resolve=>{release=resolve;});});const open=vi.fn(async()=>{order.push("db");return db;});render(<App createAudio={()=>audio} openDb={open}/>);await userEvent.click(screen.getByRole("button",{name:/调内音级/}));await userEvent.click(screen.getByRole("button",{name:"开始训练"}));expect(order).toEqual(["resume"]);expect(localStorage.length).toBe(0);await act(async()=>release());expect(await screen.findByRole("button",{name:"1级"})).toBeVisible();expect(order).toEqual(["resume","db"]);expect(loadLastConfig(localStorage,"scale-degree")).toEqual(validConfig);expect(audio.play).toHaveBeenCalledOnce();await userEvent.click(screen.getByRole("button",{name:"1级"}));expect(await screen.findByText("答案已保存")).toBeVisible();await waitFor(async()=>expect(await db.listAttempts()).toHaveLength(1));await userEvent.click(screen.getByRole("button",{name:"退出训练"}));expect(await screen.findByRole("heading",{name:"训练结束"})).toBeVisible();db.close();});
+it("does not remember config if session creation fails",async()=>{const db=await openGoldenEarDb("app-failed-start");db.createSession=vi.fn().mockRejectedValue(new Error("disk-full"));render(<App createAudio={()=>fakeAudio()} openDb={async()=>db}/>);await userEvent.click(screen.getByRole("button",{name:/调内音级/}));await userEvent.click(screen.getByRole("button",{name:"开始训练"}));expect(await screen.findByRole("alert")).toHaveTextContent("操作未完成");expect(loadLastConfig(localStorage,"scale-degree")).toBeNull();expect(await screen.findByRole("button",{name:"重试开始"})).toBeVisible();db.close();});
+it("diagnostic resumes before playing and tolerates persist false",async()=>{const audio=fakeAudio();const order:string[]=[];audio.resumeFromUserGesture=vi.fn(async()=>{order.push("resume");});audio.play=vi.fn(async()=>{order.push("play");return "completed" as const;});vi.stubGlobal("navigator",{...navigator,storage:{persisted:async()=>false,persist:async()=>false}});render(<App createAudio={()=>audio}/>);await userEvent.click(screen.getByRole("button",{name:"设置"}));await userEvent.click(screen.getByRole("button",{name:"播放诊断音"}));expect(order).toEqual(["resume","play"]);await userEvent.click(screen.getByRole("button",{name:"请求持久存储"}));expect(await screen.findByText(/浏览器未授予持久存储/)).toBeVisible();vi.unstubAllGlobals();});
+it("requires a fresh gesture if audio suspends during session preparation",async()=>{
+  const db=await openGoldenEarDb("app-suspended-preparation");
+  const audio=fakeAudio();let state="running";
+  audio.currentState=vi.fn(()=>state as ReturnType<AudioEngine["currentState"]>);
+  render(<App createAudio={()=>audio} openDb={async()=>{state="suspended";return db;}}/>);
+  await userEvent.click(screen.getByRole("button",{name:/调内音级/}));
+  await userEvent.click(screen.getByRole("button",{name:"开始训练"}));
+  expect(await screen.findByRole("heading",{name:"调内音级"})).toBeVisible();
+  expect(audio.resumeFromUserGesture).toHaveBeenCalledOnce();
+  expect(await screen.findByRole("button",{name:"重试开始"})).toBeVisible();
+  expect(loadLastConfig(localStorage,"scale-degree")).toBeNull();
+  db.close();
+});
+it("uses the default piano provider and the same lazy native context for decode and playback",async()=>{
+  const contexts: DemoContext[]=[];
+  class DemoContext extends EventTarget {
+    state="suspended";currentTime=0;destination={};
+    constructor(){super();contexts.push(this);}
+    resume=vi.fn(async()=>{this.state="running";});
+    decodeAudioData=vi.fn(async()=>({}) as AudioBuffer);
+    createGain=()=>({connect:vi.fn(),disconnect:vi.fn(),gain:{setValueAtTime:vi.fn(),linearRampToValueAtTime:vi.fn()}});
+    createBufferSource=()=>{
+      const node={buffer:null,onended:null as (()=>void)|null,playbackRate:{value:1},connect:vi.fn(),disconnect:vi.fn(),start:vi.fn(),stop:vi.fn(()=>{queueMicrotask(()=>node.onended?.());})};
+      return node;
+    };
+  }
+  vi.stubGlobal("AudioContext",DemoContext);
+  const fetcher=vi.fn(async()=>new Response(new ArrayBuffer(8)));
+  vi.stubGlobal("fetch",fetcher);
+  const db=await openGoldenEarDb("app-native-boundary");
+  render(<App openDb={async()=>db}/>);
+  expect(contexts).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button",{name:/调内音级/}));
+  expect(contexts).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button",{name:"开始训练"}));
+  expect(await screen.findByRole("button",{name:"1级"})).toBeVisible();
+  expect(contexts).toHaveLength(1);
+  expect(contexts[0].resume).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo/tone-40.wav",undefined);
+  expect(contexts[0].decodeAudioData).toHaveBeenCalledTimes(fetcher.mock.calls.length);
+  await userEvent.click(screen.getByRole("button",{name:"退出训练"}));
+  await userEvent.click(screen.getByRole("button",{name:"设置"}));
+  await userEvent.click(screen.getByRole("button",{name:"播放诊断音"}));
+  expect(contexts).toHaveLength(1);
+  vi.unstubAllGlobals();db.close();
+});
