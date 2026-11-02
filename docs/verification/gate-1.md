@@ -204,3 +204,131 @@ audit --omit=dev ✅ (found 0 vulnerabilities)
 diff --check ✅
 ```
 
+---
+
+# Gate 1 — Task 2 Verification
+
+## Task 2 RED
+
+_Command:_ `npm test -- src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts`
+
+_Output:_
+
+```
+> goldear@0.0.0 test
+> vitest run src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/domain/shuffle-bag.test.ts (0 test)
+ ❯ src/features/scale-degree/model.test.ts (0 test)
+ ❯ src/features/scale-degree/hints.test.ts (0 test)
+ ❯ src/features/scale-degree/feedback.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/domain/shuffle-bag.test.ts [ src/domain/shuffle-bag.test.ts ]
+Error: Failed to resolve import "./shuffle-bag" from "src/domain/shuffle-bag.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/domain/shuffle-bag.test.ts:3:27
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { ShuffleBag } from "./shuffle-bag";
+     |                              ^
+  3  |  function rngSequence(values) {
+  4  |  	let idx = 0;
+
+ FAIL  src/features/scale-degree/feedback.test.ts [ src/features/scale-degree/feedback.test.ts ]
+Error: Failed to resolve import "./feedback" from "src/features/scale-degree/feedback.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/features/scale-degree/feedback.test.ts:5:41
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { buildScaleDegreeFeedback } from "./feedback";
+     |                                            ^
+
+ FAIL  src/features/scale-degree/hints.test.ts [ src/features/scale-degree/hints.test.ts ]
+Error: Failed to resolve import "./hints" from "src/features/scale-degree/hints.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/features/scale-degree/hints.test.ts:5:45
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { buildHintPlan, findCueAnchor } from "./hints";
+     |                                                ^
+
+ FAIL  src/features/scale-degree/model.test.ts [ src/features/scale-degree/model.test.ts ]
+Error: Failed to resolve import "./model" from "src/features/scale-degree/model.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/features/scale-degree/model.test.ts:6:88
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { midiForDegreeInRange } from "../../domain/music";
+  3  |  import { ScaleDegreeGenerator, validateScaleDegreeConfig } from "./model";
+     |                                                                   ^
+
+
+ Test Files  4 failed (4)
+      Tests  no tests
+   Start at  18:03:01
+   Duration  878ms (environment 85%, setup 14%, transform 1%)
+```
+
+## Task 2 GREEN
+
+_Commands:_
+
+- `npm test -- src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+
+_Output:_
+
+```
+> goldear@0.0.0 test
+> vitest run src/domain/shuffle-bag.test.ts src/features/scale-degree/model.test.ts src/features/scale-degree/hints.test.ts src/features/scale-degree/feedback.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  4 passed (4)
+     Tests  20 passed (20)
+   Start at  18:09:09
+   Duration  567ms (environment 81%, setup 13%, transform 3%, tests 1%, import 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  5 passed (5)
+     Tests  30 passed (30)
+   Start at  18:09:17
+   Duration  598ms (environment 83%, setup 14%, transform 1%, tests 1%, import 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 54ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+

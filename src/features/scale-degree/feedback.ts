@@ -1,0 +1,96 @@
+import type { AudioPlanV1, FeedbackPlanV1 } from "../../audio/types";
+import type { MajorDegree, MidiRange, PitchClass } from "../../domain/music";
+import { majorDegreeOffset, pitchClassOf } from "../../domain/music";
+
+import type { ScaleDegreeQuestion } from "./model";
+
+function nearestMidiForPitchClass(
+  targetPitchClass: PitchClass,
+  targetMidi: number,
+  playableRange: MidiRange,
+): number {
+  const candidates: number[] = [];
+  for (let midi = playableRange.minMidi; midi <= playableRange.maxMidi; midi += 1) {
+    if (pitchClassOf(midi) === targetPitchClass) candidates.push(midi);
+  }
+  if (candidates.length === 0) {
+    throw new Error("No legal pitch in playableRange for pitch class");
+  }
+
+  candidates.sort((a, b) => {
+    const da = Math.abs(a - targetMidi);
+    const db = Math.abs(b - targetMidi);
+    if (da !== db) return da - db;
+    return a - b;
+  });
+
+  return candidates[0] as number;
+}
+
+function pitchClassForDegree(tonicPitchClass: PitchClass, degree: MajorDegree): PitchClass {
+  return ((tonicPitchClass + majorDegreeOffset(degree)) % 12) as PitchClass;
+}
+
+function notePlan(instrumentId: "piano", assetVersion: string, midi: number): AudioPlanV1 {
+  return {
+    version: 1,
+    instrumentId,
+    assetVersion,
+    events: [{ midi, startMs: 0, durationMs: 900, velocity: 0.8 }],
+  };
+}
+
+function sequencePlan(
+  instrumentId: "piano",
+  assetVersion: string,
+  midis: readonly number[],
+): AudioPlanV1 {
+  const stepMs = 1300; // 900ms note + 400ms gap
+  return {
+    version: 1,
+    instrumentId,
+    assetVersion,
+    events: midis.map((midi, idx) => ({
+      midi,
+      startMs: idx * stepMs,
+      durationMs: 900,
+      velocity: 0.8,
+    })),
+  };
+}
+
+export function buildScaleDegreeFeedback(
+  question: ScaleDegreeQuestion,
+  selected: MajorDegree,
+  playableRange: MidiRange,
+): readonly FeedbackPlanV1[] {
+  const instrumentId = question.promptPlan.instrumentId;
+  const assetVersion = question.promptPlan.assetVersion;
+
+  const selectedPc = pitchClassForDegree(question.tonicPitchClass, selected);
+  const correctPc = pitchClassForDegree(question.tonicPitchClass, question.correctAnswer);
+  const tonicPc = question.tonicPitchClass;
+
+  const selectedMidi = nearestMidiForPitchClass(selectedPc, question.targetMidi, playableRange);
+  const correctMidi = nearestMidiForPitchClass(correctPc, question.targetMidi, playableRange);
+  const tonicMidi = nearestMidiForPitchClass(tonicPc, question.targetMidi, playableRange);
+
+  return [
+    { kind: "selected-answer", plan: notePlan(instrumentId, assetVersion, selectedMidi) },
+    { kind: "correct-answer", plan: notePlan(instrumentId, assetVersion, correctMidi) },
+    {
+      kind: "alternating",
+      plan: sequencePlan(instrumentId, assetVersion, [
+        selectedMidi,
+        correctMidi,
+        selectedMidi,
+        correctMidi,
+      ]),
+    },
+    {
+      kind: "reference-and-correct",
+      plan: sequencePlan(instrumentId, assetVersion, [tonicMidi, correctMidi]),
+    },
+  ];
+}
+
