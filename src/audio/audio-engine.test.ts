@@ -130,6 +130,10 @@ class FakeAudioContext {
   readonly close = vi.fn(async () => {
     this.state = "closed";
   });
+  private readonly listeners = new Set<() => void>();
+  readonly addEventListener = vi.fn((_type: string, listener: () => void) => this.listeners.add(listener));
+  readonly removeEventListener = vi.fn((_type: string, listener: () => void) => this.listeners.delete(listener));
+  emitStateChange() { for (const listener of this.listeners) listener(); }
 
   constructor(initialState: FakeAudioState = "running") {
     this.state = initialState;
@@ -163,6 +167,17 @@ class FakeAudioContext {
 }
 
 describe("AudioEngine", () => {
+  it("subscribes to and unsubscribes from AudioContext state changes", () => {
+    const context = new FakeAudioContext();
+    const engine = new AudioEngine({ createContext: () => context as unknown as AudioContext, sampleProvider: { load: vi.fn(), resolveUrl: vi.fn() } });
+    const listener = vi.fn();
+    const unsubscribe = engine.subscribeState(listener);
+    context.emitStateChange();
+    expect(listener).toHaveBeenCalledOnce();
+    unsubscribe();
+    context.emitStateChange();
+    expect(listener).toHaveBeenCalledOnce();
+  });
   it("cancels every node from the prior playback before scheduling a new plan", async () => {
     const context = new FakeAudioContext();
     const decodedBuffer = { duration: 1 } as AudioBuffer;

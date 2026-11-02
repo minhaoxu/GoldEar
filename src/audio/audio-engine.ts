@@ -44,6 +44,12 @@ export class AudioEngine {
     return this.context.state as ObservableAudioState;
   }
 
+  subscribeState(listener: () => void): () => void {
+    const callback = () => listener();
+    this.context.addEventListener("statechange", callback);
+    return () => this.context.removeEventListener("statechange", callback);
+  }
+
   async resumeFromUserGesture(): Promise<void> {
     if (this.context.state === "closed") {
       throw new Error("audio-context-closed");

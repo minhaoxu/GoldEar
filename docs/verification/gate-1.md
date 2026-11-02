@@ -1,5 +1,23 @@
 # Gate 1 — Task 1 Verification
 
+## Task 5 RED
+
+_Command:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+_Result:_ failed as expected: both new suites could not resolve the missing `./reducer` and `./use-training-session` modules (2 failed suites, 0 tests).
+
+## Task 5 GREEN
+
+_Commands:_
+
+- `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx src/audio/audio-engine.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Result:_ focused suites passed (3 files, 18 tests). Full-suite and final command results are recorded with the Task 5 commit report.
+
 ## Task 1 RED
 
 _Command:_ `npm test -- src/domain/music.test.ts`
