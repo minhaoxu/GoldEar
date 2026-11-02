@@ -783,3 +783,149 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+## Task 4 RED
+
+_Command:_ `npm test -- src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/statistics/minimum-summary.test.ts (0 test)
+ ❯ src/storage/db.test.ts (0 test)
+ ❯ src/statistics/fingerprint.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/statistics/fingerprint.test.ts [ src/statistics/fingerprint.test.ts ]
+Error: Failed to resolve import "./fingerprint" from "src/statistics/fingerprint.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/statistics/fingerprint.test.ts:5:63
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { fingerprintConfig, normalizeFingerprintPayload } from "./fingerprint";
+     |                                                                  ^
+  3  |  function scaleDegreePayload(candidateSet) {
+  4  |   return {
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/statistics/minimum-summary.test.ts [ src/statistics/minimum-summary.test.ts ]
+Error: Failed to resolve import "./minimum-summary" from "src/statistics/minimum-summary.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/statistics/minimum-summary.test.ts:5:37
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { summarizeFingerprint } from "./minimum-summary";
+     |                                        ^
+  3  |  function baseAttempt(overrides = {}) {
+  4  |   return {
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/storage/db.test.ts [ src/storage/db.test.ts ]
+Error: Failed to resolve import "./db" from "src/storage/db.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/storage/db.test.ts:5:50
+  1  |  import { afterEach, describe, expect, it } from "vitest";
+  2  |  import { PersistenceError, openGoldenEarDb } from "./db";
+     |                                                     ^
+  3  |  const NORMALIZED_CONFIG = {
+  4  |   version: 1,
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  no tests
+   Start at  18:55:06
+   Duration  615ms (environment 82%, setup 15%, transform 2%)
+```
+
+## Task 4 GREEN
+
+_Commands:_
+
+- `npm test -- src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+   Start at  18:56:12
+   Duration  551ms (environment 81%, setup 14%, transform 2%, tests 1%, import 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  10 passed (10)
+      Tests  61 passed (61)
+   Start at  18:57:06
+   Duration  1.58s (environment 73%, setup 19%, tests 4%, transform 2%, worker 1%, import 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 82ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
