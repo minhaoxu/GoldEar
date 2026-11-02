@@ -733,6 +733,8 @@ git commit -m "feat: persist training attempts atomically"
 - Create: `src/session/reducer.ts`
 - Create: `src/session/use-training-session.test.tsx`
 - Create: `src/session/use-training-session.ts`
+- Modify: `src/audio/audio-engine.test.ts`
+- Modify: `src/audio/audio-engine.ts`
 - Modify: `docs/verification/gate-1.md`
 
 **Interfaces:**
@@ -800,6 +802,9 @@ export function useTrainingSession(deps: {
   db: GoldenEarDb;
   generator: ScaleDegreeGenerator;
   now: () => number;
+  session: SessionV1;
+  questionCount: ScaleDegreeConfig["questionCount"];
+  playableRange: MidiRange;
 }): {
   state: TrainingState;
   start(): Promise<void>;
@@ -812,7 +817,7 @@ export function useTrainingSession(deps: {
 };
 ```
 
-The hook must await `db.saveAttempt()` before dispatching `PERSISTED`. Add `visibilitychange` and AudioContext-state handling that cancels audio, writes the excluded attempt, and requires explicit user recovery. Remove event listeners on unmount.
+The hook must await `db.saveAttempt()` before dispatching `PERSISTED`. `session`, `questionCount`, and `playableRange` are explicit dependencies because they cannot be recovered losslessly from `ScaleDegreeGenerator` or the normalized fingerprint payload. Add `visibilitychange` and AudioContext-state handling that cancels audio, writes the excluded attempt, and requires explicit user recovery. Extend `AudioEngine` with the minimal `subscribeState(listener): () => void` surface backed by `AudioContext` `statechange`, and remove both document and audio-state listeners on unmount.
 
 - [ ] **Step 5: Run GREEN and the complete unit suite**
 
