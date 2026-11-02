@@ -39,6 +39,12 @@ _Focused commands:_ `npm test -- src/session/reducer.test.ts src/session/use-tra
 
 _Final commands:_ `npm test` (12 files, 75 tests), `npm run lint`, `npm run build`, and `git diff --check`; all passed.
 
+## Task 5 Batch A interruption recovery
+
+_RED:_ `npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx` initially failed the new excluded-retry identity assertion: React produced an equivalent immutable attempt snapshot rather than preserving object identity across the dispatched error state.
+
+_GREEN:_ reducer/hook focused suite passed 2 files/13 tests; AudioEngine focused suite passed 1 file/12 tests; full suite passed 12 files/78 tests. `npm run lint`, `npm run build`, and `git diff --check` passed.
+
 ## Task 1 RED
 
 _Command:_ `npm test -- src/domain/music.test.ts`

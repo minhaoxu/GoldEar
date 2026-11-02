@@ -45,4 +45,26 @@ describe("useTrainingSession", () => {
     act(() => { void result.current.next(); }); expect(f.generator.next).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("feedback");
     await act(() => done.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("completed"));
   });
+  it("persists one excluded interrupted attempt, retries it, then recovers with a new question", async () => {
+    const f = deps(); const second = { ...question, id: "q-2", targetMidi: 65 }; const retry = deferred<void>();
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce(second); f.db.saveAttempt.mockRejectedValueOnce(new Error("interrupted-write")).mockReturnValueOnce(retry.promise);
+    const hidden = Object.getOwnPropertyDescriptor(document, "hidden"); Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.audio.currentState.mockReturnValue("interrupted");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); for (const listener of f.stateListeners) listener(); });
+    await waitFor(() => expect(result.current.state.phase).toBe("persistence-blocked")); expect(f.audio.cancel).toHaveBeenCalledOnce(); expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    const pending = f.db.saveAttempt.mock.calls[0]![0]; expect(pending).toMatchObject({ inclusion: "excluded", excludedReason: "audio-interrupted", userAnswer: null, isCorrect: null, responseMs: null, answeredAt: null, question: { id: "q-1" } }); expect(pending.feedbackPlans).toEqual([]);
+    await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed"); act(() => { void result.current.retryPersistence(); }); expect(f.db.saveAttempt.mock.calls[1]![0]).toStrictEqual(pending);
+    await act(() => retry.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("audio-blocked")); expect(result.current.state.pendingAttempt).toBeNull();
+    f.audio.currentState.mockReturnValue("running"); await act(() => result.current.resumeAudioFromUserGesture()); expect(f.audio.resumeFromUserGesture).toHaveBeenCalledOnce(); expect(f.generator.next).toHaveBeenCalledTimes(2); expect(result.current.state.question?.id).toBe("q-2");
+    if (hidden) Object.defineProperty(document, "hidden", hidden); else delete (document as { hidden?: boolean }).hidden;
+  });
+  it("removes the exact document and audio listeners on unmount", async () => {
+    const f = deps(); const remove = vi.spyOn(document, "removeEventListener"); const { unmount } = renderHook(() => useTrainingSession(f.deps)); await waitFor(() => expect(f.stateListeners.size).toBe(1)); unmount();
+    expect(f.stateListeners.size).toBe(0); expect(remove).toHaveBeenCalledWith("visibilitychange", expect.any(Function)); remove.mockRestore();
+  });
+  it("resumes suspended audio from the direct start gesture before creating a session", async () => {
+    const f = deps(); const resumed = deferred<void>(); f.audio.currentState.mockReturnValue("suspended"); f.audio.resumeFromUserGesture.mockReturnValue(resumed.promise); const { result } = renderHook(() => useTrainingSession(f.deps));
+    act(() => { void result.current.start(); }); expect(f.audio.resumeFromUserGesture).toHaveBeenCalledOnce(); expect(f.db.createSession).not.toHaveBeenCalled();
+    f.audio.currentState.mockReturnValue("running"); await act(() => resumed.resolve()); await waitFor(() => expect(f.db.createSession).toHaveBeenCalledOnce()); expect(f.generator.next).toHaveBeenCalledOnce();
+  });
 });
