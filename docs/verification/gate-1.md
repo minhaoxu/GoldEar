@@ -84,6 +84,179 @@ files generated
 
 ---
 
+# Gate 1 — Task 3 Verification
+
+## Task 3 RED (loader)
+
+_Command:_ `npm test -- src/audio/sample-loader.test.ts`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/sample-loader.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/audio/sample-loader.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/audio/sample-loader.test.ts [ src/audio/sample-loader.test.ts ]
+Error: Failed to resolve import "./sample-loader" from "src/audio/sample-loader.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/audio/sample-loader.test.ts:3:35
+  1  |  import { describe, expect, it, vi } from "vitest";
+  2  |  import { createSampleLoader } from "./sample-loader";
+     |                                      ^
+  3  |  function responseWithArrayBuffer(bytes) {
+  4  |  	return { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:30:37
+   Duration  439ms (environment 85%, setup 13%, transform 1%, worker 1%)
+```
+
+## Task 3 GREEN (loader)
+
+_Command:_ `npm test -- src/audio/sample-loader.test.ts`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/sample-loader.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:35:08
+   Duration  1.10s (environment 82%, setup 14%, transform 3%, import 1%)
+```
+
+## Task 3 RED (engine)
+
+_Command:_ `npm test -- src/audio/audio-engine.test.ts`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/audio/audio-engine.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/audio/audio-engine.test.ts [ src/audio/audio-engine.test.ts ]
+Error: Failed to resolve import "./audio-engine" from "src/audio/audio-engine.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/simon/playground/GoldEar/src/audio/audio-engine.test.ts:4:28
+  1  |  import { describe, expect, it, vi } from "vitest";
+  2  |  import { AudioEngine } from "./audio-engine";
+     |                               ^
+  3  |  import { createSampleLoader } from "./sample-loader";
+  4  |  function oneNotePlan(midi, options = {}) {
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8803:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8800:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26594:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26693:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26666:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8582:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20155:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:31:44
+   Duration  442ms (environment 86%, setup 12%, transform 1%, worker 1%)
+```
+
+## Task 3 GREEN (engine and full verification)
+
+_Commands:_
+
+- `npm test -- src/audio/audio-engine.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  18:35:08
+   Duration  1.39s (environment 63%, tests 24%, setup 10%, transform 2%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  7 passed (7)
+      Tests  42 passed (42)
+   Start at  18:35:08
+   Duration  1.41s (environment 78%, setup 14%, tests 5%, transform 2%, import 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 155ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
+---
+
 ## Task 1 Toolchain Alignment Fix (2026-11-02)
 
 ### Human Resolution

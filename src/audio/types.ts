@@ -26,3 +26,27 @@ export type FeedbackPlanV1 = Readonly<{
   plan: AudioPlanV1;
 }>;
 
+export type SampleRootV1 = Readonly<{
+  rootMidi: number;
+  path: string;
+  sha256: string;
+}>;
+
+export type SampleManifestV1 = Readonly<{
+  schemaVersion: 1;
+  instrumentId: "piano";
+  assetVersion: string;
+  playableRange: Readonly<{
+    minMidi: number;
+    maxMidi: number;
+  }>;
+  maxShiftSemitones: 3;
+  samples: readonly SampleRootV1[];
+}>;
+
+export type ResolvedSampleV1 = Readonly<{
+  url: string;
+  rootMidi: number;
+  shift: number;
+}>;
+
