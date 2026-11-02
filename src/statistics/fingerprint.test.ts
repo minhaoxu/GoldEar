@@ -77,6 +77,21 @@ describe("fingerprintConfig", () => {
     expect(scoringChanged.hash).not.toBe(base.hash);
     expect(generatorChanged.hash).not.toBe(base.hash);
   });
+
+  it("rejects unsupported exercise kinds at runtime", async () => {
+    await expect(
+      fingerprintConfig({
+        exerciseKind: "interval",
+        candidateSet: ["P5", "M3"],
+        intervalForms: ["melodicAscending"],
+        questionRange: { minMidi: 48, maxMidi: 72 },
+        instrumentId: "piano",
+        assetVersion: "piano-demo-v1",
+        generatorVersion: "interval-generator-v1",
+        scoringVersion: "interval-scoring-v1",
+      } as never),
+    ).rejects.toThrow("unsupported-exercise-kind: interval");
+  });
 });
 
 describe("normalizeFingerprintPayload", () => {

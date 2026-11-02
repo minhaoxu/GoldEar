@@ -41,6 +41,16 @@ export class PersistenceError extends Error {
   }
 }
 
+export class SessionNotFoundError extends Error {
+  readonly sessionId: string;
+
+  constructor(sessionId: string) {
+    super(`Session ${sessionId} not found`);
+    this.name = "SessionNotFoundError";
+    this.sessionId = sessionId;
+  }
+}
+
 export interface GoldenEarDb {
   createSession(session: SessionV1): Promise<void>;
   saveAttempt(attempt: AttemptV1): Promise<void>;
@@ -71,6 +81,9 @@ async function runWrite<T>(
       await tx.done;
     } catch {
       // The original failure is the useful public error; observe tx.done so it does not leak.
+    }
+    if (error instanceof SessionNotFoundError) {
+      throw error;
     }
     throw wrapPersistenceError(operation, storeName, error);
   }
@@ -114,7 +127,7 @@ export async function openGoldenEarDb(name = "golden-ear"): Promise<GoldenEarDb>
       await runWrite(db, "sessions", "finishSession", async (store) => {
         const existing = await store.get(sessionId);
         if (existing === undefined) {
-          throw new Error(`Session ${sessionId} not found`);
+          throw new SessionNotFoundError(sessionId);
         }
         await store.put({
           ...existing,

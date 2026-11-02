@@ -929,3 +929,182 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+## Task 4 Review Fix RED
+
+_Command:_ `npm test -- src/storage/db.test.ts src/statistics/fingerprint.test.ts`
+
+_Notes:_
+
+- This run included the new native commit-abort regression for `saveAttempt`.
+- Before any production change, that commit-abort regression already passed, which verified the existing `tx.done` wait behavior honestly.
+- The only product REDs in this run were the missing `SessionNotFoundError` distinction and the unsupported interval fingerprint guard.
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/storage/db.test.ts src/statistics/fingerprint.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/statistics/fingerprint.test.ts (5 tests | 1 failed) 13ms
+   ❯ fingerprintConfig (4)
+     × rejects unsupported exercise kinds at runtime 4ms
+ ❯ src/storage/db.test.ts (6 tests | 1 failed) 14ms
+   ❯ openGoldenEarDb (6)
+     × rejects finishSession for a missing session with SessionNotFoundError instead of PersistenceError 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/statistics/fingerprint.test.ts > fingerprintConfig > rejects unsupported exercise kinds at runtime
+AssertionError: promise resolved "{ payload: { version: 1, …(10) }, …(1) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "hash": "cca54393abad3d30902d8a27190a699f995bd3c975ea0ab9eb7f3aeeb3ce1b8a",
++   "payload": {
++     "assetVersion": "piano-demo-v1",
++     "candidateSet": [
++       "M3",
++       "P5",
++     ],
++     "exerciseKind": "interval",
++     "generatorVersion": "interval-generator-v1",
++     "hintKind": null,
++     "instrumentId": "piano",
++     "intervalForms": [
++       "melodicAscending",
++     ],
++     "questionRange": {
++       "maxMidi": 72,
++       "minMidi": 48,
++     },
++     "scoringVersion": "interval-scoring-v1",
++     "tonicPitchClass": null,
++     "version": 1,
++   },
+  }
+
+ ❯ src/statistics/fingerprint.test.ts:93:6
+     91|         scoringVersion: "interval-scoring-v1",
+     92|       } as never),
+     93|     ).rejects.toThrow("unsupported-exercise-kind: interval");
+       |      ^
+     94|   });
+     95| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/storage/db.test.ts > openGoldenEarDb > rejects finishSession for a missing session with SessionNotFoundError instead of PersistenceError
+AssertionError: expected PersistenceError: Persistence failed duri… { …(2) } to match object { name: 'SessionNotFoundError', …(2) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "message": "Session missing-session not found",
+-   "name": "SessionNotFoundError",
+-   "sessionId": "missing-session",
++ PersistenceError {
++   "name": "PersistenceError",
+  }
+
+ ❯ src/storage/db.test.ts:172:30
+    170|       const rejection = db.finishSession("missing-session", 1_762_054_…
+    171|
+    172|       await expect(rejection).rejects.toMatchObject({
+       |                              ^
+    173|         name: "SessionNotFoundError",
+    174|         sessionId: "missing-session",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 9 passed (11)
+   Start at  19:03:51
+   Duration  496ms (environment 78%, setup 14%, tests 3%, transform 3%, import 1%)
+```
+
+## Task 4 Review Fix GREEN
+
+_Commands:_
+
+- `npm test -- src/storage/db.test.ts src/statistics/fingerprint.test.ts`
+- `npm test -- src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/storage/db.test.ts src/statistics/fingerprint.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  19:04:33
+   Duration  1.33s (environment 91%, setup 6%, tests 1%, transform 1%)
+
+> goldear@0.0.0 test
+> vitest run src/storage/db.test.ts src/statistics/fingerprint.test.ts src/statistics/minimum-summary.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+   Start at  19:04:32
+   Duration  1.44s (environment 84%, setup 12%, tests 2%, transform 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  10 passed (10)
+      Tests  64 passed (64)
+   Start at  19:04:32
+   Duration  1.92s (environment 82%, setup 12%, tests 4%, import 1%, transform 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 147ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+

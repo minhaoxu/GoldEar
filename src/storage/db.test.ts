@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ConfigFingerprintPayloadV1, SessionV1, AttemptV1, QuestionV1 } from "../session/types";
 
-import { PersistenceError, openGoldenEarDb } from "./db";
+import { PersistenceError, SessionNotFoundError, openGoldenEarDb } from "./db";
 
 const NORMALIZED_CONFIG: ConfigFingerprintPayloadV1 = {
   version: 1,
@@ -105,13 +105,16 @@ afterEach(async () => {
 describe("openGoldenEarDb", () => {
   it("resolves saveAttempt only after the transaction commits", async () => {
     const db = await openGoldenEarDb(uniqueDbName());
-    await db.createSession(session());
+    try {
+      await db.createSession(session());
 
-    const attempt = includedAttempt({ id: "attempt-committed" });
-    await db.saveAttempt(attempt);
+      const attempt = includedAttempt({ id: "attempt-committed" });
+      await db.saveAttempt(attempt);
 
-    expect(await db.listAttempts(attempt.configFingerprint)).toEqual([attempt]);
-    db.close();
+      expect(await db.listAttempts(attempt.configFingerprint)).toEqual([attempt]);
+    } finally {
+      db.close();
+    }
   });
 
   it("retains unfinished sessions with endedAt null after reopening the database", async () => {
@@ -119,48 +122,113 @@ describe("openGoldenEarDb", () => {
     const firstDb = await openGoldenEarDb(name);
     const unfinished = session({ id: "session-open", endedAt: null });
 
-    await firstDb.createSession(unfinished);
-    firstDb.close();
+    try {
+      await firstDb.createSession(unfinished);
+    } finally {
+      firstDb.close();
+    }
 
     const reopened = await openGoldenEarDb(name);
-    expect(await reopened.getSession(unfinished.id)).toEqual(unfinished);
-    reopened.close();
+    try {
+      expect(await reopened.getSession(unfinished.id)).toEqual(unfinished);
+    } finally {
+      reopened.close();
+    }
   });
 
   it("persists finished sessions and filters attempts by exact config fingerprint", async () => {
     const db = await openGoldenEarDb(uniqueDbName());
-    const currentSession = session({ id: "session-finished" });
-    await db.createSession(currentSession);
+    try {
+      const currentSession = session({ id: "session-finished" });
+      await db.createSession(currentSession);
 
-    await db.saveAttempt(includedAttempt({ id: "attempt-matching", sessionId: currentSession.id }));
-    await db.saveAttempt(
-      includedAttempt({
-        id: "attempt-other-fingerprint",
-        sessionId: currentSession.id,
-        configFingerprint: "fingerprint-2",
-      }),
-    );
-    await db.finishSession(currentSession.id, 1_762_054_499_999);
+      await db.saveAttempt(includedAttempt({ id: "attempt-matching", sessionId: currentSession.id }));
+      await db.saveAttempt(
+        includedAttempt({
+          id: "attempt-other-fingerprint",
+          sessionId: currentSession.id,
+          configFingerprint: "fingerprint-2",
+        }),
+      );
+      await db.finishSession(currentSession.id, 1_762_054_499_999);
 
-    expect(await db.getSession(currentSession.id)).toEqual({
-      ...currentSession,
-      endedAt: 1_762_054_499_999,
-    });
-    expect(await db.listAttempts("fingerprint-1")).toEqual([
-      includedAttempt({ id: "attempt-matching", sessionId: currentSession.id }),
-    ]);
-    db.close();
+      expect(await db.getSession(currentSession.id)).toEqual({
+        ...currentSession,
+        endedAt: 1_762_054_499_999,
+      });
+      expect(await db.listAttempts("fingerprint-1")).toEqual([
+        includedAttempt({ id: "attempt-matching", sessionId: currentSession.id }),
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("rejects finishSession for a missing session with SessionNotFoundError instead of PersistenceError", async () => {
+    const db = await openGoldenEarDb(uniqueDbName());
+    try {
+      const rejection = db.finishSession("missing-session", 1_762_054_499_999);
+
+      await expect(rejection).rejects.toMatchObject({
+        name: "SessionNotFoundError",
+        sessionId: "missing-session",
+        message: "Session missing-session not found",
+      });
+      await expect(rejection).rejects.not.toBeInstanceOf(PersistenceError);
+      await expect(rejection).rejects.toBeInstanceOf(SessionNotFoundError);
+    } finally {
+      db.close();
+    }
   });
 
   it("propagates transaction failures as PersistenceError through the public API", async () => {
     const db = await openGoldenEarDb(uniqueDbName());
+    try {
+      await db.createSession(session());
+
+      const duplicate = includedAttempt({ id: "attempt-duplicate" });
+      await db.saveAttempt(duplicate);
+
+      await expect(db.saveAttempt(duplicate)).rejects.toBeInstanceOf(PersistenceError);
+      expect(await db.listAttempts(duplicate.configFingerprint)).toEqual([duplicate]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("rejects saveAttempt when the native transaction aborts after add succeeds and does not commit the attempt", async () => {
+    const name = uniqueDbName();
+    const db = await openGoldenEarDb(name);
     await db.createSession(session());
 
-    const duplicate = includedAttempt({ id: "attempt-duplicate" });
-    await db.saveAttempt(duplicate);
+    const nativeAdd = IDBObjectStore.prototype.add;
+    const abortSpy = vi
+      .spyOn(IDBObjectStore.prototype, "add")
+      .mockImplementation(function (
+        this: IDBObjectStore,
+        ...args: Parameters<IDBObjectStore["add"]>
+      ): IDBRequest<IDBValidKey> {
+        const request = nativeAdd.apply(this, args);
+        if (this.transaction.db.name === name && this.name === "attempts") {
+          request.addEventListener(
+            "success",
+            () => {
+              this.transaction.abort();
+            },
+            { once: true },
+          );
+        }
+        return request;
+      });
 
-    await expect(db.saveAttempt(duplicate)).rejects.toBeInstanceOf(PersistenceError);
-    expect(await db.listAttempts(duplicate.configFingerprint)).toEqual([duplicate]);
-    db.close();
+    const doomedAttempt = includedAttempt({ id: "attempt-aborted" });
+
+    try {
+      await expect(db.saveAttempt(doomedAttempt)).rejects.toBeInstanceOf(PersistenceError);
+      expect(await db.listAttempts(doomedAttempt.configFingerprint)).toEqual([]);
+    } finally {
+      abortSpy.mockRestore();
+      db.close();
+    }
   });
 });

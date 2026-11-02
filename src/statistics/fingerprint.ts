@@ -1,11 +1,6 @@
 import type { MajorDegree, MidiRange, PitchClass } from "../domain/music";
 import type { HintKind } from "../features/scale-degree/model";
-import type {
-  ConfigFingerprintPayloadV1,
-  ExerciseKind,
-  HintKindV1,
-  IntervalFormV1,
-} from "../session/types";
+import type { ConfigFingerprintPayloadV1, HintKindV1 } from "../session/types";
 
 const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   1: 0,
@@ -17,37 +12,7 @@ const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   7: 6,
 };
 
-const INTERVAL_CANDIDATE_ORDER = [
-  "P1",
-  "m2",
-  "M2",
-  "m3",
-  "M3",
-  "P4",
-  "TT",
-  "P5",
-  "m6",
-  "M6",
-  "m7",
-  "M7",
-  "P8",
-] as const;
-
-const INTERVAL_CANDIDATE_INDEX = Object.fromEntries(
-  INTERVAL_CANDIDATE_ORDER.map((candidate, index) => [candidate, index]),
-) as Readonly<Record<(typeof INTERVAL_CANDIDATE_ORDER)[number], number>>;
-
-const INTERVAL_FORM_ORDER = [
-  "melodicAscending",
-  "melodicDescending",
-  "harmonic",
-] as const satisfies readonly IntervalFormV1[];
-
-const INTERVAL_FORM_INDEX = Object.fromEntries(
-  INTERVAL_FORM_ORDER.map((form, index) => [form, index]),
-) as Readonly<Record<IntervalFormV1, number>>;
-
-type ScaleDegreeFingerprintSource = Readonly<{
+export type FingerprintSource = Readonly<{
   exerciseKind: "scale-degree";
   candidateSet: readonly MajorDegree[];
   tonicPitchClass: PitchClass;
@@ -62,26 +27,6 @@ type ScaleDegreeFingerprintSource = Readonly<{
   startedAt?: number;
 }>;
 
-type IntervalCandidate = (typeof INTERVAL_CANDIDATE_ORDER)[number];
-
-type IntervalFingerprintSource = Readonly<{
-  exerciseKind: "interval";
-  candidateSet: readonly IntervalCandidate[];
-  tonicPitchClass?: null;
-  hintKind?: null;
-  intervalForms: readonly IntervalFormV1[];
-  questionRange: MidiRange;
-  instrumentId: "piano";
-  assetVersion: string;
-  generatorVersion: string;
-  scoringVersion: string;
-  questionCount?: 10 | 20 | 50 | "unlimited";
-  id?: string;
-  startedAt?: number;
-}>;
-
-export type FingerprintSource = ScaleDegreeFingerprintSource | IntervalFingerprintSource;
-
 export type FingerprintResult = Readonly<{
   payload: ConfigFingerprintPayloadV1;
   hash: string;
@@ -93,20 +38,24 @@ function normalizeScaleDegreeCandidateSet(candidateSet: readonly MajorDegree[]):
     .map((degree) => String(degree));
 }
 
-function normalizeIntervalCandidateSet(candidateSet: readonly IntervalCandidate[]): readonly string[] {
-  return [...candidateSet].sort(
-    (left, right) => INTERVAL_CANDIDATE_INDEX[left] - INTERVAL_CANDIDATE_INDEX[right],
-  );
+function assertScaleDegreeSource(source: { exerciseKind: unknown }): asserts source is FingerprintSource {
+  if (source.exerciseKind !== "scale-degree") {
+    throw new Error(`unsupported-exercise-kind: ${String(source.exerciseKind)}`);
+  }
 }
 
-function normalizeIntervalForms(forms: readonly IntervalFormV1[]): readonly IntervalFormV1[] {
-  return [...forms].sort((left, right) => INTERVAL_FORM_INDEX[left] - INTERVAL_FORM_INDEX[right]);
-}
+export function normalizeFingerprintPayload(
+  source: FingerprintSource | { exerciseKind: unknown },
+): ConfigFingerprintPayloadV1 {
+  assertScaleDegreeSource(source);
 
-export function normalizeFingerprintPayload(source: FingerprintSource): ConfigFingerprintPayloadV1 {
-  const shared = {
+  return {
     version: 1 as const,
-    exerciseKind: source.exerciseKind satisfies ExerciseKind,
+    exerciseKind: source.exerciseKind,
+    candidateSet: normalizeScaleDegreeCandidateSet(source.candidateSet),
+    tonicPitchClass: source.tonicPitchClass,
+    hintKind: source.hintKind as HintKindV1,
+    intervalForms: [],
     questionRange: {
       minMidi: source.questionRange.minMidi,
       maxMidi: source.questionRange.maxMidi,
@@ -115,24 +64,6 @@ export function normalizeFingerprintPayload(source: FingerprintSource): ConfigFi
     assetVersion: source.assetVersion,
     generatorVersion: source.generatorVersion,
     scoringVersion: source.scoringVersion,
-  };
-
-  if (source.exerciseKind === "scale-degree") {
-    return {
-      ...shared,
-      candidateSet: normalizeScaleDegreeCandidateSet(source.candidateSet),
-      tonicPitchClass: source.tonicPitchClass,
-      hintKind: source.hintKind as HintKindV1,
-      intervalForms: [],
-    };
-  }
-
-  return {
-    ...shared,
-    candidateSet: normalizeIntervalCandidateSet(source.candidateSet),
-    tonicPitchClass: null,
-    hintKind: null,
-    intervalForms: normalizeIntervalForms(source.intervalForms),
   };
 }
 
@@ -161,7 +92,7 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function fingerprintConfig(source: FingerprintSource): Promise<FingerprintResult> {
+export async function fingerprintConfig(source: FingerprintSource | { exerciseKind: unknown }): Promise<FingerprintResult> {
   const payload = normalizeFingerprintPayload(source);
   const hash = await sha256Hex(stableJsonStringify(payload));
   return { payload, hash };
