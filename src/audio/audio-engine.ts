@@ -69,11 +69,7 @@ export class AudioEngine {
     }
 
     playback.cancelled = true;
-    for (const node of playback.nodes) {
-      node.source.stop();
-      node.source.disconnect();
-      node.gain.disconnect();
-    }
+    this.teardownPlaybackNodes(playback);
     this.finishPlayback(playback, "cancelled");
     if (this.activePlayback === playback) {
       this.activePlayback = null;
@@ -169,6 +165,7 @@ export class AudioEngine {
         return;
       }
 
+      this.teardownPlaybackNodes(playback);
       playback.settled = true;
       playback.reject(error);
       if (this.activePlayback === playback) {
@@ -214,6 +211,27 @@ export class AudioEngine {
     source.stop(releaseEnd);
 
     return { source, gain };
+  }
+
+  private teardownPlaybackNodes(playback: ActivePlayback): void {
+    const nodes = playback.nodes.splice(0, playback.nodes.length);
+    for (const node of nodes) {
+      try {
+        node.source.stop();
+      } catch {
+        // Best-effort teardown: a node may have already ended or been stopped.
+      }
+      try {
+        node.source.disconnect();
+      } catch {
+        // Best-effort teardown: duplicate disconnects should not surface.
+      }
+      try {
+        node.gain.disconnect();
+      } catch {
+        // Best-effort teardown: duplicate disconnects should not surface.
+      }
+    }
   }
 
   private assertSchedulable(): void {

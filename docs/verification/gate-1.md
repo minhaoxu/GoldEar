@@ -255,6 +255,117 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+## Task 3 Fix Review RED (lifecycle teardown)
+
+_Command:_ `npm test -- src/audio/audio-engine.test.ts`
+
+_Expected failure reason:_ a mid-schedule `audio-context-blocked` rejection should also tear down the already-started first source/gain pair, but the current engine only leaves the timed release stop in place and does not perform explicit teardown on the error path.
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/audio/audio-engine.test.ts (9 tests | 1 failed) 329ms
+   ❯ AudioEngine (9)
+     × tears down already-started nodes when scheduling fails mid-playback 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/audio/audio-engine.test.ts > AudioEngine > tears down already-started nodes when scheduling fails mid-playback
+AssertionError: expected [ [ 10.94 ] ] to deep equally contain []
+
+- Expected
++ Received
+
+- []
++ [
++   [
++     10.94,
++   ],
++ ]
+
+ ❯ src/audio/audio-engine.test.ts:219:49
+    217|     await expect(engine.play(plan)).rejects.toThrow("audio-context-blo…
+    218|     expect(context.sources).toHaveLength(1);
+    219|     expect(context.sources[0]?.stop.mock.calls).toContainEqual([]);
+       |                                                 ^
+    220|     expect(context.sources[0]?.disconnect).toHaveBeenCalledOnce();
+    221|     expect(context.gains).toHaveLength(1);
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  18:41:44
+   Duration  777ms (tests 47%, environment 43%, setup 7%, transform 3%)
+```
+
+## Task 3 Fix Review GREEN
+
+_Commands:_
+
+- `npm test -- src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts`
+- `npm test`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+
+_Output:_
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  18:43:21
+   Duration  1.44s (environment 68%, tests 16%, setup 15%, transform 1%)
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  7 passed (7)
+      Tests  48 passed (48)
+   Start at  18:43:21
+   Duration  1.43s (environment 76%, setup 17%, tests 5%, transform 1%, import 1%, worker 1%)
+
+> goldear@0.0.0 lint
+> eslint .
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 89ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
 ---
 
 ## Task 1 Toolchain Alignment Fix (2026-11-02)

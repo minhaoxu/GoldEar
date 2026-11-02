@@ -36,6 +36,10 @@ export type SampleManifestV1 = Readonly<{
   schemaVersion: 1;
   instrumentId: "piano";
   assetVersion: string;
+  sourceName: string;
+  sourceUrl: string;
+  licenseId: string;
+  licenseTextPath: string;
   playableRange: Readonly<{
     minMidi: number;
     maxMidi: number;

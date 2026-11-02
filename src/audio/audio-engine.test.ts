@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { AudioPlanV1 } from "./types";
 import { AudioEngine } from "./audio-engine";
-import { createSampleLoader } from "./sample-loader";
+import { PIANO_DEMO_MANIFEST, createSampleLoader, createSampleProvider } from "./sample-loader";
 
 type FakeAudioState = "running" | "suspended" | "interrupted" | "closed";
 
@@ -68,8 +68,14 @@ class FakeBufferSourceNode {
   onended: (() => void) | null = null;
   readonly connect = vi.fn();
   readonly disconnect = vi.fn();
-  readonly start = vi.fn();
+  readonly start: ReturnType<typeof vi.fn>;
   readonly stop = vi.fn();
+
+  constructor(onStart?: (source: FakeBufferSourceNode) => void) {
+    this.start = vi.fn(() => {
+      onStart?.(this);
+    });
+  }
 
   finish() {
     this.onended?.();
@@ -81,6 +87,7 @@ class FakeAudioContext {
   currentTime = 10;
   readonly sources: FakeBufferSourceNode[] = [];
   readonly gains: FakeGainNode[] = [];
+  onSourceStart?: (source: FakeBufferSourceNode) => void;
   readonly resume = vi.fn(async () => {
     if (this.state === "closed") {
       throw new Error("audio-context-closed");
@@ -96,7 +103,7 @@ class FakeAudioContext {
   }
 
   createBufferSource() {
-    const source = new FakeBufferSourceNode();
+    const source = new FakeBufferSourceNode(this.onSourceStart);
     this.sources.push(source);
     return source;
   }
@@ -176,6 +183,43 @@ describe("AudioEngine", () => {
     await engine.resumeFromUserGesture();
 
     expect(context.resume).toHaveBeenCalledOnce();
+  });
+
+  it("tears down already-started nodes when scheduling fails mid-playback", async () => {
+    const context = new FakeAudioContext();
+    context.onSourceStart = () => {
+      context.state = "suspended";
+      context.onSourceStart = undefined;
+    };
+    const decodedBuffer = { duration: 1 } as AudioBuffer;
+    const sampleProvider = {
+      load: vi.fn().mockResolvedValue(decodedBuffer),
+      resolveUrl: vi.fn((targetMidi: number) => ({
+        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        rootMidi: targetMidi,
+        shift: 0,
+      })),
+    };
+    const engine = new AudioEngine({
+      createContext: () => context as unknown as AudioContext,
+      sampleProvider,
+    });
+    const plan: AudioPlanV1 = {
+      version: 1,
+      instrumentId: "piano",
+      assetVersion: "piano-demo-v1",
+      events: [
+        { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
+        { midi: 64, startMs: 600, durationMs: 900, velocity: 0.8 },
+      ],
+    };
+
+    await expect(engine.play(plan)).rejects.toThrow("audio-context-blocked");
+    expect(context.sources).toHaveLength(1);
+    expect(context.sources[0]?.stop.mock.calls).toContainEqual([]);
+    expect(context.sources[0]?.disconnect).toHaveBeenCalledOnce();
+    expect(context.gains).toHaveLength(1);
+    expect(context.gains[0]?.disconnect).toHaveBeenCalledOnce();
   });
 
   it("waits for the final scheduled note to finish before completing playback", async () => {
@@ -319,17 +363,13 @@ describe("AudioEngine", () => {
     });
     const decoder = vi.fn().mockResolvedValue({ duration: 1 } as AudioBuffer);
     const loader = createSampleLoader({ fetcher, decoder });
-    const resolveUrl = vi.fn((targetMidi: number) => ({
-      url: "/audio/piano-demo/tone-40.wav",
-      rootMidi: 60,
-      shift: targetMidi - 60,
-    }));
+    const sampleProvider = createSampleProvider({
+      loader,
+      manifest: PIANO_DEMO_MANIFEST,
+    });
     const engine = new AudioEngine({
       createContext: () => context as unknown as AudioContext,
-      sampleProvider: {
-        load: (url) => loader.load(url),
-        resolveUrl,
-      },
+      sampleProvider,
     });
 
     const first = engine.play(oneNotePlan(61));
@@ -346,9 +386,8 @@ describe("AudioEngine", () => {
     context.finishLatest();
     await expect(second).resolves.toBe("completed");
 
-    expect(resolveUrl).toHaveBeenNthCalledWith(1, 61);
-    expect(resolveUrl).toHaveBeenNthCalledWith(2, 62);
     expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo/tone-40.wav");
     expect(decoder).toHaveBeenCalledOnce();
     expect(context.sources[0]?.playbackRate.value).toBeCloseTo(2 ** (1 / 12), 8);
     expect(context.sources[1]?.playbackRate.value).toBeCloseTo(2 ** (2 / 12), 8);
