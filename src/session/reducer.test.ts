@@ -8,6 +8,14 @@ const question = { id: "q", correctAnswer: "3" } as QuestionV1;
 const awaiting = () => trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }) && trainingReducer(trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }), { type: "PLAYBACK_COMPLETED", now: 1000 });
 
 describe("trainingReducer", () => {
+  it("retires a committed excluded question while preserving included feedback", () => {
+    const interrupted = trainingReducer(awaiting(), { type: "AUDIO_INTERRUPTED" });
+    const committed = trainingReducer(interrupted, { type: "PERSISTED" });
+    expect(committed).toMatchObject({ phase: "audio-blocked", question: null, pendingAttempt: null, responseStartedAt: null, includedCount: 0 });
+    expect(trainingReducer(committed, { type: "AUDIO_INTERRUPTED" })).toBe(committed);
+    const included = trainingReducer(awaiting(), { type: "ANSWER", answer: "3", now: 1200, feedbackPlans: [] });
+    expect(trainingReducer(included, { type: "PERSISTED" })).toMatchObject({ phase: "feedback", question, pendingAttempt: included.pendingAttempt, includedCount: 1 });
+  });
   it("does not accept an answer before prompt playback completes", () => {
     const state = trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question });
     expect(() => trainingReducer(state, { type: "ANSWER", answer: "3", now: 1500, feedbackPlans: [] })).toThrow("answer-not-allowed");

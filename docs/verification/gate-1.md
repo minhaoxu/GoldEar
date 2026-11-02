@@ -1159,3 +1159,184 @@ files generated
   dist/workbox-9c191d2f.js
 ```
 
+
+## Task 5 Batch C1a — retired questions and async lifecycle guards
+
+Base: `aeec9219c1faade606f9a540d0c0cdecb45b3e40`. Scope: retire committed
+excluded questions; reserve start/recovery synchronously; invalidate playback and
+lifecycle continuations on interruption/unmount. Included feedback behavior and
+the exact phase union are preserved. No AudioEngine production changes required.
+
+Regression-first RED (exit 1), before production changes:
+
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+```text
+
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/reducer.test.ts (6 tests | 1 failed) 6ms
+   ❯ trainingReducer (6)
+     × retires a committed excluded question while preserving included feedback 5ms
+ ❯ src/session/use-training-session.test.tsx (28 tests | 11 failed) 217ms
+   ❯ useTrainingSession (28)
+     × does not re-save a retired excluded question after a later interruption 10ms
+     × reserves concurrent start before deferred resume 1ms
+     × reserves concurrent start before deferred createSession 1ms
+     × abandons start when phase changes during deferred resume 2ms
+     × reserves recovery before a deferred resume and rejects duplicate recovery 1ms
+     × invalidates deferred start-resume work on unmount 1ms
+     × invalidates deferred createSession work on unmount 1ms
+     × invalidates deferred recovery-resume work on unmount 1ms
+     × invalidates deferred play work on unmount 54ms
+     × invalidates deferred save work on unmount 1ms
+     × ignores an interrupted playback completion after fresh recovery starts 54ms
+
+
+
+ Test Files  2 failed (2)
+      Tests  12 failed | 22 passed (34)
+   Start at  19:24:22
+   Duration  743ms (environment 63%, tests 20%, setup 11%, transform 3%, import 2%)
+
+```
+
+Failures observed: excluded questions remained active and attempted a duplicate
+ID write; deferred resume/createSession accepted concurrent starts; start issued
+a session write after exit during resume; deferred recovery called resume twice;
+unmount allowed late generator/play or reducer calls; an interrupted playback
+prevented fresh recovery. The phase-change tests for deferred createSession and
+recovery already passed on the base; they remain regression coverage.
+
+A further regression was added before extending playback guards to replay. A
+retired replay rejection interrupted the fresh recovery question, issuing a second
+excluded save. RED (exit 1):
+
+```text
+
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/session/use-training-session.test.tsx (29 tests | 1 failed) 269ms
+   ❯ useTrainingSession (29)
+     × ignores a retired replay rejection after fresh recovery starts 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/session/use-training-session.test.tsx > useTrainingSession > ignores a retired replay rejection after fresh recovery starts
+AssertionError: expected "vi.fn()" to be called once, but got 2 times
+ ❯ src/session/use-training-session.test.tsx:176:30
+    174|     await waitFor(() => expect(f.audio.play).toHaveBeenCalledTimes(3));
+    175|     await act(async () => { replay.reject(new Error("obsolete-playback…
+    176|     expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+       |                              ^
+    177|     expect(result.current.state).toMatchObject({ phase: "playing", que…
+    178|     await act(async () => { fresh.resolve("completed"); await recovery…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 34 passed (35)
+   Start at  19:25:12
+   Duration  763ms (environment 58%, tests 24%, setup 11%, transform 5%, import 2%)
+
+```
+
+Final GREEN (all commands exit 0):
+
+`npm test -- src/session/reducer.test.ts src/session/use-training-session.test.tsx`
+
+```text
+> goldear@0.0.0 test
+> vitest run src/session/reducer.test.ts src/session/use-training-session.test.tsx
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+   Start at  19:25:27
+   Duration  1.64s (environment 69%, setup 14%, tests 10%, transform 3%, import 2%, worker 1%)
+```
+
+`npm test -- src/audio/audio-engine.test.ts`
+
+```text
+> goldear@0.0.0 test
+> vitest run src/audio/audio-engine.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:25:27
+   Duration  1.73s (environment 60%, tests 26%, setup 11%, transform 3%, import 1%)
+```
+
+`npm test`
+
+```text
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  12 passed (12)
+      Tests  100 passed (100)
+   Start at  19:25:27
+   Duration  1.69s (environment 79%, setup 11%, tests 6%, transform 2%, import 1%)
+```
+
+`npm run lint`
+
+```text
+> goldear@0.0.0 lint
+> eslint .
+```
+
+`npm run build`
+
+```text
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 15 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/registerSW.js               0.13 kB
+dist/manifest.webmanifest        0.16 kB
+dist/index.html                  0.44 kB │ gzip:  0.30 kB
+dist/assets/index-DtFALtXJ.js  220.05 kB │ gzip: 68.86 kB
+
+✓ built in 87ms
+
+PWA v2.0.0
+mode      generateSW
+precache  4 entries (215.47 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
+```
+
+`git diff --check` — exit 0, no output (checked again after this evidence update).
+
+Full suite: 12 files / 100 tests; all 85 prior tests remain passing, with 15 added
+regressions. Reducer calls are explicitly spied on after unmount, so the cleanup
+checks do not rely on React warnings or the last rendered state. Already-issued
+DB writes can settle without dispatch. Next/retry/exit concurrency and broader
+interruption/error classification remain outside this batch.

@@ -40,7 +40,7 @@ export function trainingReducer(state: TrainingState, action: TrainingAction): T
       const includedCount = state.includedCount + (state.pendingAttempt?.inclusion === "included" ? 1 : 0);
       return state.pendingAttempt?.inclusion === "included"
         ? { ...state, phase: "feedback", includedCount }
-        : { ...state, phase: "audio-blocked", includedCount, pendingAttempt: null };
+        : { ...state, phase: "audio-blocked", includedCount, question: null, pendingAttempt: null, responseStartedAt: null };
     }
     case "NEXT": if (state.phase !== "feedback") throw new Error("next-not-allowed"); return state.questionCount !== "unlimited" && state.includedCount >= state.questionCount ? { ...state, phase: "completed" } : { ...state, phase: "preparing", question: null, pendingAttempt: null, responseStartedAt: null };
     case "EXIT": return { ...state, phase: "completed" };

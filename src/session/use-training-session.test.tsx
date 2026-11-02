@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as reducerModule from "./reducer";
 import { useTrainingSession } from "./use-training-session";
 
 const session = { id: "session-1", configFingerprint: "fingerprint", normalizedConfig: { generatorVersion: "generator-v1" } } as never;
@@ -15,6 +16,168 @@ function deps() {
 }
 
 describe("useTrainingSession", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("does not re-save a retired excluded question after a later interruption", async () => {
+    const f = deps();
+    const ids = new Set<string>();
+    f.db.saveAttempt.mockImplementation(async (attempt) => {
+      if (ids.has(attempt.id)) throw new Error("duplicate-attempt-id");
+      ids.add(attempt.id);
+    });
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-recovered" });
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    await act(() => result.current.start());
+    f.audio.currentState.mockReturnValue("interrupted");
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    expect(result.current.state.phase).toBe("audio-blocked");
+    expect(result.current.state.pendingAttempt).toBeNull();
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    expect(f.audio.cancel).toHaveBeenCalledOnce();
+    expect(ids.size).toBe(1);
+    expect(result.current.state).toMatchObject({ phase: "audio-blocked", question: null });
+    f.audio.currentState.mockReturnValue("running");
+    await act(() => result.current.resumeAudioFromUserGesture());
+    expect(result.current.state.question?.id).toBe("q-recovered");
+  });
+  it.each(["resume", "createSession"] as const)("reserves concurrent start before deferred %s", async (boundary) => {
+    const f = deps(); const pending = deferred<void>();
+    if (boundary === "resume") {
+      f.audio.currentState.mockReturnValue("suspended");
+      f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+    } else f.db.createSession.mockReturnValue(pending.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    let first!: Promise<void>; let second!: Promise<void>;
+    act(() => { first = result.current.start(); second = result.current.start(); });
+    expect(boundary === "resume" ? f.audio.resumeFromUserGesture : f.db.createSession).toHaveBeenCalledOnce();
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); await Promise.all([first, second]); });
+    expect(f.db.createSession).toHaveBeenCalledOnce();
+    expect(f.audio.resumeFromUserGesture).toHaveBeenCalledTimes(boundary === "resume" ? 1 : 0);
+    expect(f.generator.next).toHaveBeenCalledOnce();
+    expect(f.audio.play).toHaveBeenCalledOnce();
+  });
+  it.each(["resume", "createSession"] as const)("abandons start when phase changes during deferred %s", async (boundary) => {
+    const f = deps(); const pending = deferred<void>();
+    if (boundary === "resume") {
+      f.audio.currentState.mockReturnValue("suspended");
+      f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+    } else f.db.createSession.mockReturnValue(pending.promise);
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    let started!: Promise<void>; act(() => { started = result.current.start(); });
+    await act(() => result.current.exit());
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); await started; });
+    expect(f.generator.next).not.toHaveBeenCalled();
+    expect(f.audio.play).not.toHaveBeenCalled();
+    if (boundary === "resume") expect(f.db.createSession).not.toHaveBeenCalled();
+    expect(result.current.state.phase).toBe("completed");
+  });
+  it("reserves recovery before a deferred resume and rejects duplicate recovery", async () => {
+    const f = deps(); const pending = deferred<void>();
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-recovery" });
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    f.audio.currentState.mockReturnValue("suspended");
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    const duplicate = result.current.resumeAudioFromUserGesture();
+    // Attach a handler before checking the synchronous reservation.
+    const rejected = duplicate.then(() => null, (error: Error) => error.message);
+    const resumeCalls = f.audio.resumeFromUserGesture.mock.calls.length;
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); await recovery; });
+    expect(await rejected).toBe("recovery-in-progress");
+    expect(resumeCalls).toBe(1);
+    expect(f.generator.next).toHaveBeenCalledTimes(2);
+    expect(f.audio.play).toHaveBeenCalledTimes(2);
+    expect(result.current.state.question?.id).toBe("q-recovery");
+  });
+  it("abandons recovery when the phase changes during resume", async () => {
+    const f = deps(); const pending = deferred<void>();
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    f.audio.currentState.mockReturnValue("suspended");
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    await act(() => result.current.exit());
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); await recovery; });
+    expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+    expect(result.current.state.phase).toBe("completed");
+  });
+  it.each(["start-resume", "createSession", "recovery-resume", "play", "save"] as const)("invalidates deferred %s work on unmount", async (boundary) => {
+    const f = deps(); const pending = deferred<void>(); const playback = deferred<"completed">();
+    const reduce = vi.spyOn(reducerModule, "trainingReducer");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { result, unmount } = renderHook(() => useTrainingSession(f.deps));
+    let operation!: Promise<void>;
+    if (boundary === "start-resume") {
+      f.audio.currentState.mockReturnValue("suspended"); f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+      act(() => { operation = result.current.start(); });
+    } else if (boundary === "createSession") {
+      f.db.createSession.mockReturnValue(pending.promise); act(() => { operation = result.current.start(); });
+    } else if (boundary === "play") {
+      f.audio.play.mockReturnValue(playback.promise); act(() => { operation = result.current.start(); });
+      await waitFor(() => expect(f.audio.play).toHaveBeenCalledOnce());
+    } else {
+      await act(() => result.current.start());
+      if (boundary === "save") {
+        f.db.saveAttempt.mockReturnValue(pending.promise); act(() => { operation = result.current.answer(3); });
+      } else {
+        f.audio.currentState.mockReturnValue("suspended");
+        await act(async () => { for (const listener of f.stateListeners) listener(); });
+        f.audio.resumeFromUserGesture.mockReturnValue(pending.promise);
+        act(() => { operation = result.current.resumeAudioFromUserGesture(); });
+      }
+    }
+    const calls = { generator: f.generator.next.mock.calls.length, play: f.audio.play.mock.calls.length, cancel: f.audio.cancel.mock.calls.length };
+    unmount();
+    const reductions = reduce.mock.calls.length;
+    expect(f.stateListeners.size).toBe(0);
+    expect(remove).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    f.audio.currentState.mockReturnValue("running");
+    await act(async () => { pending.resolve(); playback.resolve("completed"); await operation; });
+    expect(f.generator.next).toHaveBeenCalledTimes(calls.generator);
+    expect(f.audio.play).toHaveBeenCalledTimes(calls.play);
+    expect(reduce).toHaveBeenCalledTimes(reductions);
+    expect(f.audio.cancel).toHaveBeenCalledTimes(calls.cancel + 1);
+    reduce.mockRestore(); remove.mockRestore();
+  });
+  it("ignores an interrupted playback completion after fresh recovery starts", async () => {
+    const f = deps(); const old = deferred<"completed">(); const fresh = deferred<"completed">();
+    f.audio.play.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-fresh" });
+    const { result } = renderHook(() => useTrainingSession(f.deps));
+    let start!: Promise<void>; act(() => { start = result.current.start(); });
+    await waitFor(() => expect(result.current.state.phase).toBe("playing"));
+    f.audio.currentState.mockReturnValue("suspended");
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    f.audio.currentState.mockReturnValue("running");
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    await act(async () => { old.resolve("completed"); await start; });
+    expect(f.audio.play).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toMatchObject({ phase: "playing", question: { id: "q-fresh" } });
+    await act(async () => { fresh.resolve("completed"); await recovery; });
+    expect(result.current.state.phase).toBe("awaiting-answer");
+  });
+  it("ignores a retired replay rejection after fresh recovery starts", async () => {
+    const f = deps(); const replay = deferred<"completed">(); const fresh = deferred<"completed">();
+    f.audio.play.mockResolvedValueOnce("completed").mockReturnValueOnce(replay.promise).mockReturnValueOnce(fresh.promise);
+    f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-after-replay" });
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
+    let replayed!: Promise<void>; act(() => { replayed = result.current.replayCue(); });
+    f.audio.currentState.mockReturnValue("suspended");
+    await act(async () => { for (const listener of f.stateListeners) listener(); });
+    f.audio.currentState.mockReturnValue("running");
+    let recovery!: Promise<void>; act(() => { recovery = result.current.resumeAudioFromUserGesture(); });
+    await waitFor(() => expect(f.audio.play).toHaveBeenCalledTimes(3));
+    await act(async () => { replay.reject(new Error("obsolete-playback")); await replayed; });
+    expect(f.db.saveAttempt).toHaveBeenCalledOnce();
+    expect(result.current.state).toMatchObject({ phase: "playing", question: { id: "q-after-replay" } });
+    await act(async () => { fresh.resolve("completed"); await recovery; });
+    expect(result.current.state.phase).toBe("awaiting-answer");
+  });
   it("creates the session, plays one combined timeline, and prevents duplicate start", async () => {
     const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps));
     await act(() => result.current.start());
