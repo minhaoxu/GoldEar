@@ -1,5 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __goldenEarE2E?: {
+      randomValues: number[];
+      now(): number;
+      randomUUID(): string;
+      audio: {
+        completeNext: (() => void) | null;
+        lastPlan: unknown;
+        playCount: number;
+      };
+      failSaveAttemptsRemaining: number;
+    };
+  }
+}
+
 const webkitOfflineSkipReason =
   "Playwright 1.64.1 + macOS 14 WebKit offline navigation runtime failure; real Safari/iPhone acceptance moved to Task 8 by user approval";
 const exactPianoDemoPaths = new Set([
@@ -47,6 +63,62 @@ function expectExactDemoSubsetPath(pathname: string, label: string) {
   ).toBe(true);
 }
 
+async function installDeterministicBridge(page: Page, options: {
+  failFirstSaveAttempt?: boolean;
+} = {}) {
+  await page.addInitScript(({ failFirstSaveAttempt }) => {
+    if (!window.sessionStorage.getItem("golden-ear:e2e-cleared")) {
+      window.localStorage.clear();
+      window.indexedDB.deleteDatabase("golden-ear");
+      window.sessionStorage.setItem("golden-ear:e2e-cleared", "1");
+    }
+    let now = 1_800_000_000_000;
+    let id = 0;
+    window.__goldenEarE2E = {
+      randomValues: [
+        0.99, // keep the two-degree shuffle order at [1, 2]
+        0.01, // first target MIDI index
+        0.20,
+        0.20,
+      ],
+      now() {
+        now += 250;
+        return now;
+      },
+      randomUUID() {
+        id += 1;
+        return `e2e-${String(id).padStart(4, "0")}`;
+      },
+      audio: {
+        completeNext: null,
+        lastPlan: null,
+        playCount: 0,
+      },
+      failSaveAttemptsRemaining: failFirstSaveAttempt ? 1 : 0,
+    };
+  }, options);
+}
+
+async function configureTwoDegreeTraining(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /调内音级/ }).click();
+  for (const degree of ["3级", "4级", "5级", "6级", "7级"]) {
+    await page.getByRole("checkbox", { name: degree }).uncheck();
+  }
+  await page.getByRole("button", { name: "开始训练" }).click();
+}
+
+async function completeControlledPlayback(page: Page) {
+  await page.waitForFunction(() => Boolean(window.__goldenEarE2E?.audio.completeNext));
+  await page.evaluate(() => window.__goldenEarE2E?.audio.completeNext?.());
+}
+
+async function expectSavedStats(page: Page, included: number, correct: number, accuracy: string) {
+  await expect(page.getByText(`已保存有效题数：${included}`)).toBeVisible();
+  await expect(page.getByText(`答对题数：${correct}`)).toBeVisible();
+  await expect(page.getByText(`相同配置正确率：${accuracy}`)).toBeVisible();
+}
+
 test("starts training with production piano demo sample requests", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /调内音级/ }).click();
@@ -64,6 +136,44 @@ test("starts training with production piano demo sample requests", async ({ page
     new URL(sampleRequest.url()).pathname,
     "Online sample-path request",
   );
+});
+
+test("saves one scale-degree attempt and reloads exact-fingerprint stats", async ({ page }) => {
+  await installDeterministicBridge(page);
+  await configureTwoDegreeTraining(page);
+
+  await expect(page.getByText("正在播放，请仔细听")).toBeVisible();
+  await expect(page.getByRole("button", { name: "1级" })).toBeHidden();
+
+  await completeControlledPlayback(page);
+  await expect(page.getByRole("button", { name: "1级" })).toBeVisible();
+  await page.getByRole("button", { name: "1级" }).click();
+
+  await expect(page.getByText("答案已保存")).toBeVisible();
+  await expect(page.getByText("答对了")).toBeVisible();
+  await expect(page.getByText("你的答案：1级")).toBeVisible();
+
+  await page.getByRole("button", { name: "退出训练" }).click();
+  await expect(page.getByRole("heading", { name: "训练结束" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "统计" }).click();
+  await expectSavedStats(page, 1, 1, "100%");
+});
+
+test("blocks progression on one failed save and retries without double counting", async ({ page }) => {
+  await installDeterministicBridge(page, { failFirstSaveAttempt: true });
+  await configureTwoDegreeTraining(page);
+  await completeControlledPlayback(page);
+
+  await page.getByRole("button", { name: "1级" }).click();
+  await expect(page.getByText("保存失败，本题尚未计入统计")).toBeVisible();
+  await expect(page.getByText("已保存有效题数：0 / 10")).toBeVisible();
+  await expect(page.getByRole("button", { name: "下一题" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "重试保存" }).click();
+  await expect(page.getByText("答案已保存")).toBeVisible();
+  await expect(page.getByText("已保存有效题数：1 / 10")).toBeVisible();
 });
 
 test("restarts training offline after an online warm reload", async ({ page, context, browserName }) => {

@@ -19,7 +19,6 @@ import "./app.css";
 type View = "home" | "config" | "training" | "stats" | "settings";
 type SessionDeps = Parameters<typeof useTrainingSession>[0];
 const versions = { generatorVersion: "scale-degree-v1", scoringVersion: "scoring-v1" };
-const now = () => Date.now();
 function readConfig() {
   try { return loadLastConfig(localStorage, "scale-degree") ?? DEFAULT_SCALE_DEGREE_CONFIG; }
   catch { return DEFAULT_SCALE_DEGREE_CONFIG; }
@@ -45,10 +44,13 @@ function SessionView({ deps, onHome, onComplete }: { deps: SessionDeps; onHome: 
   return <TrainingScreen session={session} initialError={session.state.phase === "preparing" ? error : ""} onHome={onHome} onFeedback={feedback => deps.audio.play(feedback.plan)}/>;
 }
 
-export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb, registerUpdates = registerPwaUpdates }: {
+export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb, registerUpdates = registerPwaUpdates, random = Math.random, now = () => Date.now(), randomUUID = () => crypto.randomUUID() }: {
   createAudio?: () => AudioEngine;
   openDb?: () => Promise<GoldenEarDb>;
   registerUpdates?: RegisterPwaUpdates;
+  random?: () => number;
+  now?: () => number;
+  randomUUID?: () => string;
 } = {}) {
   const [view, setView] = useState<View>("home");
   const [config, setConfig] = useState(readConfig);
@@ -108,13 +110,13 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
       if (engine.currentState() !== "running") throw new Error("audio-context-blocked");
       const database = await getDb();
       const fingerprint = await fingerprintConfig({ ...nextConfig, ...versions, exerciseKind: "scale-degree" });
-      const session = { schemaVersion: 1 as const, id: crypto.randomUUID(), exerciseKind: "scale-degree" as const, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, startedAt: now(), endedAt: null };
+      const session = { schemaVersion: 1 as const, id: randomUUID(), exerciseKind: "scale-degree" as const, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, startedAt: now(), endedAt: null };
       const sessionDb: GoldenEarDb = {
         ...database,
         async createSession(value) { await database.createSession(value); remember(nextConfig); },
       };
       setConfig(nextConfig);
-      setDeps({ audio: engine, db: sessionDb, generator: new ScaleDegreeGenerator(nextConfig, PIANO_DEMO_MANIFEST.playableRange, Math.random, () => crypto.randomUUID()), now, session, questionCount: nextConfig.questionCount, playableRange: PIANO_DEMO_MANIFEST.playableRange });
+      setDeps({ audio: engine, db: sessionDb, generator: new ScaleDegreeGenerator(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID), now, session, questionCount: nextConfig.questionCount, playableRange: PIANO_DEMO_MANIFEST.playableRange });
       setActive(true); setView("training");
     } catch { setError("无法开始训练，请检查音频和本地存储后重试。"); }
     finally { starting.current = false; setBusy(false); }

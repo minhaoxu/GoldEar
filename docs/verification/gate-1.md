@@ -2585,3 +2585,156 @@ Build artifact inspection confirms:
 Task 8 handoff requirement: `docs/verification/gate-1-device-matrix.md` must
 explicitly carry Safari + installed PWA offline restart and cached sample checks
 on real iPhone hardware. Do not treat Task 7 as WebKit offline acceptance.
+
+## Task 8 — automated browser slice and Human Gate 1 preparation
+
+Base: `7dbb6eac30f8e078cbec02a112069984da8b06f9`. Scope is Task 8 only:
+deterministic browser evidence for one major scale-degree attempt, one
+browser-level `saveAttempt` failure/retry path, local preview workflow, and
+Human Gate 1 device-matrix preparation. No production dependency, schema,
+music-rule, sample-asset, or service-worker source changes were made.
+
+Gate 1 is **not passed** by this task. Real iOS 17 and latest generally
+available iOS validation in both Safari and installed PWA remains pending in
+`docs/verification/gate-1-device-matrix.md`.
+
+### Task 8 RED — deterministic browser hooks missing
+
+Initial sandboxed `npm run e2e` failed before app code because the local
+sandbox could not keep Playwright browser processes alive (`SIGABRT` /
+`kill EPERM`). The same command was rerun outside the sandbox for useful
+browser evidence.
+
+Real Task 8 RED:
+
+```text
+npm run e2e
+Running 8 tests using 2 workers
+✓ [webkit] starts training with production piano demo sample requests
+✓ [chromium] starts training with production piano demo sample requests
+✘ [webkit] saves one scale-degree attempt and reloads exact-fingerprint stats
+✘ [chromium] saves one scale-degree attempt and reloads exact-fingerprint stats
+✘ [webkit] blocks progression on one failed save and retries without double counting
+- [webkit] restarts training offline after an online warm reload
+✘ [chromium] blocks progression on one failed save and retries without double counting
+✓ [chromium] restarts training offline after an online warm reload
+```
+
+The new Task 8 failures timed out waiting for
+`window.__goldenEarE2E.audio.completeNext`, proving the production app had no
+deterministic browser bridge for controlled audio completion yet. The existing
+Task 7 production sample-path and Chromium offline tests still passed in the
+same RED run.
+
+### Task 8 GREEN — deterministic vertical slice
+
+Implemented the narrow browser-only dependency bridge:
+
+- `src/main.tsx` reads optional pre-navigation `window.__goldenEarE2E`.
+- `src/app/e2e-bridge.ts` converts that bridge into `App` dependencies.
+- `src/app/App.tsx` now accepts injected `random`, `now`, and `randomUUID`
+  alongside existing `createAudio` and `openDb` props.
+- The bridge can expose controlled audio completion and a one-shot
+  `saveAttempt` failure at the existing app/session DB boundary.
+- When the bridge is absent, production defaults remain `createBrowserAudio`,
+  `openGoldenEarDb`, `Math.random`, `Date.now`, and `crypto.randomUUID`.
+
+Focused GREEN:
+
+```text
+npm run e2e -- --grep "saves one scale-degree|blocks progression"
+Running 4 tests using 2 workers
+✓ [webkit] saves one scale-degree attempt and reloads exact-fingerprint stats
+✓ [chromium] saves one scale-degree attempt and reloads exact-fingerprint stats
+✓ [webkit] blocks progression on one failed save and retries without double counting
+✓ [chromium] blocks progression on one failed save and retries without double counting
+
+4 passed
+```
+
+Final browser suite:
+
+```text
+npm run e2e
+Running 8 tests using 2 workers
+✓ [webkit] starts training with production piano demo sample requests
+✓ [chromium] starts training with production piano demo sample requests
+✓ [webkit] saves one scale-degree attempt and reloads exact-fingerprint stats
+✓ [chromium] saves one scale-degree attempt and reloads exact-fingerprint stats
+✓ [webkit] blocks progression on one failed save and retries without double counting
+- [webkit] restarts training offline after an online warm reload
+✓ [chromium] blocks progression on one failed save and retries without double counting
+✓ [chromium] restarts training offline after an online warm reload
+
+1 skipped
+7 passed
+```
+
+The single skip remains the approved WebKit offline transfer:
+
+```text
+Playwright 1.64.1 + macOS 14 WebKit offline navigation runtime failure; real Safari/iPhone acceptance moved to Task 8 by user approval
+```
+
+### Full Task 8 verification
+
+Fresh command results:
+
+```text
+npm run lint
+exit 0
+
+npm test
+Test Files  22 passed (22)
+Tests       213 passed (213)
+
+npm run test:coverage
+Test Files  22 passed (22)
+Tests       213 passed (213)
+Statements 92.32%, Branches 88.79%, Functions 92.57%, Lines 95.72%
+
+npm run build
+✓ 41 modules transformed.
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (271.68 KiB)
+
+npm run e2e
+1 skipped
+7 passed
+
+git diff --check
+exit 0, no output
+```
+
+Build artifact inspection confirms:
+
+- generated SW still precaches 14 entries;
+- the exact seven WAVs remain in precache:
+  `tone-28`, `tone-34`, `tone-40`, `tone-46`, `tone-52`, `tone-58`, `tone-64`;
+- navigation fallback remains present;
+- no `clientsClaim()` was introduced.
+
+### Human Gate 1 preparation
+
+Created `docs/verification/gate-1-device-matrix.md` with pending rows for:
+
+- iOS 17 Safari;
+- iOS 17 installed PWA;
+- latest generally available iOS Safari;
+- latest generally available iOS installed PWA.
+
+The matrix lists all 9 Task 8 acceptance items and explicitly carries the
+WebKit offline transfer item: after online warm, Safari and home-screen PWA must
+offline restart and train from cached exact piano-demo sample-backed audio.
+
+Added `npm run preview` as the deterministic local preview command:
+
+```text
+npm run preview
+vite preview --host 127.0.0.1 --port 4173 --strictPort
+```
+
+The matrix records that real iPhone Safari/PWA validation requires an HTTPS
+origin reachable by the device; desktop `127.0.0.1` preview alone does not pass
+the real-device rows.

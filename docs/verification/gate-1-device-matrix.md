@@ -1,0 +1,91 @@
+# Gate 1 Device Matrix
+
+Gate 1 status: **NOT PASSED**. Automated browser checks prepare the evidence set,
+but the required real-device Safari and installed-PWA checks below are still
+waiting for user execution on iPhone hardware.
+
+## Required Device Rows
+
+| Device model | Exact iOS version | Mode | Result | Evidence |
+|---|---:|---|---|---|
+| TBD by tester | iOS 17.x exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
+| TBD by tester | iOS 17.x exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
+| TBD by tester | Latest generally available iOS exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
+| TBD by tester | Latest generally available iOS exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
+
+Do not substitute desktop WebKit for these rows. Do not mark Gate 1 passed until
+all four rows have explicit PASS evidence.
+
+## Acceptance Items
+
+Record PASS or FAIL for each item in every required row.
+
+| # | Item | Safari iOS 17 | PWA iOS 17 | Safari latest GA | PWA latest GA |
+|---:|---|---|---|---|---|
+| 1 | User-gesture audio unlock succeeds on first training start. | PENDING | PENDING | PENDING | PENDING |
+| 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | PENDING | PENDING | PENDING | PENDING |
+| 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | PENDING | PENDING | PENDING | PENDING |
+| 4 | Explicit tap-to-resume is required after interruption and generates a new question. | PENDING | PENDING | PENDING | PENDING |
+| 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | PENDING | PENDING | PENDING | PENDING |
+| 6 | Offline restart after one online load opens the app and allows training. | PENDING | PENDING | PENDING | PENDING |
+| 7 | WebKit offline transfer item: after online warm, Safari and home-screen PWA offline restart can train from cached exact piano-demo sample-backed audio. | PENDING | PENDING | PENDING | PENDING |
+| 8 | Rapid replay taps do not overlap audio or queue multiple playbacks. | PENDING | PENDING | PENDING | PENDING |
+| 9 | Feedback audio stops immediately after advancing; the next question has no old feedback audio. | PENDING | PENDING | PENDING | PENDING |
+
+## Preview Workflow
+
+Use a clean tracked build from the committed branch:
+
+```bash
+npm run build
+npm run preview
+```
+
+Fixed desktop preview URL:
+
+```text
+http://127.0.0.1:4173/
+```
+
+For real iPhone Safari and installed-PWA checks, serve the same `dist/` build
+from an HTTPS origin reachable by the device. Record the exact URL used in the
+Evidence cell. A desktop `127.0.0.1` preview does not satisfy the real-device
+PWA rows.
+
+## Safari Steps
+
+1. Online: open the recorded HTTPS URL in iPhone Safari.
+2. Start a scale-degree session from the real UI. Confirm the first tap unlocks
+   audio and training reaches the listening state.
+3. Complete one question only after audio ends. Record the feedback state and
+   saved included count.
+4. Open stats and record included count, correct count, and accuracy for the
+   same exact fingerprint.
+5. Restart Safari or close/reopen the tab. Confirm the committed attempt remains
+   visible.
+6. Online warm for WebKit transfer: start training once and confirm a
+   `/audio/piano-demo/tone-*.wav` sample-backed request has completed.
+7. Disconnect network. Fully restart Safari, open the same URL, start cached
+   piano-demo training, answer, save, and reopen stats.
+8. Restore network and record final evidence.
+
+## Installed-PWA Steps
+
+1. Online in Safari, open the recorded HTTPS URL and choose Add to Home Screen.
+2. Launch GoldEar from the home-screen icon.
+3. Repeat the same training, stats, restart, interruption, replay, feedback, and
+   offline restart checks from the Safari steps.
+4. For the WebKit offline transfer item, warm online in the installed PWA,
+   disconnect network, force-close and relaunch the home-screen PWA, then verify
+   cached exact piano-demo sample-backed training can play, save, and reopen.
+
+## Evidence Rules
+
+- Record device model exactly as shown by iOS.
+- Record exact iOS version, not only "iOS 17" or "latest".
+- Attach screenshots or screen recordings for the saved attempt, stats after
+  restart, offline restart, and installed-PWA launch.
+- Note any audio interruption source used for item 3, such as lock screen,
+  backgrounding, or audio route change.
+- Keep failures as FAIL with notes. Do not convert a failed row into PASS by
+  retesting a different device or mode without adding a new evidence row.
