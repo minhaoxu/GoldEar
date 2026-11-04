@@ -3084,3 +3084,78 @@ Whitespace check:
 git diff --check
 clean
 ```
+
+### Task 1 Fix Review — tests-only hardening
+
+Reviewer findings required two missing proofs in `feedback.test.ts`:
+
+- iterate every playable correct pitch-class target, not just legal pair outputs,
+  so low-boundary targets that require an octave-shifted tonic are covered;
+- prove the equal-distance selector tie-break picks the lower pair.
+
+Baseline on the correct implementation after adding the new tests:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts
+Test Files  1 passed (1)
+Tests  9 passed (9)
+```
+
+Mutation proof 1: temporarily restored the old independent-nearest tonic
+behavior for `reference-and-correct`, then ran only the affected feedback tests:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts -t "covers all tonic pitch classes and scale degrees for every playable correct target|moves the whole pair up an octave|keeps C-major degree 5 ascending from tonic"
+Test Files  1 failed (1)
+Tests  3 failed | 6 skipped (9)
+
+FAIL ... keeps C-major degree 5 ascending from tonic
+AssertionError: expected [ 72, 67 ] to deeply equal [ 60, 67 ]
+
+FAIL ... covers all tonic pitch classes and scale degrees for every playable correct target
+AssertionError: expected -5 to be 7
+
+FAIL ... moves the whole pair up an octave at the low boundary instead of inverting the interval
+AssertionError: expected [ 59, 49 ] to deeply equal [ 59, 61 ]
+```
+
+This proves the new all-target coverage reaches the former inversion path and
+the low-boundary octave-shift requirement even when the target is only a
+playable correct pitch-class MIDI, not an already-legal pair output.
+
+Mutation proof 2: restored the correct interval logic, then temporarily flipped
+the tie-break to prefer the higher pair and ran only the synthetic tie case:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts -t "prefers the lower pair when two legal correct notes are equally close to target"
+Test Files  1 failed (1)
+Tests  1 failed | 8 skipped (9)
+
+FAIL ... prefers the lower pair when two legal correct notes are equally close to target
+AssertionError: expected [ 72, 79 ] to deeply equal [ 60, 67 ]
+```
+
+After restoring the correct implementation, the requested verification passed:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts
+Test Files  1 passed (1)
+Tests  9 passed (9)
+
+npm test -- src/features/scale-degree/feedback.test.ts src/features/scale-degree/model.test.ts src/domain/music.test.ts src/audio/sample-loader.test.ts src/audio/audio-engine.test.ts
+Test Files  5 passed (5)
+Tests  48 passed (48)
+
+npm run check
+lint: passed
+vitest: Test Files  23 passed (23)
+vitest: Tests  233 passed (233)
+build: tsc -b && vite build passed
+
+git diff --check
+clean
+```
+
+No production code remained changed after the temporary mutations, so Chromium
+was not rerun for this fix-review wave. The previously verified production
+behavior and e2e surface are unchanged.

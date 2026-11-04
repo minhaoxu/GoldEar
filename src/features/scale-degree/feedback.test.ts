@@ -59,6 +59,21 @@ function legalAscendingPairs(
   return pairs;
 }
 
+function correctTargetsInRange(
+  tonicPitchClass: PitchClass,
+  degree: MajorDegree,
+  playableRange: MidiRange,
+): number[] {
+  const correctPitchClass = ((tonicPitchClass + majorDegreeOffset(degree)) % 12) as PitchClass;
+  const targets: number[] = [];
+
+  for (let midi = playableRange.minMidi; midi <= playableRange.maxMidi; midi += 1) {
+    if (pitchClassOf(midi) === correctPitchClass) targets.push(midi);
+  }
+
+  return targets;
+}
+
 describe("scale-degree feedback", () => {
   it("builds selected, correct, alternating, and tonic-to-correct plans", () => {
     const result = buildScaleDegreeFeedback(questionWithTarget(64, 3), 4, PIANO_RANGE);
@@ -115,16 +130,18 @@ describe("scale-degree feedback", () => {
     expect(result[3].plan.events.map((event) => event.midi)).toEqual(expected);
   });
 
-  it("covers all tonic pitch classes and scale degrees with an in-range ascending interval closest to target", () => {
+  it("covers all tonic pitch classes and scale degrees for every playable correct target", () => {
     for (let pitchClass = 0; pitchClass < 12; pitchClass += 1) {
       for (let degree = 1; degree <= 7; degree += 1) {
         const tonicPitchClass = pitchClass as PitchClass;
         const majorDegree = degree as MajorDegree;
         const legalPairs = legalAscendingPairs(tonicPitchClass, majorDegree, PIANO_RANGE);
+        const targets = correctTargetsInRange(tonicPitchClass, majorDegree, PIANO_RANGE);
 
         expect(legalPairs.length).toBeGreaterThan(0);
+        expect(targets.length).toBeGreaterThan(0);
 
-        for (const [, targetMidi] of legalPairs) {
+        for (const targetMidi of targets) {
           const result = buildScaleDegreeFeedback(
             questionWithTarget(targetMidi, majorDegree, tonicPitchClass),
             1,
@@ -149,6 +166,12 @@ describe("scale-degree feedback", () => {
         }
       }
     }
+  });
+
+  it("prefers the lower pair when two legal correct notes are equally close to target", () => {
+    const result = buildScaleDegreeFeedback(questionWithTarget(73, 5, 0), 1, PIANO_RANGE);
+
+    expect(result[3].plan.events.map((event) => event.midi)).toEqual([60, 67]);
   });
 
   it("moves the whole pair up an octave at the low boundary instead of inverting the interval", () => {
