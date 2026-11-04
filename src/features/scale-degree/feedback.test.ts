@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import type { MajorDegree, MidiRange, PitchClass } from "../../domain/music";
+import {
+  majorDegreeOffset,
+  pitchClassOf,
+  type MajorDegree,
+  type MidiRange,
+  type PitchClass,
+} from "../../domain/music";
 
 import { buildScaleDegreeFeedback } from "./feedback";
 import type { ScaleDegreeQuestion } from "./model";
 
 const PIANO_RANGE: MidiRange = { minMidi: 48, maxMidi: 84 };
 
-function questionWithTarget(targetMidi: number, correctAnswer: MajorDegree): ScaleDegreeQuestion {
-  const tonicPitchClass: PitchClass = 0;
+function questionWithTarget(
+  targetMidi: number,
+  correctAnswer: MajorDegree,
+  tonicPitchClass: PitchClass = 0,
+): ScaleDegreeQuestion {
   return {
     id: "q-0",
     tonicPitchClass,
@@ -28,6 +37,26 @@ function questionWithTarget(targetMidi: number, correctAnswer: MajorDegree): Sca
       events: [{ midi: targetMidi, startMs: 1200, durationMs: 900, velocity: 0.8 }],
     },
   };
+}
+
+function legalAscendingPairs(
+  tonicPitchClass: PitchClass,
+  degree: MajorDegree,
+  playableRange: MidiRange,
+): Array<readonly [number, number]> {
+  const offset = majorDegreeOffset(degree);
+  const pairs: Array<readonly [number, number]> = [];
+
+  for (let tonicMidi = playableRange.minMidi; tonicMidi <= playableRange.maxMidi; tonicMidi += 1) {
+    if (pitchClassOf(tonicMidi) !== tonicPitchClass) continue;
+
+    const correctMidi = tonicMidi + offset;
+    if (correctMidi > playableRange.maxMidi) continue;
+
+    pairs.push([tonicMidi, correctMidi]);
+  }
+
+  return pairs;
 }
 
 describe("scale-degree feedback", () => {
@@ -75,6 +104,57 @@ describe("scale-degree feedback", () => {
 
     expect(result[3].plan.events.map((e) => e.midi)).toEqual([84, 84]);
     expect(result[3].plan.events.map((e) => e.startMs)).toEqual([0, 1300]);
+  });
+
+  it.each([
+    [5, 67, [60, 67]],
+    [6, 69, [60, 69]],
+    [7, 71, [60, 71]],
+  ] as const)("keeps C-major degree %s ascending from tonic", (degree, target, expected) => {
+    const result = buildScaleDegreeFeedback(questionWithTarget(target, degree), 2, PIANO_RANGE);
+    expect(result[3].plan.events.map((event) => event.midi)).toEqual(expected);
+  });
+
+  it("covers all tonic pitch classes and scale degrees with an in-range ascending interval closest to target", () => {
+    for (let pitchClass = 0; pitchClass < 12; pitchClass += 1) {
+      for (let degree = 1; degree <= 7; degree += 1) {
+        const tonicPitchClass = pitchClass as PitchClass;
+        const majorDegree = degree as MajorDegree;
+        const legalPairs = legalAscendingPairs(tonicPitchClass, majorDegree, PIANO_RANGE);
+
+        expect(legalPairs.length).toBeGreaterThan(0);
+
+        for (const [, targetMidi] of legalPairs) {
+          const result = buildScaleDegreeFeedback(
+            questionWithTarget(targetMidi, majorDegree, tonicPitchClass),
+            1,
+            PIANO_RANGE,
+          );
+          const [tonicMidi, correctMidi] = result[3].plan.events.map((event) => event.midi);
+
+          expect(tonicMidi).toBeGreaterThanOrEqual(PIANO_RANGE.minMidi);
+          expect(tonicMidi).toBeLessThanOrEqual(PIANO_RANGE.maxMidi);
+          expect(correctMidi).toBeGreaterThanOrEqual(PIANO_RANGE.minMidi);
+          expect(correctMidi).toBeLessThanOrEqual(PIANO_RANGE.maxMidi);
+          expect(correctMidi - tonicMidi).toBe(majorDegreeOffset(majorDegree));
+
+          const bestPairs = [...legalPairs].sort((a, b) => {
+            const distanceA = Math.abs(a[1] - targetMidi);
+            const distanceB = Math.abs(b[1] - targetMidi);
+            if (distanceA !== distanceB) return distanceA - distanceB;
+            return a[1] - b[1];
+          });
+
+          expect([tonicMidi, correctMidi]).toEqual(bestPairs[0]);
+        }
+      }
+    }
+  });
+
+  it("moves the whole pair up an octave at the low boundary instead of inverting the interval", () => {
+    const result = buildScaleDegreeFeedback(questionWithTarget(49, 2, 11), 1, PIANO_RANGE);
+
+    expect(result[3].plan.events.map((event) => event.midi)).toEqual([59, 61]);
   });
 });
 

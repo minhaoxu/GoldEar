@@ -3003,3 +3003,84 @@ The isolated probe exports, temporary source wrappers/scripts/logs and browser
 traces were summarized in the ignored final-fix report and removed. Probe preview
 server was stopped; generated test-results are excluded and cleaned. Only runner
 configuration and this tracked evidence are committed in this follow-up.
+
+## Task 1 — Scale-degree reference feedback direction fix
+
+### RED
+
+Command:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts
+```
+
+Result: FAIL (`5 failed | 3 passed`). The new regression cases proved the
+current implementation inverted the tonic/correct direction by selecting each
+pitch independently near upper degrees and the low boundary:
+
+```text
+FAIL  src/features/scale-degree/feedback.test.ts > scale-degree feedback > keeps C-major degree 5 ascending from tonic
+AssertionError: expected [ 72, 67 ] to deeply equal [ 60, 67 ]
+
+FAIL  src/features/scale-degree/feedback.test.ts > scale-degree feedback > keeps C-major degree 6 ascending from tonic
+AssertionError: expected [ 72, 69 ] to deeply equal [ 60, 69 ]
+
+FAIL  src/features/scale-degree/feedback.test.ts > scale-degree feedback > keeps C-major degree 7 ascending from tonic
+AssertionError: expected [ 72, 71 ] to deeply equal [ 60, 71 ]
+
+FAIL  src/features/scale-degree/feedback.test.ts > scale-degree feedback > covers all tonic pitch classes and scale degrees with an in-range ascending interval closest to target
+AssertionError: expected -5 to be 7
+
+FAIL  src/features/scale-degree/feedback.test.ts > scale-degree feedback > moves the whole pair up an octave at the low boundary instead of inverting the interval
+AssertionError: expected [ 59, 49 ] to deeply equal [ 59, 61 ]
+```
+
+Reason: `reference-and-correct` chose `tonicMidi` and `correctMidi`
+independently, so degrees 5-7 could flip into descending intervals and the
+boundary case could keep the correct note while moving only the tonic.
+
+### GREEN
+
+Focused verification:
+
+```text
+npm test -- src/features/scale-degree/feedback.test.ts src/features/scale-degree/model.test.ts src/domain/music.test.ts src/audio/sample-loader.test.ts src/audio/audio-engine.test.ts
+Test Files  5 passed (5)
+Tests  47 passed (47)
+```
+
+Repository verification:
+
+```text
+npm run check
+lint: passed
+vitest: Test Files  23 passed (23)
+vitest: Tests  232 passed (232)
+build: tsc -b && vite build passed
+PWA precache: 14 entries
+```
+
+Chromium e2e:
+
+```text
+npm run e2e -- --project=chromium
+Error: http://127.0.0.1:4173 is already used
+```
+
+The repo already had another local preview on `127.0.0.1:4173`, so the task
+was rerun on an alternate preview port with a repo-local throwaway Playwright
+config. Sandbox Chromium launch then failed at the harness level with
+`browserType.launch ... kill EPERM`, so the Chromium suite was rerun
+unsandboxed as approved:
+
+```text
+node scripts/run-playwright.mjs test --config playwright.chromium-4174.config.ts --project=chromium
+5 passed (13.4s)
+```
+
+Whitespace check:
+
+```text
+git diff --check
+clean
+```

@@ -31,6 +31,38 @@ function pitchClassForDegree(tonicPitchClass: PitchClass, degree: MajorDegree): 
   return ((tonicPitchClass + majorDegreeOffset(degree)) % 12) as PitchClass;
 }
 
+function nearestAscendingDegreePair(
+  tonicPitchClass: PitchClass,
+  degree: MajorDegree,
+  targetMidi: number,
+  playableRange: MidiRange,
+): readonly [number, number] {
+  const offset = majorDegreeOffset(degree);
+  const candidates: Array<readonly [number, number]> = [];
+
+  for (let tonicMidi = playableRange.minMidi; tonicMidi <= playableRange.maxMidi; tonicMidi += 1) {
+    if (pitchClassOf(tonicMidi) !== tonicPitchClass) continue;
+
+    const correctMidi = tonicMidi + offset;
+    if (correctMidi > playableRange.maxMidi) continue;
+
+    candidates.push([tonicMidi, correctMidi]);
+  }
+
+  if (candidates.length === 0) {
+    throw new Error("No legal ascending tonic/correct pair in playableRange");
+  }
+
+  candidates.sort((a, b) => {
+    const da = Math.abs(a[1] - targetMidi);
+    const db = Math.abs(b[1] - targetMidi);
+    if (da !== db) return da - db;
+    return a[1] - b[1];
+  });
+
+  return candidates[0] as readonly [number, number];
+}
+
 function notePlan(instrumentId: "piano", assetVersion: string, midi: number): AudioPlanV1 {
   return {
     version: 1,
@@ -73,7 +105,12 @@ export function buildScaleDegreeFeedback(
 
   const selectedMidi = nearestMidiForPitchClass(selectedPc, question.targetMidi, playableRange);
   const correctMidi = nearestMidiForPitchClass(correctPc, question.targetMidi, playableRange);
-  const tonicMidi = nearestMidiForPitchClass(tonicPc, question.targetMidi, playableRange);
+  const [referenceTonicMidi, referenceCorrectMidi] = nearestAscendingDegreePair(
+    tonicPc,
+    question.correctAnswer,
+    question.targetMidi,
+    playableRange,
+  );
 
   return [
     { kind: "selected-answer", plan: notePlan(instrumentId, assetVersion, selectedMidi) },
@@ -89,7 +126,7 @@ export function buildScaleDegreeFeedback(
     },
     {
       kind: "reference-and-correct",
-      plan: sequencePlan(instrumentId, assetVersion, [tonicMidi, correctMidi]),
+      plan: sequencePlan(instrumentId, assetVersion, [referenceTonicMidi, referenceCorrectMidi]),
     },
   ];
 }
