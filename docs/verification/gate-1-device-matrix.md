@@ -34,7 +34,16 @@ Record PASS or FAIL for each item in every required row.
 
 ## Preview Workflow
 
-Use a clean tracked build from the committed branch:
+Use the approved deployed candidate:
+
+- HTTPS origin:
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Deployed candidate commit:
+  `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`
+- Deployment timestamp:
+  `2026-11-11 10:13:47 CST (+08:00)`
+
+Use a clean tracked build from the committed branch when reproducing locally:
 
 ```bash
 npm run build
@@ -51,6 +60,23 @@ For real iPhone Safari and installed-PWA checks, serve the same `dist/` build
 from an HTTPS origin reachable by the device. Record the exact URL used in the
 Evidence cell. A desktop `127.0.0.1` preview does not satisfy the real-device
 PWA rows.
+
+Before evaluating a device row, if the default-domain warning page appears,
+confirm it once with `确定访问` and continue the row on the resulting GoldEar
+page. This warning page is an expected CloudBase temporary-domain boundary, not
+an app failure.
+
+Activate any in-app update prompt before evaluation. If an old Service Worker
+still controls this origin, clear that origin's Safari website data and
+reinstall the home-screen PWA before retesting rather than weakening cache
+assertions.
+
+Remaining tester decisions:
+
+- The user must either provide an iOS 17.x device for the first two rows or
+  explicitly record those rows as unavailable.
+- The user must explicitly approve moving the previously observed desktop WebKit
+  online real-audio completion item into real-iPhone Safari/PWA acceptance.
 
 ## Safari Steps
 

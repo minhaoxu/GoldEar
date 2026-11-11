@@ -3159,3 +3159,47 @@ clean
 No production code remained changed after the temporary mutations, so Chromium
 was not rerun for this fix-review wave. The previously verified production
 behavior and e2e surface are unchanged.
+
+## CloudBase temporary Human Gate deployment
+
+- Candidate commit: `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`
+- Deployment timestamp: `2026-11-11 10:13:47 CST (+08:00)`
+- Pinned CloudBase CLI and environment:
+  `@cloudbase/cli@3.9.2`, `goldear-training-d8elsk5186b9767`
+- Local gate before upload: `npm run check` passed with `23` test files and
+  `233` tests passing; fresh `npm run build` passed; the local artifact verifier
+  returned `PASS: manifest, icons, hashed assets, 14 precache entries, and exact 7 WAVs`
+- PWA artifact facts: `generateSW`, `14` precache entries (`272.41 KiB`), and
+  the exact seven WAVs
+  `tone-28.wav`, `tone-34.wav`, `tone-40.wav`, `tone-46.wav`, `tone-52.wav`,
+  `tone-58.wav`, and `tone-64.wav`
+- Guarded upload summary: deployed only `./dist` with
+  `npx --cache /private/tmp/goldear-npm-cache --yes --package @cloudbase/cli@3.9.2 tcb hosting deploy ./dist --env-id goldear-training-d8elsk5186b9767 --verify --safe --entry index.html`;
+  `--prune` was absent
+- Public HTTPS origin:
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Remote verification: all `17` deployed files byte-matched the local
+  candidate, and `/` served the exact local `dist/index.html` over HTTPS
+- Hosting boundary: default index document `index.html`, observed error
+  document `-`, root-only product and PWA navigation on `/`, and history
+  sub-route fallback remains deferred until URL routing is introduced and
+  CloudBase redirect/error-page support is designed and validated
+- Browser verification: the first fresh Chromium navigation hit CloudBase's
+  mandatory default-domain `风险提醒` interstitial, so the literal clean-nav smoke
+  remains recorded as failed. In the same fresh context, the official one-click
+  `确定访问` flow then passed the original app assertions: manifest,
+  Service Worker ready/controller after reload, sample-backed playback with the
+  exact seven-WAV subset, visible completion and save feedback, no page errors,
+  and no app-attributable console errors after separating the interstitial's own
+  disclosed `404` noise
+- Default-domain boundary: per `https://docs.cloudbase.net/service/alias`, the
+  warning page is expected on the temporary default domain, confirmation sets an
+  HTTP-only cookie with a dynamic lifetime, and only an ICP-filed custom domain
+  removes it
+- Remaining Human Gate boundary: real iPhone Safari and installed-PWA evidence
+  is still required for iOS 17.x and latest generally available iOS, and the
+  previously approved desktop WebKit online real-audio completion item is a
+  remaining user decision to move into real-iPhone acceptance rather than an
+  automated pass
+
+Gate 1: `NOT PASSED`.
