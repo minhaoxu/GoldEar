@@ -91,7 +91,8 @@ Deployment is fail-closed and sequential:
    and exact seven `/audio/piano-demo/tone-*.wav` files under `dist/`;
 5. authenticate interactively with CloudBase CLI;
 6. upload only `dist/` to the selected environment root;
-7. configure the hosting entry page and SPA error fallback as `index.html`;
+7. confirm the default index document is `index.html` and record the observed
+   error-document state; an unset error document does not block this deployment;
 8. record the environment ID, public HTTPS URL, Git commit, deployment time,
    and command summaries without credentials.
 
@@ -99,11 +100,19 @@ The implementation plan must pin or record the actual CLI version used. It
 must use the official CLI's environment flag explicitly and must not depend on
 an ambient default environment.
 
+GoldEar MVP navigation switches React views without changing the browser URL.
+All product and PWA entry/navigation use `/`, including the manifest's
+`start_url: "/"`. History sub-route fallback is deferred until the app adds URL
+routing; CloudBase redirect/error-page support must be designed and validated
+then. This gate requires no error-document configuration.
+
 ## HTTPS and PWA Verification
 
 Before asking the user to test on iPhone, verify from a clean browser profile:
 
 - the default URL redirects to or directly serves HTTPS;
+- `/` serves the exact local `index.html`, and every deployed file byte-matches
+  the reviewed local candidate;
 - `/index.html`, the web manifest, both icons, application JS/CSS, `sw.js`, and
   all seven demo WAV paths return successful responses;
 - response bodies for the WAV paths are non-empty RIFF/WAVE files;

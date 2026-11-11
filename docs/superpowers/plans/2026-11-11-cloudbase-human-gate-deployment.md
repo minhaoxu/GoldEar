@@ -251,13 +251,13 @@ Expected:
 
 Treat the exact returned default HTTPS URL as `GOLDEAR_ORIGIN` in Tasks 3-5. It is public, non-secret evidence, but every later command must use the literal returned value rather than a guessed domain. If hosting is disabled or CloudBase asks for activation/payment, stop and ask the user to review and complete that console action explicitly.
 
-- [ ] **Step 5: Confirm the entry/error-document boundary**
+- [ ] **Step 5: Confirm the root-only entry boundary**
 
-Inspect the hosting detail output or the CloudBase console's static-hosting basic configuration. The index document and error/fallback document must both be `index.html`. If the detail output cannot prove this, do not guess or mutate via an undocumented API: ask the user to set both fields to `index.html` in the console, then rerun `hosting detail` when possible.
+Inspect the hosting detail output or the CloudBase console's static-hosting basic configuration. Accept the observed default index document `index.html` and empty `ErrorDocument`; record both without credentials. The empty error document is not a blocker: all MVP product and PWA entry/navigation use `/`, and React view changes do not change the browser URL. Do not use an undocumented API or request a console mutation to set an error document. History sub-route fallback is deferred until the app adds URL routing, when CloudBase redirect/error-page support must be designed and validated.
 
 - [ ] **Step 6: Review authentication and environment scope**
 
-The independent reviewer must confirm that CLI version, explicit environment ID, hosting readiness, default HTTPS origin, and entry/fallback settings are evidenced without credentials. No upload or billable mutation may have occurred in this task.
+The independent reviewer must confirm that CLI version, explicit environment ID, hosting readiness, default HTTPS origin, default index `index.html`, and the observed empty error document are evidenced without credentials. The root-only boundary and deferred history sub-route fallback must be explicit. No upload or billable mutation may have occurred in this task.
 
 ---
 
@@ -270,7 +270,7 @@ The independent reviewer must confirm that CLI version, explicit environment ID,
 
 **Interfaces:**
 - Consumes: the exact Task 1 `dist/`, approved Task 2 environment/origin, and unchanged candidate commit/artifact hashes.
-- Produces: one safe verified CloudBase upload whose public files byte-match the local candidate and whose root/deep-link fallback serve `index.html` over HTTPS.
+- Produces: one safe verified CloudBase upload whose public files byte-match the local candidate and whose `/` serves the exact local `index.html` over HTTPS.
 
 - [ ] **Step 1: Reconfirm local candidate immutability immediately before upload**
 
@@ -336,20 +336,16 @@ for (const file of files) {
 }
 
 const localIndex = await readFile("dist/index.html");
-for (const pathname of ["/", "/training/cloudbase-human-gate-smoke"]) {
-  const response = await fetch(new URL(pathname, origin), { cache: "no-store", redirect: "follow" });
-  assert.equal(response.status, 200, `${pathname} must return 200`);
-  assert.equal(new URL(response.url).protocol, "https:");
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), localIndex, `${pathname} must serve index.html`);
-}
+const rootResponse = await fetch(new URL("/", origin), { cache: "no-store", redirect: "follow" });
+assert.equal(rootResponse.status, 200, "/ must return 200");
+assert.equal(new URL(rootResponse.url).protocol, "https:");
+assert.deepEqual(Buffer.from(await rootResponse.arrayBuffer()), localIndex, "/ must serve the exact local index.html");
 
-console.log(`PASS: ${files.length} deployed files byte-match ${origin.origin}`);
+console.log(`PASS: ${files.length} deployed files byte-match ${origin.origin}; / serves the exact local index.html over HTTPS`);
 NODE
 ```
 
-Expected: one `PASS` line naming the exact HTTPS origin. This proves `/index.html`, manifest, icons, hashed JS/CSS, `sw.js`, Workbox runtime, and all seven non-empty RIFF/WAVE bodies are the same reviewed bytes.
-
-If only the deep-link request fails, stop and correct CloudBase's error document to `index.html` through the console, then rerun the entire byte verifier. Do not alter app routing or disable Service Worker behavior to mask hosting configuration.
+Expected: one `PASS` line naming the exact HTTPS origin and root entry proof. This proves `/` serves the exact local `index.html`, and `/index.html`, manifest, icons, hashed JS/CSS, `sw.js`, Workbox runtime, and all seven non-empty RIFF/WAVE bodies are the same reviewed bytes. History sub-route fallback is outside this root-only MVP gate.
 
 - [ ] **Step 4: Inspect the environment after upload**
 
@@ -363,7 +359,7 @@ Expected: hosting remains online on the same exact default origin. Record a sani
 
 - [ ] **Step 5: Review the external mutation and byte proof**
 
-The independent reviewer must confirm the command uploaded `./dist` only, used all four required guards, omitted `--prune`, targeted the exact environment ID, and was followed by complete byte equality plus root/deep-link HTTPS checks. Stop before browser smoke if any Critical or Important finding remains.
+The independent reviewer must confirm the command uploaded `./dist` only, used all four required guards, omitted `--prune`, targeted the exact environment ID, and was followed by complete byte equality plus proof that `/` serves the exact local `index.html` over HTTPS. Stop before browser smoke if any Critical or Important finding remains.
 
 ---
 
@@ -379,7 +375,7 @@ The independent reviewer must confirm the command uploaded `./dist` only, used a
 
 - [ ] **Step 1: Run one clean Chromium PWA smoke against the remote origin**
 
-Set `GOLDEAR_ORIGIN` to the literal Task 2 URL, then run:
+Set `GOLDEAR_ORIGIN` to the literal Task 2 root origin; product navigation remains at `/`. Then run:
 
 ```bash
 node --input-type=module <<'NODE'
@@ -497,6 +493,10 @@ Create `docs/deployment/cloudbase-human-gate.md` with these sections and literal
 
 Temporary technical acceptance deployment only. This is not a production
 launch and does not approve the demo piano samples for public/production use.
+All MVP product and PWA entry/navigation use `/`. The default index document is
+`index.html`; the observed error document is empty and does not block this gate.
+History sub-route fallback is deferred until URL routing is introduced and
+CloudBase redirect/error-page support is designed and validated.
 
 ## Deployment Identity
 
@@ -522,7 +522,9 @@ and not uploaded.
 
 Record PASS/FAIL and the sanitized command summary for: repository check,
 fresh build, local artifact verifier, hosting detail, guarded upload, remote
-byte comparison, root/deep-link fallback, and clean Chromium PWA smoke.
+byte comparison, `/` serving the exact local `index.html` over HTTPS, and clean
+Chromium PWA smoke. Record the observed empty error document as a non-blocking
+root-only boundary; this record provides no history sub-route fallback proof.
 
 ## Known Acceptance Boundary
 
@@ -550,7 +552,8 @@ Append a `## CloudBase temporary Human Gate deployment` section to `docs/verific
 - 14 precache entries and exact seven WAV names;
 - the guarded upload command shape, explicitly noting `--prune` was absent;
 - the public HTTPS origin;
-- byte-equality/root/deep-link results;
+- byte-equality results and proof that `/` serves the exact local `index.html` over HTTPS;
+- the default index `index.html`, observed empty error document, root-only product/PWA navigation, and deferred history sub-route fallback;
 - clean Chromium manifest/SW/sample-backed playback/save results;
 - the exact remaining iPhone/WebKit boundary and `Gate 1: NOT PASSED`.
 
