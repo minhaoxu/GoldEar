@@ -22,8 +22,10 @@ CloudBase redirect/error-page support is designed and validated.
 - Upload source: `./dist`
 - Upload guards: `--verify --safe --entry index.html`
 - Destructive pruning: not used; `--prune` was absent
-- Evidence docs commit: not created yet; any later docs-only evidence commit is
-  distinct from the deployed candidate above and must not be conflated with it
+- Evidence docs commit: `bf34a64e5075ba16b0e3f42c9be73e00f382351b`
+  (`docs: record iOS audio playback deployment`), which is a later docs-only
+  evidence commit and is distinct from the deployed candidate
+  `f7236617ee5881f040c165e8df07a88e37524d9f`
 
 ## iOS Audio Session Scope
 

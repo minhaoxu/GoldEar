@@ -56,10 +56,11 @@ Fixed desktop preview URL:
 http://127.0.0.1:4173/
 ```
 
-For real iPhone Safari and installed-PWA checks, serve the same `dist/` build
-from an HTTPS origin reachable by the device. Record the exact URL used in the
-Evidence cell. A desktop `127.0.0.1` preview does not satisfy the real-device
-PWA rows.
+For this iOS audio-session fix acceptance, use exactly
+`https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com` serving
+the deployed candidate `f7236617ee5881f040c165e8df07a88e37524d9f`. Record that
+exact URL in the Evidence cell. Local preview, `127.0.0.1`, or any alternate
+HTTPS origin does not satisfy these real-device Safari or installed-PWA rows.
 
 Before evaluating a device row, if the default-domain warning page appears,
 confirm it once with `确定访问` and continue the row on the resulting GoldEar
@@ -75,8 +76,10 @@ Remaining tester decisions:
 
 - The user must either provide an iOS 17.x device for the first two rows or
   explicitly record those rows as unavailable.
-- The user must explicitly approve moving the previously observed desktop WebKit
-  online real-audio completion item into real-iPhone Safari/PWA acceptance.
+- Previously observed desktop WebKit audio evidence remains contextual only and
+  cannot satisfy or be promoted into any iPhone Safari or installed-PWA row;
+  those rows require literal Simon Air iPhone results on the exact deployed
+  origin above.
 
 ## Safari Steps
 
