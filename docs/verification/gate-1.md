@@ -3203,3 +3203,71 @@ behavior and e2e surface are unchanged.
   automated pass
 
 Gate 1: `NOT PASSED`.
+
+## iOS Audio Session playback fix and redeployment
+
+- Simon Air reproduced the original no-sound failure on iOS `26.6.2`, with
+  Safari UA-reported `Version/26.6.1`, in both Safari and the installed PWA
+  while the device was unmuted and other phone or music audio still worked.
+- Safari Web Inspector showed `navigator.audioSession.type === "auto"` during
+  the failing state.
+- The post-context category-change experiment is excluded from the
+  implementation because changing the session type after an `AudioContext`
+  already existed left the diagnostic playback pending rather than audibly
+  resolving the issue.
+- After reload, the successful diagnostic experiment set
+  `navigator.audioSession.type = "playback"` before the first `AudioContext`
+  construction, and the existing GoldEar diagnostic tone became audible. The
+  approved implementation therefore limits the production change to that
+  best-effort pre-context assignment boundary.
+- Focused RED command:
+  `npm test -- src/app/browser-runtime.test.ts`
+  Result: exit `1`; `Test Files  1 failed (1)`; `Tests  2 failed | 1 passed (3)`.
+  The failing assertions proved the old implementation only recorded
+  `["context"]` instead of the required `["session:playback", "context"]`.
+- Focused GREEN command:
+  `npm test -- src/app/browser-runtime.test.ts`
+  Result: exit `0`; `Test Files  1 passed (1)`; `Tests  3 passed (3)`.
+- Integration command:
+  `npm test -- src/app/browser-runtime.test.ts src/app/App.test.tsx src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts`
+  Result: exit `0`; `Test Files  4 passed (4)`; `Tests  34 passed (34)`.
+- Full gate command: `npm run check`
+  Result: exit `0`; ESLint passed; Vitest reported `Test Files  24 passed (24)`
+  and `Tests  236 passed (236)`; build reported `generateSW` with `14`
+  precache entries (`272.49 KiB`).
+- Final build command: `npm run build`
+  Result: exit `0`; `dist/manifest.webmanifest` `0.34 kB`,
+  `dist/index.html` `0.58 kB` (`gzip: 0.36 kB`),
+  `dist/assets/index-DQN4oEq0.css` `4.02 kB` (`gzip: 1.51 kB`),
+  `dist/assets/workbox-window.prod.es5-Bd17z0YL.js` `5.65 kB` (`gzip: 2.20 kB`),
+  `dist/assets/index-DyJv-ysh.js` `268.77 kB` (`gzip: 84.17 kB`), and PWA
+  `generateSW` with `14` precache entries.
+- Local artifact verifier result:
+  `PASS: manifest, icons, hashed assets, 14 precache entries, and exact 7 WAVs`
+- Guarded upload command:
+  `npx --cache /private/tmp/goldear-npm-cache --yes --package @cloudbase/cli@3.9.2 tcb hosting deploy ./dist --env-id goldear-training-d8elsk5186b9767 --verify --safe --entry index.html`
+  Result: exit `0`; `✔ File upload completed`; `✔ Deployment completed https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com/`; `✔ Post-publish consistency verification completed`; `✔ Total files: 17`; `✔ Successfully uploaded 17 file(s)`.
+- Remote-byte command:
+  `GOLDEAR_ORIGIN='https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com' node --input-type=module <<'NODE' ... NODE`
+  Result:
+  `PASS: 17 deployed files byte-match https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com; / serves the exact local index.html over HTTPS`
+- Chromium smoke result: platform-aware PASS. The first fresh Chromium
+  navigation hit the mandatory CloudBase `风险提醒` interstitial, so the literal
+  clean-navigation smoke remains recorded as failed. In the same fresh context,
+  the official one-click `确定访问` flow then passed the original app assertions:
+  manifest, Service Worker ready or controller after reload, exact seven-WAV
+  subset enforcement, real playback completion to a visible answer button, and
+  answer-save feedback without app-attributable console errors after separating
+  the interstitial's own disclosed `404` noise.
+- Candidate commit:
+  `f7236617ee5881f040c165e8df07a88e37524d9f`
+- Deployment timestamp:
+  `2026-11-12 10:07:58 CST (+0800)` from the Task 2 deploy-emitted backup path
+  `.cloudbase-backup/1794449278288/`
+- Exact origin:
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Playback watchdogs, second playback backends, exercise or state changes,
+  sample changes, native packaging, and broader MVP changes were not
+  introduced.
+
+Gate 1: `NOT PASSED`.

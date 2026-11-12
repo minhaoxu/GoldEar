@@ -14,10 +14,10 @@ CloudBase redirect/error-page support is designed and validated.
 - Environment name: `goldear-training`
 - Environment ID: `goldear-training-d8elsk5186b9767`
 - CloudBase CLI: `@cloudbase/cli@3.9.2`
-- Candidate commit: `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`
+- Candidate commit: `f7236617ee5881f040c165e8df07a88e37524d9f`
 - Node/npm versions: `node v22.23.1`, `npm 10.9.8`
 - `package-lock.json` SHA-256: `ea5c830e1c6441dd685134481e47819c80bd6a538fed75183cec1dbdcf0c0d99`
-- Deployment time: `2026-11-11 10:13:47 CST (+08:00)`
+- Deployment time: `2026-11-12 10:07:58 CST (+0800)` from the Task 2 deploy-emitted backup path `.cloudbase-backup/1794449278288/`
 - Default HTTPS origin: `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
 - Upload source: `./dist`
 - Upload guards: `--verify --safe --entry index.html`
@@ -25,13 +25,23 @@ CloudBase redirect/error-page support is designed and validated.
 - Evidence docs commit: not created yet; any later docs-only evidence commit is
   distinct from the deployed candidate above and must not be conflated with it
 
+## iOS Audio Session Scope
+
+The deployed code change is limited to the approved best-effort browser
+boundary: set `navigator.audioSession.type = "playback"` immediately before the
+first `AudioContext` construction when the optional API exists, while
+continuing with the browser default if the API is absent or the assignment
+throws. No playback watchdogs, second playback backends, exercise or state
+changes, sample changes, native packaging, or broader MVP expansion were
+introduced.
+
 ## Candidate Artifact
 
 Complete `find dist -type f -exec shasum -a 256 {} \;` output for the deployed
 candidate:
 
 ```text
-c86388dcb97f3dec633e0a182417e425a6e9adfdb5bb5869f3e9428b5e61ab1e  dist/index.html
+91ca0e48110a695c193edcdc4feb4e8bb2781bf7e9a1cc8dcadbaa6c3a748f55  dist/index.html
 39c2e6ae44c3f29666f6a328b6523bf13a053a1d95c74af8ddea82b1045b0b6e  dist/workbox-2fbc6a65.js
 2860ed35618ee617fe8be838bc7057199a93853784bcabb02ef305fbcfdb9538  dist/audio/piano-demo/tone-28.wav
 189daaf50b8c77427315bd25b6f8d3dd9f6d2ba4d6020a393b173367217dd4fb  dist/audio/piano-demo/tone-64.wav
@@ -44,10 +54,10 @@ a404a15f3264ce0cc9c947980034b41919bf78ba60162d85d5ab6e33fb31505d  dist/audio/pia
 981c72f9405166f86d371ee90e085ceceb79232f635fea0411acf50a1c65f581  dist/icons/source.svg
 a2ba33a536b2ad2f1a7429c683ee5b676b6e131e8f1a0c07dce5d207f1d9b583  dist/icons/icon-512.png
 2e83ee85a67de14987a07ae8f647228ec4fe25d96756a1ea577a8f7c129305a0  dist/manifest.webmanifest
-f312721d8cd4b9b2d1f1c56d32b9eb57e50a5301ce49bc6af7f074ad463487ba  dist/assets/index-BX1E-d91.js
+697f57003fb90a8ba52097c6d82552f76c5d1562e40e5288394e96dfa48ad60c  dist/assets/index-DyJv-ysh.js
 17bcc17d60dc78f927834b880c39649b03af46fd1f5cdbb8c42c5ae2b515dce9  dist/assets/workbox-window.prod.es5-Bd17z0YL.js
 9f8fb217b7a9cb838ac77e23140dccb716d990f21ece6eb8969c4ca1c955b865  dist/assets/index-DQN4oEq0.css
-08489fc8e0db928bce1730454a311874ba2a7a78a8898f12a0ec35b9d14c695a  dist/sw.js
+b99f1908a06508f20d26b30d9e245f589fc92af82679853e698af17646276a5c  dist/sw.js
 ```
 
 `resource/` remained untracked, absent from `dist/`, and not uploaded.
@@ -55,13 +65,26 @@ f312721d8cd4b9b2d1f1c56d32b9eb57e50a5301ce49bc6af7f074ad463487ba  dist/assets/in
 ## Verification Results
 
 - Repository check: PASS. `master`, `HEAD` matched
-  `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`, tracked and staged diffs were
+  `f7236617ee5881f040c165e8df07a88e37524d9f`, tracked and staged diffs were
   clean, and `git status --short` showed only `?? resource/`.
-- Fresh build gate: PASS. `npm run check` passed with `23` test files and `233`
+- Focused RED: PASS as evidence. `npm test -- src/app/browser-runtime.test.ts`
+  exited `1` with `Test Files  1 failed (1)` and `Tests  2 failed | 1 passed (3)`;
+  the failing assertions showed the pre-change order was only `["context"]`
+  instead of `["session:playback", "context"]`.
+- Focused GREEN: PASS. `npm test -- src/app/browser-runtime.test.ts` exited `0`
+  with `Test Files  1 passed (1)` and `Tests  3 passed (3)`.
+- Integration evidence: PASS.
+  `npm test -- src/app/browser-runtime.test.ts src/app/App.test.tsx src/audio/audio-engine.test.ts src/audio/sample-loader.test.ts`
+  passed with `Test Files  4 passed (4)` and `Tests  34 passed (34)`.
+- Fresh build gate: PASS. `npm run check` passed with `24` test files and `236`
   tests passing; the PWA build used `generateSW` with `14` precache entries
-  (`272.41 KiB`).
+  (`272.49 KiB`).
 - Fresh candidate build: PASS. `npm run build` regenerated the candidate with
-  the same hashed JS/CSS assets, `sw.js`, and exact seven WAVs.
+  `dist/index.html` at `0.58 kB` (`gzip: 0.36 kB`),
+  `dist/assets/index-DQN4oEq0.css` at `4.02 kB` (`gzip: 1.51 kB`),
+  `dist/assets/workbox-window.prod.es5-Bd17z0YL.js` at `5.65 kB` (`gzip: 2.20 kB`),
+  `dist/assets/index-DyJv-ysh.js` at `268.77 kB` (`gzip: 84.17 kB`), plus the
+  exact seven WAVs and generated `sw.js`.
 - Local artifact verifier: PASS.
   `PASS: manifest, icons, hashed assets, 14 precache entries, and exact 7 WAVs`
 - Hosting detail: PASS. Environment
@@ -103,7 +126,7 @@ sample quality or public redistribution licensing.
 ## Failure and Rollback
 
 On remote regression, stop Human Gate testing. Rebuild the known candidate
-commit `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`, rerun the local checks, and
+commit `f7236617ee5881f040c165e8df07a88e37524d9f`, rerun the local checks, and
 redeploy its complete `dist/` with the same guarded command. Never partially
 delete cloud paths or use `--prune`; disabling hosting or deleting the
 environment requires explicit user approval.

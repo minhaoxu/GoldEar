@@ -39,9 +39,9 @@ Use the approved deployed candidate:
 - HTTPS origin:
   `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
 - Deployed candidate commit:
-  `4cde58b307a8e024a7c1df5176877dc4f7dd2ed5`
+  `f7236617ee5881f040c165e8df07a88e37524d9f`
 - Deployment timestamp:
-  `2026-11-11 10:13:47 CST (+08:00)`
+  `2026-11-12 10:07:58 CST (+0800)`
 
 Use a clean tracked build from the committed branch when reproducing locally:
 
