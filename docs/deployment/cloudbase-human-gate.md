@@ -120,7 +120,8 @@ HTTP-only cookie with a dynamic lifetime; only an ICP-filed custom domain
 removes the interstitial entirely. The interstitial page itself contributed
 disclosed `404` console noise, which was separated from app-attributable errors.
 
-Gate 1 remains `NOT PASSED`. The targeted audio-session fix was accepted on
+Gate 1 is now `PASSED` under the revised current MVP scope decided by the user
+on `2026-11-13`. The targeted audio-session fix was accepted on
 `2026-11-13` by tester `Simon` on `Simon Air` / iOS `26.6.2` in both Safari
 and installed PWA at exact origin
 `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com` for
@@ -132,7 +133,8 @@ both modes for interruption and exclusion, explicit resume, restart
 persistence, offline restart with cached sample-backed audio plus save and stats
 reopen, rapid replay without overlap or queue, and feedback audio stopping on
 the next question. Both latest-GA Simon Air rows are therefore PASS; only the
-iOS 17 matrix rows remain pending. Desktop WebKit is not a substitute for
+iOS 17 matrix rows are now not required for the current MVP, were not tested,
+and are not PASS evidence. Desktop WebKit is not a substitute for
 iPhone evidence, and this record does not approve production sample quality,
 public redistribution licensing, or native packaging.
 

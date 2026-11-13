@@ -3196,10 +3196,10 @@ behavior and e2e surface are unchanged.
   warning page is expected on the temporary default domain, confirmation sets an
   HTTP-only cookie with a dynamic lifetime, and only an ICP-filed custom domain
   removes it
-- Remaining Human Gate boundary: complete Simon Air latest-GA Safari and
-  installed-PWA evidence is now recorded separately for items 1-9, but the iOS
-  17.x rows still remain pending; desktop WebKit evidence remains contextual
-  only and is not real-iPhone acceptance
+- Remaining Human Gate boundary at that time: complete Simon Air latest-GA
+  Safari and installed-PWA evidence was recorded separately for items 1-9, but
+  the iOS 17.x rows still remained pending; desktop WebKit evidence remained
+  contextual only and was not real-iPhone acceptance
 
 Gate 1: `NOT PASSED`.
 
@@ -3290,3 +3290,24 @@ Gate 1: `NOT PASSED`.
   introduced.
 
 Gate 1: `NOT PASSED`.
+
+## Gate 1 scope decision and pass
+
+On `2026-11-13`, the user explicitly revised current MVP Gate 1 scope to
+require only the latest-GA Simon Air / iOS `26.6.2` Safari and installed-PWA
+rows at exact origin
+`https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com` for
+deployed candidate `f7236617ee5881f040c165e8df07a88e37524d9f`.
+
+Basis for current Gate 1 pass:
+
+- Latest-GA Safari acceptance items 1-9: `9/9 PASS`
+- Latest-GA installed-PWA acceptance items 1-9: `9/9 PASS`
+- Combined current scoped basis: `18/18 PASS`
+
+The former iOS 17.x rows are now excluded from current MVP Gate 1 scope. They
+were not tested, are recorded in the matrix as `N/A`, and are not PASS
+evidence. Earlier `Gate 1: NOT PASSED` statements above are preserved as
+historical chronology that predates this explicit scope amendment.
+
+Gate 1: `PASSED`.

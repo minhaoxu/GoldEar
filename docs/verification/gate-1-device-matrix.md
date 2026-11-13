@@ -1,36 +1,39 @@
 # Gate 1 Device Matrix
 
-Gate 1 status: **NOT PASSED**. Automated browser checks prepare the evidence set,
-and complete latest-GA Simon Air evidence for items 1-9 is recorded below, but
-the remaining iOS 17 rows still require literal iPhone execution.
+Gate 1 status: **PASSED**. On `2026-11-13`, the user explicitly revised current
+MVP Gate 1 scope to require only the latest-GA Simon Air Safari and
+installed-PWA rows. The former iOS 17.x rows are preserved below for audit as
+scope-excluded `N/A`; they were not tested and are not PASS evidence.
 
 ## Required Device Rows
 
 | Device model | Exact iOS version | Mode | Result | Evidence |
 |---|---:|---|---|---|
-| TBD by tester | iOS 17.x exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
-| TBD by tester | iOS 17.x exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
+| TBD by tester | iOS 17.x exact version required | Safari | N/A | 2026-11-13 scope decision by user: current MVP Gate 1 no longer requires iOS 17.x. This row is retained for audit only, was not tested, and is not PASS evidence. |
+| TBD by tester | iOS 17.x exact version required | Installed PWA | N/A | 2026-11-13 scope decision by user: current MVP Gate 1 no longer requires iOS 17.x. This row is retained for audit only, was not tested, and is not PASS evidence. |
 | Simon Air | 26.6.2 | Safari | PASS | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: the user literally confirmed execution and PASS for all nine latest-GA Safari items. `播放诊断音` was audible and completed genuinely; one full scale-degree question was audible through `答案已保存`; interruption excluded the active question; explicit tap-to-resume generated a new question; restart preserved committed stats; offline restart reopened the app and allowed cached sample-backed training, save, and stats reopen; rapid replay did not overlap or queue; feedback audio stopped on the next question. |
 | Simon Air | 26.6.2 | Installed PWA | PASS | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: the user literally confirmed execution and PASS for all nine latest-GA installed-PWA items. `播放诊断音` was audible and completed genuinely; one full scale-degree question was audible through `答案已保存`; interruption excluded the active question; explicit tap-to-resume generated a new question; restart preserved committed stats; offline restart reopened the app and allowed cached sample-backed training, save, and stats reopen; rapid replay did not overlap or queue; feedback audio stopped on the next question. |
 
-Do not substitute desktop WebKit for these rows. Do not mark Gate 1 passed until
-all four rows have explicit PASS evidence.
+Do not substitute desktop WebKit for the scoped latest-GA iPhone rows. The iOS
+17.x rows above are `N/A` because scope was removed by explicit user decision,
+not because those rows passed.
 
 ## Acceptance Items
 
-Record PASS or FAIL for each item in every required row.
+Record PASS, FAIL, or `N/A` for each item in the current scoped rows; here,
+`N/A` means scope exclusion rather than test success.
 
 | # | Item | Safari iOS 17 | PWA iOS 17 | Safari latest GA | PWA latest GA |
 |---:|---|---|---|---|---|
-| 1 | User-gesture audio unlock succeeds on first training start. | PENDING | PENDING | PASS | PASS |
-| 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | PENDING | PENDING | PASS | PASS |
-| 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | PENDING | PENDING | PASS | PASS |
-| 4 | Explicit tap-to-resume is required after interruption and generates a new question. | PENDING | PENDING | PASS | PASS |
-| 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | PENDING | PENDING | PASS | PASS |
-| 6 | Offline restart after one online load opens the app and allows training. | PENDING | PENDING | PASS | PASS |
-| 7 | WebKit offline transfer item: after online warm, Safari and home-screen PWA offline restart can train from cached exact piano-demo sample-backed audio. | PENDING | PENDING | PASS | PASS |
-| 8 | Rapid replay taps do not overlap audio or queue multiple playbacks. | PENDING | PENDING | PASS | PASS |
-| 9 | Feedback audio stops immediately after advancing; the next question has no old feedback audio. | PENDING | PENDING | PASS | PASS |
+| 1 | User-gesture audio unlock succeeds on first training start. | N/A | N/A | PASS | PASS |
+| 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | N/A | N/A | PASS | PASS |
+| 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | N/A | N/A | PASS | PASS |
+| 4 | Explicit tap-to-resume is required after interruption and generates a new question. | N/A | N/A | PASS | PASS |
+| 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | N/A | N/A | PASS | PASS |
+| 6 | Offline restart after one online load opens the app and allows training. | N/A | N/A | PASS | PASS |
+| 7 | WebKit offline transfer item: after online warm, Safari and home-screen PWA offline restart can train from cached exact piano-demo sample-backed audio. | N/A | N/A | PASS | PASS |
+| 8 | Rapid replay taps do not overlap audio or queue multiple playbacks. | N/A | N/A | PASS | PASS |
+| 9 | Feedback audio stops immediately after advancing; the next question has no old feedback audio. | N/A | N/A | PASS | PASS |
 
 ## Preview Workflow
 
@@ -72,14 +75,13 @@ still controls this origin, clear that origin's Safari website data and
 reinstall the home-screen PWA before retesting rather than weakening cache
 assertions.
 
-Remaining tester decisions:
+Current scope note:
 
-- The user must either provide an iOS 17.x device for the first two rows or
-  explicitly record those rows as unavailable.
+- By explicit user decision on `2026-11-13`, current MVP Gate 1 requires only
+  the two latest-GA Simon Air rows above.
 - Previously observed desktop WebKit audio evidence remains contextual only and
-  cannot satisfy or be promoted into any iPhone Safari or installed-PWA row;
-  those rows require literal Simon Air iPhone results on the exact deployed
-  origin above.
+  cannot satisfy or be promoted into the scoped iPhone Safari or installed-PWA
+  rows.
 
 ## Safari Steps
 
