@@ -127,10 +127,14 @@ and installed PWA at exact origin
 deployed candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: in both modes,
 `播放诊断音` was audible and returned the button from disabled after genuine
 completion, and one full scale-degree question was audible through answer
-reveal, submission, and `答案已保存`. Interruption, persistence, offline, replay,
-feedback-stop, and iOS 17 matrix work remain pending; desktop WebKit is not a
-substitute for iPhone evidence, and this record does not approve production
-sample quality, public redistribution licensing, or native packaging.
+reveal, submission, and `答案已保存`. The user also literally confirmed PASS in
+both modes for interruption and exclusion, explicit resume, restart
+persistence, offline restart with cached sample-backed audio plus save and stats
+reopen, rapid replay without overlap or queue, and feedback audio stopping on
+the next question. Both latest-GA Simon Air rows are therefore PASS; only the
+iOS 17 matrix rows remain pending. Desktop WebKit is not a substitute for
+iPhone evidence, and this record does not approve production sample quality,
+public redistribution licensing, or native packaging.
 
 ## Failure and Rollback
 

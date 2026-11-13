@@ -1,9 +1,8 @@
 # Gate 1 Device Matrix
 
 Gate 1 status: **NOT PASSED**. Automated browser checks prepare the evidence set,
-and targeted latest-GA Simon Air evidence for items 1-2 is recorded below, but
-the remaining iOS 17 rows and all unexecuted checks still require literal
-iPhone execution.
+and complete latest-GA Simon Air evidence for items 1-9 is recorded below, but
+the remaining iOS 17 rows still require literal iPhone execution.
 
 ## Required Device Rows
 
@@ -11,8 +10,8 @@ iPhone execution.
 |---|---:|---|---|---|
 | TBD by tester | iOS 17.x exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
 | TBD by tester | iOS 17.x exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
-| Simon Air | 26.6.2 | Safari | PARTIAL | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: `播放诊断音` was audible and the button returned from disabled after genuine completion; one complete scale-degree question was audible, the answer button appeared after playback, the answer was submitted, and `答案已保存` appeared. Acceptance items 1-2 PASS only; items 3-9 remain PENDING. |
-| Simon Air | 26.6.2 | Installed PWA | PARTIAL | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: `播放诊断音` was audible and the button returned from disabled after genuine completion; one complete scale-degree question was audible, the answer button appeared after playback, the answer was submitted, and `答案已保存` appeared. Acceptance items 1-2 PASS only; items 3-9 remain PENDING. |
+| Simon Air | 26.6.2 | Safari | PASS | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: the user literally confirmed execution and PASS for all nine latest-GA Safari items. `播放诊断音` was audible and completed genuinely; one full scale-degree question was audible through `答案已保存`; interruption excluded the active question; explicit tap-to-resume generated a new question; restart preserved committed stats; offline restart reopened the app and allowed cached sample-backed training, save, and stats reopen; rapid replay did not overlap or queue; feedback audio stopped on the next question. |
+| Simon Air | 26.6.2 | Installed PWA | PASS | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: the user literally confirmed execution and PASS for all nine latest-GA installed-PWA items. `播放诊断音` was audible and completed genuinely; one full scale-degree question was audible through `答案已保存`; interruption excluded the active question; explicit tap-to-resume generated a new question; restart preserved committed stats; offline restart reopened the app and allowed cached sample-backed training, save, and stats reopen; rapid replay did not overlap or queue; feedback audio stopped on the next question. |
 
 Do not substitute desktop WebKit for these rows. Do not mark Gate 1 passed until
 all four rows have explicit PASS evidence.
@@ -25,13 +24,13 @@ Record PASS or FAIL for each item in every required row.
 |---:|---|---|---|---|---|
 | 1 | User-gesture audio unlock succeeds on first training start. | PENDING | PENDING | PASS | PASS |
 | 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | PENDING | PENDING | PASS | PASS |
-| 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | PENDING | PENDING | PENDING | PENDING |
-| 4 | Explicit tap-to-resume is required after interruption and generates a new question. | PENDING | PENDING | PENDING | PENDING |
-| 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | PENDING | PENDING | PENDING | PENDING |
-| 6 | Offline restart after one online load opens the app and allows training. | PENDING | PENDING | PENDING | PENDING |
-| 7 | WebKit offline transfer item: after online warm, Safari and home-screen PWA offline restart can train from cached exact piano-demo sample-backed audio. | PENDING | PENDING | PENDING | PENDING |
-| 8 | Rapid replay taps do not overlap audio or queue multiple playbacks. | PENDING | PENDING | PENDING | PENDING |
-| 9 | Feedback audio stops immediately after advancing; the next question has no old feedback audio. | PENDING | PENDING | PENDING | PENDING |
+| 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | PENDING | PENDING | PASS | PASS |
+| 4 | Explicit tap-to-resume is required after interruption and generates a new question. | PENDING | PENDING | PASS | PASS |
+| 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | PENDING | PENDING | PASS | PASS |
+| 6 | Offline restart after one online load opens the app and allows training. | PENDING | PENDING | PASS | PASS |
+| 7 | WebKit offline transfer item: after online warm, Safari and home-screen PWA offline restart can train from cached exact piano-demo sample-backed audio. | PENDING | PENDING | PASS | PASS |
+| 8 | Rapid replay taps do not overlap audio or queue multiple playbacks. | PENDING | PENDING | PASS | PASS |
+| 9 | Feedback audio stops immediately after advancing; the next question has no old feedback audio. | PENDING | PENDING | PASS | PASS |
 
 ## Preview Workflow
 

@@ -3196,10 +3196,10 @@ behavior and e2e surface are unchanged.
   warning page is expected on the temporary default domain, confirmation sets an
   HTTP-only cookie with a dynamic lifetime, and only an ICP-filed custom domain
   removes it
-- Remaining Human Gate boundary: targeted Simon Air latest-GA Safari and
-  installed-PWA evidence for items 1-2 is now recorded separately, but iOS 17.x
-  evidence and items 3-9 remain pending; desktop WebKit evidence remains
-  contextual only and is not real-iPhone acceptance
+- Remaining Human Gate boundary: complete Simon Air latest-GA Safari and
+  installed-PWA evidence is now recorded separately for items 1-9, but the iOS
+  17.x rows still remain pending; desktop WebKit evidence remains contextual
+  only and is not real-iPhone acceptance
 
 Gate 1: `NOT PASSED`.
 
@@ -3276,9 +3276,15 @@ Gate 1: `NOT PASSED`.
 - Installed PWA PASS for the same two targeted checks on the same date, tester,
   device, origin, and candidate, with audible `播放诊断音` genuine completion and
   the same complete audible saved-question flow through `答案已保存`.
-- Matrix effect: latest-GA Safari and installed-PWA acceptance items 1 and 2
-  are now PASS; items 3-9 and both iOS 17 rows remain PENDING; overall Gate 1
-  stays `NOT PASSED`.
+- The user then literally confirmed on the same date, device, origin, and
+  candidate that both Safari and installed PWA also executed and passed the
+  remaining five scenario groups: interruption and exclusion, explicit resume,
+  restart persistence, offline restart with cached sample-backed audio plus save
+  and stats reopen, rapid replay without overlap or queue, and feedback audio
+  stopping on the next question.
+- Matrix effect: latest-GA Safari and installed-PWA acceptance items 1-9 are
+  now PASS; only the two iOS 17.x rows remain PENDING; overall Gate 1 stays
+  `NOT PASSED`.
 - Playback watchdogs, second playback backends, exercise or state changes,
   sample changes, native packaging, and broader MVP changes were not
   introduced.
