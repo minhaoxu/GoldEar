@@ -590,7 +590,7 @@ In `docs/verification/gate-1-device-matrix.md`, replace only the preview workflo
 Run:
 
 ```bash
-rg -n "Gate 1 status: \*\*NOT PASSED\*\*|Gate 1 remains `NOT PASSED`|Gate 1: `NOT PASSED`" docs/deployment/cloudbase-human-gate.md docs/verification/gate-1.md docs/verification/gate-1-device-matrix.md
+rg -n 'Gate 1 status: \*\*NOT PASSED\*\*|Gate 1 remains `NOT PASSED`|Gate 1: `NOT PASSED`' docs/deployment/cloudbase-human-gate.md docs/verification/gate-1.md docs/verification/gate-1-device-matrix.md
 rg -n "goldear-training-d8elsk5186b9767|https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com" docs/deployment/cloudbase-human-gate.md docs/verification/gate-1.md docs/verification/gate-1-device-matrix.md
 git diff --check
 git diff -- docs/deployment/cloudbase-human-gate.md docs/verification/gate-1.md docs/verification/gate-1-device-matrix.md

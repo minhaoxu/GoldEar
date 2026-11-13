@@ -3254,7 +3254,7 @@ Gate 1: `NOT PASSED`.
   navigation hit the mandatory CloudBase `风险提醒` interstitial, so the literal
   clean-navigation smoke remains recorded as failed. In the same fresh context,
   the official one-click `确定访问` flow then passed the original app assertions:
-  manifest, Service Worker ready or controller after reload, exact seven-WAV
+  manifest, Service Worker ready and controller after reload, exact seven-WAV
   subset enforcement, real playback completion to a visible answer button, and
   answer-save feedback without app-attributable console errors after separating
   the interstitial's own disclosed `404` noise.
