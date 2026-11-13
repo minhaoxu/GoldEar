@@ -120,10 +120,17 @@ HTTP-only cookie with a dynamic lifetime; only an ICP-filed custom domain
 removes the interstitial entirely. The interstitial page itself contributed
 disclosed `404` console noise, which was separated from app-attributable errors.
 
-Gate 1 remains `NOT PASSED`. The four real-device Safari/PWA rows remain
-pending, all 36 device-matrix cells stay `PENDING`, desktop WebKit is not a
+Gate 1 remains `NOT PASSED`. The targeted audio-session fix was accepted on
+`2026-11-13` by tester `Simon` on `Simon Air` / iOS `26.6.2` in both Safari
+and installed PWA at exact origin
+`https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com` for
+deployed candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: in both modes,
+`播放诊断音` was audible and returned the button from disabled after genuine
+completion, and one full scale-degree question was audible through answer
+reveal, submission, and `答案已保存`. Interruption, persistence, offline, replay,
+feedback-stop, and iOS 17 matrix work remain pending; desktop WebKit is not a
 substitute for iPhone evidence, and this record does not approve production
-sample quality or public redistribution licensing.
+sample quality, public redistribution licensing, or native packaging.
 
 ## Failure and Rollback
 

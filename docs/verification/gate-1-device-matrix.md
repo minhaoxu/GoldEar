@@ -1,8 +1,9 @@
 # Gate 1 Device Matrix
 
 Gate 1 status: **NOT PASSED**. Automated browser checks prepare the evidence set,
-but the required real-device Safari and installed-PWA checks below are still
-waiting for user execution on iPhone hardware.
+and targeted latest-GA Simon Air evidence for items 1-2 is recorded below, but
+the remaining iOS 17 rows and all unexecuted checks still require literal
+iPhone execution.
 
 ## Required Device Rows
 
@@ -10,8 +11,8 @@ waiting for user execution on iPhone hardware.
 |---|---:|---|---|---|
 | TBD by tester | iOS 17.x exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
 | TBD by tester | iOS 17.x exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
-| TBD by tester | Latest generally available iOS exact version required | Safari | PENDING | Add date, tester, URL, screenshots or screen recording, and notes. |
-| TBD by tester | Latest generally available iOS exact version required | Installed PWA | PENDING | Add home-screen icon screenshot, offline/restart recording, and notes. |
+| Simon Air | 26.6.2 | Safari | PARTIAL | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: `播放诊断音` was audible and the button returned from disabled after genuine completion; one complete scale-degree question was audible, the answer button appeared after playback, the answer was submitted, and `答案已保存` appeared. Acceptance items 1-2 PASS only; items 3-9 remain PENDING. |
+| Simon Air | 26.6.2 | Installed PWA | PARTIAL | 2026-11-13, tester Simon, exact origin `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, candidate `f7236617ee5881f040c165e8df07a88e37524d9f`: `播放诊断音` was audible and the button returned from disabled after genuine completion; one complete scale-degree question was audible, the answer button appeared after playback, the answer was submitted, and `答案已保存` appeared. Acceptance items 1-2 PASS only; items 3-9 remain PENDING. |
 
 Do not substitute desktop WebKit for these rows. Do not mark Gate 1 passed until
 all four rows have explicit PASS evidence.
@@ -22,8 +23,8 @@ Record PASS or FAIL for each item in every required row.
 
 | # | Item | Safari iOS 17 | PWA iOS 17 | Safari latest GA | PWA latest GA |
 |---:|---|---|---|---|---|
-| 1 | User-gesture audio unlock succeeds on first training start. | PENDING | PENDING | PENDING | PENDING |
-| 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | PENDING | PENDING | PENDING | PENDING |
+| 1 | User-gesture audio unlock succeeds on first training start. | PENDING | PENDING | PASS | PASS |
+| 2 | One full major scale-degree question: configure, start, listen, answer after audio completes, save, and show feedback. | PENDING | PENDING | PASS | PASS |
 | 3 | Background and lock-screen interruption excludes the active question rather than saving a false included answer. | PENDING | PENDING | PENDING | PENDING |
 | 4 | Explicit tap-to-resume is required after interruption and generates a new question. | PENDING | PENDING | PENDING | PENDING |
 | 5 | Committed attempt is visible after restart/reopen in same exact-fingerprint stats. | PENDING | PENDING | PENDING | PENDING |

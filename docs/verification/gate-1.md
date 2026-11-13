@@ -3196,11 +3196,10 @@ behavior and e2e surface are unchanged.
   warning page is expected on the temporary default domain, confirmation sets an
   HTTP-only cookie with a dynamic lifetime, and only an ICP-filed custom domain
   removes it
-- Remaining Human Gate boundary: real iPhone Safari and installed-PWA evidence
-  is still required for iOS 17.x and latest generally available iOS, and the
-  previously approved desktop WebKit online real-audio completion item is a
-  remaining user decision to move into real-iPhone acceptance rather than an
-  automated pass
+- Remaining Human Gate boundary: targeted Simon Air latest-GA Safari and
+  installed-PWA evidence for items 1-2 is now recorded separately, but iOS 17.x
+  evidence and items 3-9 remain pending; desktop WebKit evidence remains
+  contextual only and is not real-iPhone acceptance
 
 Gate 1: `NOT PASSED`.
 
@@ -3266,6 +3265,20 @@ Gate 1: `NOT PASSED`.
   `.cloudbase-backup/1794449278288/`
 - Exact origin:
   `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Simon Air targeted real-device acceptance on `2026-11-13` by tester `Simon`
+  on device `Simon Air` / iOS `26.6.2`, at exact origin
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`, for
+  deployed candidate `f7236617ee5881f040c165e8df07a88e37524d9f`:
+  Safari PASS for both targeted checks, with `播放诊断音` audible and the button
+  returning from disabled after genuine completion, plus one complete audible
+  scale-degree question that revealed the answer button after playback,
+  accepted an answer, and showed `答案已保存`.
+- Installed PWA PASS for the same two targeted checks on the same date, tester,
+  device, origin, and candidate, with audible `播放诊断音` genuine completion and
+  the same complete audible saved-question flow through `答案已保存`.
+- Matrix effect: latest-GA Safari and installed-PWA acceptance items 1 and 2
+  are now PASS; items 3-9 and both iOS 17 rows remain PENDING; overall Gate 1
+  stays `NOT PASSED`.
 - Playback watchdogs, second playback backends, exercise or state changes,
   sample changes, native packaging, and broader MVP changes were not
   introduced.
