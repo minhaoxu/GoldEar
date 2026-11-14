@@ -145,3 +145,54 @@ commit `f7236617ee5881f040c165e8df07a88e37524d9f`, rerun the local checks, and
 redeploy its complete `dist/` with the same guarded command. Never partially
 delete cloud paths or use `--prune`; disabling hosting or deleting the
 environment requires explicit user approval.
+
+## 2026-11-14 Interval and Recent-Trends Demo Deployment
+
+This section supersedes the earlier deployed-candidate identity for the current
+demo acceptance round. It records deployment only; the earlier Gate 1 evidence
+remains historical evidence for the scale-degree and iOS audio baseline.
+
+- Environment name: `goldear-training`
+- Environment ID: `goldear-training-d8elsk5186b9767`
+- Default HTTPS origin:
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Deployed candidate: `262a7fd5c9d06dd3432fe0c4353cd67598384fb0`
+- Deployment time: `2026-11-14 18:29:32 CST (+0800)`
+- CLI: `@cloudbase/cli@3.9.2`
+- Upload source: `./dist`
+- Upload result: `17` files found and `17` files uploaded successfully
+- Deployment backup: `.cloudbase-backup/1794651693187/`
+- Upload guards: `--verify --safe --entry index.html`
+- Destructive pruning: not used; `--prune` was absent
+- `resource/` remained untracked, was absent from `dist/`, and was not uploaded
+
+The guarded deployment command was:
+
+```text
+npx --cache /private/tmp/goldear-npm-cache --yes --package @cloudbase/cli@3.9.2 tcb hosting deploy ./dist --env-id goldear-training-d8elsk5186b9767 --verify --safe --entry index.html
+```
+
+Post-deployment verification:
+
+- Remote-byte verification: PASS. All `17` deployed files byte-match the local
+  `dist/`, and `/` serves the exact local `dist/index.html` over HTTPS.
+- Remote Chromium PWA smoke: PASS after completing the CloudBase default-domain
+  `风险提醒` confirmation flow. The manifest, Service Worker, exact seven-WAV
+  set, real audio completion, answer availability, and answer-save feedback all
+  passed. The sampled asset was `/audio/piano-demo/tone-40.wav`.
+- Hosting configuration remained online with default index document
+  `index.html` and error document `-`.
+- Local candidate gate before deployment: `npm run check` passed with `344/344`
+  tests and a successful TypeScript/Vite/PWA build; `npm run e2e` passed `13`
+  tests with the one unchanged WebKit offline-reload skip.
+
+Device acceptance is still pending for this candidate. The required next step
+is user verification on iPhone in both Safari and the installed PWA, covering
+the newly deployed interval training and recent-training trend/reset flows.
+This demo deployment is not evidence of piano-sample redistribution licensing,
+native packaging acceptance, or public production approval.
+
+If this candidate regresses remotely, stop device acceptance and redeploy the
+complete known candidate `262a7fd5c9d06dd3432fe0c4353cd67598384fb0` from a
+fresh verified build using the same guarded command. Do not use `--prune` or
+partially delete hosted paths.

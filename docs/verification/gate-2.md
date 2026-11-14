@@ -176,3 +176,51 @@ The preceding snapshots are historical. This snapshot covers the final whole-bra
 
 Local desktop-browser acceptance remains pending for the user. This snapshot does not claim CloudBase deployment, iPhone/native acceptance, public distribution, or Human Gate completion.
 
+## CloudBase demo deployment snapshot (2026-11-14)
+
+This snapshot supersedes the earlier statements that CloudBase deployment
+evidence was absent. The user authorized a demo deployment for iPhone
+acceptance; it does not approve piano-sample redistribution licensing or public
+production distribution.
+
+- Candidate: `262a7fd5c9d06dd3432fe0c4353cd67598384fb0`
+- Environment: `goldear-training-d8elsk5186b9767`
+- Origin:
+  `https://goldear-training-d8elsk5186b9767-1254803945.tcloudbaseapp.com`
+- Deployment time: `2026-11-14 18:29:32 CST (+0800)`
+- CloudBase CLI: `@cloudbase/cli@3.9.2`
+- Guarded upload: `./dist`, explicit environment ID, `--verify --safe --entry
+  index.html`, and no `--prune`
+- Result: `17/17` files uploaded; backup recorded at
+  `.cloudbase-backup/1794651693187/`
+- Remote-byte gate: PASS. All `17` deployed files byte-match local `dist/`, and
+  `/` returns the exact local `dist/index.html` over HTTPS.
+- Remote Chromium PWA smoke: PASS after the expected CloudBase default-domain
+  `风险提醒` confirmation flow. Manifest, Service Worker, exact seven-WAV set,
+  real audio completion, answer availability, and answer persistence passed;
+  the sampled asset was `/audio/piano-demo/tone-40.wav`.
+- `resource/` remained untracked, outside `dist/`, and was not uploaded.
+
+### iPhone acceptance pending
+
+Verify this exact origin in both iPhone Safari and the installed PWA:
+
+1. If the first visit shows `风险提醒`, tap `确定访问` and wait for the app home
+   screen.
+2. Complete one `10`-question interval session with audible playback, answer
+   reveal, replay, feedback audio, and successful completion.
+3. Open recent-training trends, select `音程`, and confirm that completed run
+   appears as one trend point.
+4. Start a second interval session, answer only three questions, exit, and
+   confirm that no extra trend point appears.
+5. Complete one `10`-question scale-degree session and confirm it appears only
+   under `调内音级`; switching training type must not mix the two series.
+6. Reset statistics after confirming the warning dialog. Both trend views must
+   clear while the last scale-degree and interval configurations remain
+   selected.
+7. Repeat the critical playback and trend-open checks from the installed PWA.
+
+Human iPhone Safari/PWA acceptance remains pending. Native packaging, public
+production approval, sample licensing, and the broader external-speaker versus
+headphone quality matrix remain outside this demo acceptance snapshot.
+
