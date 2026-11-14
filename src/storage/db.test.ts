@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { AudioPlanV1 } from "../audio/types";
 import type { ConfigFingerprintPayloadV1, SessionV1, AttemptV1, QuestionV1 } from "../session/types";
 
 import { PersistenceError, SessionNotFoundError, openGoldenEarDb } from "./db";
@@ -26,11 +27,11 @@ function uniqueDbName(): string {
   return name;
 }
 
-function promptPlan() {
+function promptPlan(): AudioPlanV1 {
   return {
     version: 1 as const,
     instrumentId: "piano" as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v1" as const,
     events: [{ midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 }],
   };
 }
