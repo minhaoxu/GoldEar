@@ -4,6 +4,7 @@ import type { AttemptV1, ExerciseKind, SessionV1 } from "../session/types";
 
 type GoldenEarStores = "sessions" | "attempts";
 type PersistenceStore = GoldenEarStores | "sessions+attempts";
+export const DEFAULT_GOLDEN_EAR_DB_NAME = "golden-ear";
 
 interface GoldenEarDbSchema extends DBSchema {
   sessions: {
@@ -92,7 +93,7 @@ async function runWrite<T>(
   }
 }
 
-export async function openGoldenEarDb(name = "golden-ear"): Promise<GoldenEarDb> {
+export async function openGoldenEarDb(name = DEFAULT_GOLDEN_EAR_DB_NAME): Promise<GoldenEarDb> {
   const db = await openDB<GoldenEarDbSchema>(name, 1, {
     upgrade(database) {
       if (!database.objectStoreNames.contains("sessions")) {

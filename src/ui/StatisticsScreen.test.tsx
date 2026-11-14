@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ExerciseKind } from "../session/types";
 import type { StatisticsScreenProps } from "./StatisticsScreen";
@@ -295,6 +295,82 @@ it("requires confirmation before resetting all statistics", async () => {
   expect(screen.getByRole("dialog", { name: "确认重置统计数据" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "取消" }));
   expect(onReset).not.toHaveBeenCalled();
+});
+
+it("opens from the keyboard with safe initial focus and restores focus after cancel or Escape", async () => {
+  const user = userEvent.setup();
+  render(<StatisticsScreen {...baseProps()} />);
+  const opener = screen.getByRole("button", { name: "重置统计数据" });
+
+  opener.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  expect(screen.queryByRole("dialog", { name: "确认重置统计数据" })).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "确认重置统计数据" })).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+});
+
+it("contains forward and backward Tab navigation inside the reset dialog", async () => {
+  const user = userEvent.setup();
+  render(<StatisticsScreen {...baseProps()} />);
+
+  await user.click(screen.getByRole("button", { name: "重置统计数据" }));
+  const cancel = screen.getByRole("button", { name: "取消" });
+  const confirm = screen.getByRole("button", { name: "确认删除全部统计" });
+  expect(cancel).toHaveFocus();
+
+  await user.tab({ shift: true });
+  expect(confirm).toHaveFocus();
+  await user.tab();
+  expect(cancel).toHaveFocus();
+});
+
+it("keeps reset failure alert contextual to the open dialog", async () => {
+  const onReset = vi.fn().mockRejectedValue(new Error("reset-failed"));
+  const { rerender } = render(<StatisticsScreen {...baseProps()} onReset={onReset} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+  await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+  await waitFor(() => expect(onReset).toHaveBeenCalledOnce());
+  rerender(<StatisticsScreen {...baseProps()} error="重置失败，现有统计数据未删除，请重试。" onReset={onReset} />);
+
+  const dialog = screen.getByRole("dialog", { name: "确认重置统计数据" });
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("重置失败，现有统计数据未删除，请重试。");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+});
+
+it("does not close the dialog with Escape while reset submission is pending", async () => {
+  const user = userEvent.setup();
+  const pending = deferred<void>();
+  const onReset = vi.fn(() => pending.promise);
+  render(<StatisticsScreen {...baseProps()} onReset={onReset} />);
+
+  await user.click(screen.getByRole("button", { name: "重置统计数据" }));
+  await user.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+  await waitFor(() => expect(onReset).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "取消" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "确认删除全部统计" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog", { name: "确认重置统计数据" })).toBeVisible();
+  pending.resolve();
+});
+
+it("closes after a successful reset and restores focus when the opener remains", async () => {
+  const onReset = vi.fn().mockResolvedValue(undefined);
+  render(<StatisticsScreen {...baseProps()} onReset={onReset} />);
+  const opener = screen.getByRole("button", { name: "重置统计数据" });
+
+  await userEvent.click(opener);
+  await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "确认重置统计数据" })).not.toBeInTheDocument());
+  expect(opener).toHaveFocus();
 });
 
 it("submits one reset and disables duplicate confirmation", async () => {

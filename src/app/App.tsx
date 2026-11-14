@@ -357,17 +357,27 @@ export function App({
     setStatsResetting(true);
     setStatsLoading(true);
     setError("");
+    let database: GoldenEarDb;
     try {
-      const database = await getDb();
+      database = await getDb();
       await database.resetTrainingData();
-      const nextStatsByKind = await readStatsByKind(database);
-      if (requestId !== statsRequest.current) return;
-      setStatsByKind(nextStatsByKind);
     } catch (cause) {
       if (requestId === statsRequest.current) {
         setError("重置失败，现有统计数据未删除，请重试。");
+        setStatsLoading(false);
       }
+      setStatsResetting(false);
       throw cause;
+    }
+
+    if (requestId === statsRequest.current) setStatsByKind(null);
+    try {
+      const nextStatsByKind = await readStatsByKind(database);
+      if (requestId !== statsRequest.current) return;
+      setStatsByKind(nextStatsByKind);
+    } catch {
+      if (requestId !== statsRequest.current) return;
+      setError("统计数据已删除，但刷新失败，请重试。");
     } finally {
       setStatsResetting(false);
       if (requestId === statsRequest.current) setStatsLoading(false);

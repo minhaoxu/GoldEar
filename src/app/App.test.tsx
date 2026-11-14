@@ -358,3 +358,36 @@ it("keeps data visible when reset rejects and clears it only after success", asy
     await deleteDb(name);
   }
 });
+it("treats reset as committed when the following statistics refresh fails", async () => {
+  const name = `app-reset-refresh-${crypto.randomUUID()}`;
+  const db = await openGoldenEarDb(name);
+  const completeScale = trainingSessionFixture({ id: "scale-complete", endedAt: 10 });
+  try {
+    await db.createSession(completeScale);
+    for (const attempt of trainingAttemptsFixture({ sessionId: completeScale.id, count: 10, correct: 7 })) {
+      await db.saveAttempt(attempt);
+    }
+
+    const { unmount } = render(<App openDb={async () => db} createAudio={() => fakeAudio()} />);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "统计" }));
+      expect(await screen.findByText("7/10 · 70%")).toBeVisible();
+      vi.spyOn(db, "listSessions").mockRejectedValueOnce(new Error("refresh-failed"));
+
+      await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+      await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("统计数据已删除，但刷新失败，请重试。");
+      expect(screen.getByRole("button", { name: "重试读取统计" })).toBeEnabled();
+      expect(screen.queryByText("7/10 · 70%")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "确认重置统计数据" })).not.toBeInTheDocument();
+      expect(await db.listSessions()).toEqual([]);
+      expect(await db.listAttempts()).toEqual([]);
+    } finally {
+      unmount();
+    }
+  } finally {
+    db.close();
+    await deleteDb(name);
+  }
+});

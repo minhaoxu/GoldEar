@@ -128,3 +128,27 @@ Task 6 adds **local browser-only** interval acceptance evidence and does **not**
 - CloudBase deployment evidence remains absent.
 - Native packaging acceptance remains absent.
 
+## Final-head review-fix snapshot (2026-11-14)
+
+All command evidence above this section is historical. This section records the final review-fix head after the interval-training and recent-trends corrections.
+
+- Focused suites:
+  - Command: `npm test -- src/app/App.test.tsx src/ui/StatisticsScreen.test.tsx src/statistics/recent-training.test.ts src/app/e2e-bridge.test.ts src/features/interval/feedback.test.ts src/storage/preferences.test.ts`
+  - Result: `Test Files 6 passed (6)`, `Tests 92 passed (92)`.
+- Recent-trends browser coverage:
+  - Command: `npm run e2e -- e2e/recent-training-trends.spec.ts`
+  - Result: `2 passed`, one test in Chromium and one in WebKit.
+  - The initial restricted-sandbox launch aborted both browser processes before test execution (`SIGABRT`/`EPERM`); the identical command passed with browser-launch permission.
+- Full application gate:
+  - Command: `npm run check`
+  - Result: lint passed; `Test Files 30 passed (30)`, `Tests 341 passed (341)`; TypeScript and Vite production build passed; PWA precache contains `14 entries (291.61 KiB)`.
+- Full browser gate:
+  - Command: `npm run e2e`
+  - Result: `13 passed`, `1 skipped`.
+  - The existing known skip remains the WebKit offline reload scenario in `e2e/gate-1.spec.ts`.
+- Diff gate:
+  - Command: `git diff --check`
+  - Result: clean.
+
+Local desktop-browser acceptance remains pending for the user. This snapshot does not claim CloudBase deployment, iPhone/native acceptance, public distribution, or Human Gate completion.
+

@@ -122,6 +122,28 @@ it("does not expose raw seeding without an explicit isolated dbName", async () =
   await expect(playback).resolves.toBe("completed");
 });
 
+it("does not expose or run raw seeding for the production default database name", async () => {
+  await deleteDb("golden-ear");
+  const sentinel = trainingSessionFixture({ id: "production-sentinel", endedAt: 10 });
+  const productionDb = await openDbBridgeDefaultDb();
+  await productionDb.createSession(sentinel);
+  productionDb.close();
+
+  const controls: GoldenEarE2EBridge = { dbName: "golden-ear" };
+  const deps = createE2EAppDeps(controls);
+  expect(controls.seedTrainingData).toBeUndefined();
+  expect(deps.openDb).toEqual(expect.any(Function));
+
+  const reopened = await deps.openDb!();
+  try {
+    expect(await reopened.listSessions()).toEqual([sentinel]);
+    expect(await reopened.listAttempts()).toEqual([]);
+  } finally {
+    reopened.close();
+    await deleteDb("golden-ear");
+  }
+});
+
 function bridge(): GoldenEarE2EBridge {
   return {
     audio: {

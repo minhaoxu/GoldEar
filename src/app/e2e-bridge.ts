@@ -2,7 +2,7 @@ import type { AudioEngine, PlaybackResult } from "../audio/audio-engine";
 import type { AudioPlanV1 } from "../audio/types";
 import type { AttemptV1, SessionV1 } from "../session/types";
 import type { GoldenEarDb } from "../storage/db";
-import { openGoldenEarDb } from "../storage/db";
+import { DEFAULT_GOLDEN_EAR_DB_NAME, openGoldenEarDb } from "../storage/db";
 
 type E2EAudioControls = {
   completeNext: (() => void) | null;
@@ -118,7 +118,11 @@ function createSeedTrainingData(bridge: GoldenEarE2EBridge & { dbName: string })
 
 export function createE2EAppDeps(bridge: GoldenEarE2EBridge | undefined): E2EAppDeps {
   if (!bridge) return {};
-  const seedableBridge = bridge.dbName === undefined ? null : bridge as GoldenEarE2EBridge & { dbName: string };
+  const seedableBridge = typeof bridge.dbName === "string" &&
+    bridge.dbName.trim().length > 0 &&
+    bridge.dbName !== DEFAULT_GOLDEN_EAR_DB_NAME
+    ? bridge as GoldenEarE2EBridge & { dbName: string }
+    : null;
   if (seedableBridge && !bridge.seedTrainingData) {
     bridge.seedTrainingData = createSeedTrainingData(seedableBridge);
   }

@@ -18,4 +18,25 @@ it.each([
   }));
   expect(loadLastConfig(localStorage, "scale-degree")).toBeNull();
 });
+it.each([
+  ["non-array candidates", { candidateSet: "P1,m3" }],
+  ["candidate with wrong element type", { candidateSet: ["P1", 3] }],
+  ["non-array forms", { forms: "harmonic" }],
+  ["form with wrong element type", { forms: ["harmonic", 1] }],
+  ["string question count", { questionCount: "20" }],
+  ["unsupported question count", { questionCount: 5 }],
+  ["non-finite question count", { questionCount: Number.NaN }],
+  ["null range", { questionRange: null }],
+  ["array range", { questionRange: [48, 84] }],
+  ["string range bound", { questionRange: { minMidi: "48", maxMidi: 84 } }],
+  ["fractional range bound", { questionRange: { minMidi: 48.5, maxMidi: 84 } }],
+  ["range below playable notes", { questionRange: { minMidi: 47, maxMidi: 84 } }],
+  ["range above playable notes", { questionRange: { minMidi: 48, maxMidi: 85 } }],
+])("rejects malformed interval preference field: %s", (_label, malformedField) => {
+  localStorage.setItem("golden-ear:last-config:interval", JSON.stringify({
+    schemaVersion: 1,
+    config: { ...validIntervalConfig, ...malformedField },
+  }));
+  expect(loadLastConfig(localStorage, "interval")).toBeNull();
+});
 it("does not overwrite a saved interval config when a later save is invalid",()=>{saveLastConfig(localStorage,"interval",validIntervalConfig);saveLastConfig(localStorage,"interval",{...validIntervalConfig,candidateSet:["P1"]} as IntervalConfig);expect(loadLastConfig(localStorage,"interval")).toEqual(validIntervalConfig);});

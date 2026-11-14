@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { ExerciseKind } from "../session/types";
 import type { TrainingTypeStats } from "../statistics/recent-training";
 
@@ -57,6 +57,10 @@ export function StatisticsScreen({
   const [selectedKind, setSelectedKind] = useState<ExerciseKind>("scale-degree");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [submittingReset, setSubmittingReset] = useState(false);
+  const resetOpener = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const cancelReset = useRef<HTMLButtonElement>(null);
+  const wasConfirmingReset = useRef(false);
   const selectedStats = statsByKind?.[selectedKind] ?? null;
   const points = selectedStats?.points ?? [];
   const totalPointCount = statsByKind == null
@@ -67,6 +71,46 @@ export function StatisticsScreen({
     x: pointX(index, points.length),
     y: pointY(point.score),
   }));
+
+  useEffect(() => {
+    if (confirmingReset) {
+      wasConfirmingReset.current = true;
+      cancelReset.current?.focus();
+      return;
+    }
+    if (wasConfirmingReset.current) {
+      wasConfirmingReset.current = false;
+      resetOpener.current?.focus();
+    }
+  }, [confirmingReset]);
+
+  function closeResetDialog() {
+    if (resetting || submittingReset) return;
+    setConfirmingReset(false);
+  }
+
+  function handleDialogKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeResetDialog();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...(dialog.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialog.current?.contains(document.activeElement))) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.current?.contains(document.activeElement))) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   async function handleReset() {
     if (submittingReset || resetting) return;
@@ -82,18 +126,19 @@ export function StatisticsScreen({
   }
 
   return <section aria-labelledby="statistics-title">
-    <p className="eyebrow">最近训练</p>
-    <h1 id="statistics-title">练习表现</h1>
-    <p className="muted">每种题型仅展示最近10次完整训练的得分趋势。</p>
+    <div inert={confirmingReset ? true : undefined}>
+      <p className="eyebrow">最近训练</p>
+      <h1 id="statistics-title">练习表现</h1>
+      <p className="muted">每种题型仅展示最近10次完整训练的得分趋势。</p>
 
-    {loading && !statsByKind ? <p role="status" aria-live="polite">正在加载统计数据…</p> : null}
+      {loading && !statsByKind ? <p role="status" aria-live="polite">正在加载统计数据…</p> : null}
 
-    {!loading && !statsByKind ? <>
-      {error ? <p role="alert" className="error">{error}</p> : null}
-      <button className="primary" onClick={onRetry}>重试读取统计</button>
-    </> : null}
+      {!loading && !statsByKind ? <>
+        {error ? <p role="alert" className="error">{error}</p> : null}
+        <button className="primary" onClick={onRetry}>重试读取统计</button>
+      </> : null}
 
-    {statsByKind ? <>
+      {statsByKind ? <>
       <div className="statistics-selector" aria-label="练习题型">
         {(["scale-degree", "interval"] as const).map(kind => <button
           key={kind}
@@ -111,13 +156,14 @@ export function StatisticsScreen({
             <p className="muted">已保存题数：{selectedStats?.savedAttemptCount ?? 0}</p>
           </div>
           <button
+            ref={resetOpener}
             type="button"
             className="statistics-reset"
             onClick={() => setConfirmingReset(true)}
           >重置统计数据</button>
         </div>
 
-        {error ? <p role="alert" className="error">{error}</p> : null}
+        {error && !confirmingReset ? <p role="alert" className="error">{error}</p> : null}
 
         {selectedStats && points.length > 0 ? <>
           <svg
@@ -153,23 +199,30 @@ export function StatisticsScreen({
           </ol>
         </> : <p>{totalPointCount === 0 ? "完成一次训练后将在这里看到趋势" : `最近还没有完成的${labels[selectedKind]}训练记录`}</p>}
       </div>
+    </> : null}
+    </div>
 
+    {statsByKind ? <>
       {confirmingReset ? <div
         className="statistics-dialog-backdrop"
         role="presentation"
       >
         <div
+          ref={dialog}
           className="statistics-dialog"
           role="dialog"
           aria-modal="true"
           aria-label="确认重置统计数据"
+          onKeyDown={handleDialogKeyDown}
         >
           <h2>确认重置统计数据</h2>
           <p>此操作会删除全部题型的已保存训练统计，且无法恢复。</p>
+          {error ? <p role="alert" className="error">{error}</p> : null}
           <div className="statistics-dialog-actions">
             <button
+              ref={cancelReset}
               type="button"
-              onClick={() => setConfirmingReset(false)}
+              onClick={closeResetDialog}
               disabled={resetting || submittingReset}
             >取消</button>
             <button

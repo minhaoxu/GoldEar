@@ -223,6 +223,78 @@ describe("buildTrainingTypeStats", () => {
     }
   });
 
+  it("rejects malformed included attempt values without counting or scoring them", () => {
+    const session = completedSession({ id: "s", questionCount: 10, endedAt: 1 });
+    const goodAttempts = includedAttempts("s", 9, { correct: 9 });
+    const baseBadAttempt = includedAttempts("s", 1, { correct: 1 })[0];
+    const cases: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ["empty answer", { userAnswer: "" }],
+      ["whitespace answer", { userAnswer: "  \n" }],
+      ["non-string answer", { userAnswer: 1 }],
+      ["non-boolean correctness", { isCorrect: "true" }],
+      ["non-finite response", { responseMs: Number.NaN }],
+      ["infinite response", { responseMs: Number.POSITIVE_INFINITY }],
+      ["negative response", { responseMs: -1 }],
+      ["non-numeric answered time", { answeredAt: "100" }],
+      ["non-finite answered time", { answeredAt: Number.NaN }],
+      ["infinite answered time", { answeredAt: Number.POSITIVE_INFINITY }],
+      ["negative answered time", { answeredAt: -1 }],
+    ];
+
+    for (const [label, malformedFields] of cases) {
+      const malformed = { ...baseBadAttempt, ...malformedFields } as unknown as AttemptV1;
+      const result = buildTrainingTypeStats({
+        exerciseKind: "scale-degree",
+        sessions: [session],
+        attempts: [...goodAttempts, malformed],
+      });
+      expect(result.savedAttemptCount, label).toBe(9);
+      expect(result.points, label).toEqual([]);
+    }
+  });
+
+  it("accepts false correctness and zero response and timestamp values", () => {
+    const attempts = includedAttempts("s", 10, { correct: 0 }).map((attempt) => ({
+      ...attempt,
+      responseMs: 0,
+      answeredAt: 0,
+    }));
+    const result = buildTrainingTypeStats({
+      exerciseKind: "scale-degree",
+      sessions: [completedSession({ id: "s", questionCount: 10, endedAt: 0 })],
+      attempts,
+    });
+
+    expect(result.savedAttemptCount).toBe(10);
+    expect(result.points).toEqual([{
+      sessionId: "s",
+      completedAt: 0,
+      questionCount: 10,
+      correctCount: 0,
+      score: 0,
+    }]);
+  });
+
+  it("rejects unsupported question counts and invalid completion timestamps", () => {
+    const cases: ReadonlyArray<readonly [string, Partial<SessionV1>, number]> = [
+      ["unsupported count", { questionCount: 5 as SessionV1["questionCount"] }, 5],
+      ["string count", { questionCount: "10" as unknown as SessionV1["questionCount"] }, 10],
+      ["non-finite completion", { endedAt: Number.NaN }, 10],
+      ["infinite completion", { endedAt: Number.POSITIVE_INFINITY }, 10],
+      ["negative completion", { endedAt: -1 }, 10],
+    ];
+
+    for (const [label, overrides, attemptCount] of cases) {
+      const result = buildTrainingTypeStats({
+        exerciseKind: "scale-degree",
+        sessions: [completedSession({ id: "s", questionCount: 10, endedAt: 1, ...overrides })],
+        attempts: includedAttempts("s", attemptCount, { correct: Math.min(8, attemptCount) }),
+      });
+      expect(result.savedAttemptCount, label).toBe(attemptCount);
+      expect(result.points, label).toEqual([]);
+    }
+  });
+
   it("ignores attempts from other sessions and other exercise kinds", () => {
     const result = buildTrainingTypeStats({
       exerciseKind: "scale-degree",

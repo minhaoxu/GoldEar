@@ -19,14 +19,23 @@ export type TrainingTypeStats = Readonly<{
   points: readonly TrendPoint[];
 }>;
 
+function isFiniteNonnegativeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isQuestionCount(value: unknown): value is QuestionCount {
+  return value === 10 || value === 20 || value === 50;
+}
+
 function isValidAttempt(attempt: AttemptV1, exerciseKind: ExerciseKind): boolean {
   return (
     attempt.inclusion === "included" &&
     attempt.excludedReason === null &&
-    attempt.userAnswer != null &&
-    attempt.isCorrect != null &&
-    attempt.responseMs != null &&
-    attempt.answeredAt != null &&
+    typeof attempt.userAnswer === "string" &&
+    attempt.userAnswer.trim().length > 0 &&
+    typeof attempt.isCorrect === "boolean" &&
+    isFiniteNonnegativeNumber(attempt.responseMs) &&
+    isFiniteNonnegativeNumber(attempt.answeredAt) &&
     attempt.question.exerciseKind === exerciseKind
   );
 }
@@ -62,8 +71,8 @@ export function buildTrainingTypeStats(
   const points: TrendPoint[] = [];
   for (const session of input.sessions) {
     if (session.exerciseKind !== input.exerciseKind) continue;
-    if (session.questionCount === undefined) continue;
-    if (typeof session.endedAt !== "number") continue;
+    if (!isQuestionCount(session.questionCount)) continue;
+    if (!isFiniteNonnegativeNumber(session.endedAt)) continue;
 
     const summary = attemptsBySessionId.get(session.id);
     if (!summary) continue;
