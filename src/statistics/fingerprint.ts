@@ -1,6 +1,6 @@
 import type { MajorDegree, MidiRange, PitchClass } from "../domain/music";
 import type { HintKind } from "../features/scale-degree/model";
-import type { ConfigFingerprintPayloadV1, HintKindV1 } from "../session/types";
+import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "../session/types";
 
 const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   1: 0,
@@ -22,7 +22,7 @@ export type FingerprintSource = Readonly<{
   assetVersion: string;
   generatorVersion: string;
   scoringVersion: string;
-  questionCount?: 10 | 20 | 50 | "unlimited";
+  questionCount?: QuestionCount;
   id?: string;
   startedAt?: number;
 }>;

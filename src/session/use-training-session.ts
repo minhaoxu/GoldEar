@@ -214,7 +214,7 @@ export function useTrainingSession(deps: Deps) {
     const current = stateRef.current;
     if (!isCurrent(lifecycle) || exiting.current || current.phase !== "feedback") throw new Error("next-not-allowed");
     if (completing.current) throw new Error("completion-in-progress");
-    const final = current.questionCount !== "unlimited" && current.includedCount >= current.questionCount;
+    const final = current.includedCount >= current.questionCount;
     if (final) {
       completing.current = true;
       try {
@@ -237,7 +237,7 @@ export function useTrainingSession(deps: Deps) {
     recovering.current = true;
     const playback = ++playbackGeneration.current;
     const current = stateRef.current;
-    const final = current.questionCount !== "unlimited" && current.includedCount >= current.questionCount;
+    const final = current.includedCount >= current.questionCount;
     if (final) completing.current = true;
     const canContinue = () => isCurrent(lifecycle) && playbackGeneration.current === playback && !exiting.current && stateRef.current.phase === "audio-blocked" && !stateRef.current.pendingAttempt;
     try {
@@ -290,7 +290,7 @@ export function useTrainingSession(deps: Deps) {
         lifecycle = ++lifecycleGeneration.current;
       }
       const current = stateRef.current;
-      const shouldFinish = created.current && current.phase !== "persistence-blocked" && (current.questionCount === "unlimited" || current.includedCount >= current.questionCount);
+      const shouldFinish = created.current && current.phase !== "persistence-blocked" && current.includedCount >= current.questionCount;
       if (shouldFinish) await deps.db.finishSession(deps.session.id, deps.now());
       if (isCurrent(lifecycle)) transition({ type: "EXIT" });
     } finally {

@@ -61,7 +61,7 @@ export function TrainingScreen({ session, onFeedback, onExit, onHome, initialErr
     }
   }
   const attempt = state.phase === "feedback" ? state.pendingAttempt : null;
-  const finalQuestion = state.questionCount !== "unlimited" && state.includedCount >= state.questionCount;
+  const finalQuestion = state.includedCount >= state.questionCount;
   const status = {
     preparing: "正在准备训练…", playing: "正在播放，请仔细听",
     "awaiting-answer": "请选择你听到的音级", persisting: "正在保存答案…",
@@ -73,7 +73,7 @@ export function TrainingScreen({ session, onFeedback, onExit, onHome, initialErr
 
   return <section aria-labelledby="training-title">
     <div className="training-top">
-      <span>已保存有效题数：{state.includedCount}{state.questionCount === "unlimited" ? " · 不限" : ` / ${state.questionCount}`}</span>
+      <span>已保存有效题数：{state.includedCount} / {state.questionCount}</span>
       <button disabled={completing || state.phase === "completed"} onClick={() => {
         void run(async () => { await session.exit(); onExit?.(); }, "completion");
       }}>退出训练</button>

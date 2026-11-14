@@ -20,7 +20,7 @@ function deps() {
 describe("useTrainingSession", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  async function realDbFixture(questionCount: Parameters<typeof useTrainingSession>[0]["questionCount"] = "unlimited") {
+  async function realDbFixture(questionCount: Parameters<typeof useTrainingSession>[0]["questionCount"] = 10) {
     const name = `session-exit-${crypto.randomUUID()}`;
     const db = await openGoldenEarDb(name);
     const f = deps();
@@ -40,7 +40,7 @@ describe("useTrainingSession", () => {
     } };
   }
 
-  it("locally exits unlimited preparation after a real create transaction fails", async () => {
+  it("locally exits fixed-session preparation after a real create transaction fails", async () => {
     const f = await realDbFixture();
     const nativeAdd = IDBObjectStore.prototype.add;
     const abort = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
@@ -60,13 +60,12 @@ describe("useTrainingSession", () => {
     } finally { abort.mockRestore(); await f.dispose(); }
   });
 
-  it.each(["success", "failure", "finish-failure", "fixed"] as const)("reconciles exact in-flight creation on %s before exiting", async (outcome) => {
-    const f = await realDbFixture(outcome === "fixed" ? 10 : "unlimited");
+  it.each(["success", "failure"] as const)("reconciles exact in-flight creation on %s before a fixed early exit", async (outcome) => {
+    const f = await realDbFixture();
     const pending = deferred<void>();
     const create = f.createSession;
     f.create.mockImplementationOnce(async value => { await pending.promise; await create(value); });
     const error = new Error("create-failed");
-    if (outcome === "finish-failure") f.finish.mockRejectedValueOnce(new Error("finish-failed"));
     try {
       let started!: Promise<unknown>; let exited!: Promise<unknown>; let duplicate!: Promise<unknown>; let settled = false;
       act(() => { started = f.result.current.start().then(() => undefined, value => value); });
@@ -86,24 +85,19 @@ describe("useTrainingSession", () => {
       expect(settledBeforeCreate).toBe(false);
       expect(finishBeforeCreate).toBe(0);
       expect(await started).toBe(outcome === "failure" ? error : undefined);
-      if (outcome === "finish-failure") {
-        expect(await exited).toEqual(new Error("finish-failed"));
-        expect(f.result.current.state.phase).toBe("preparing");
-        await act(() => f.result.current.start());
-        await act(() => f.result.current.exit());
-      } else expect(await exited).toBeUndefined();
+      expect(await exited).toBeUndefined();
       expect(f.result.current.state.phase).toBe("completed");
       expect(f.create).toHaveBeenCalledOnce();
       expect(f.generator.next).not.toHaveBeenCalled();
       expect(f.audio.play).not.toHaveBeenCalled();
-      expect(f.finish).toHaveBeenCalledTimes(outcome === "failure" || outcome === "fixed" ? 0 : outcome === "finish-failure" ? 2 : 1);
+      expect(f.finish).not.toHaveBeenCalled();
       const stored = await f.db.getSession(sessionData.id);
       if (outcome === "failure") expect(stored).toBeUndefined();
-      else expect(stored?.endedAt).toBe(outcome === "fixed" ? null : 1000);
+      else expect(stored?.endedAt).toBeNull();
     } finally { await f.dispose(); }
   });
 
-  it.each(["preparing", "audio-blocked", "resume"] as const)("exits unlimited %s before creation without finishing a missing record", async (boundary) => {
+  it.each(["preparing", "audio-blocked", "resume"] as const)("exits fixed-session %s before creation without finishing a missing record", async (boundary) => {
     const f = await realDbFixture();
     const resume = deferred<void>();
     let started = Promise.resolve();
@@ -125,7 +119,7 @@ describe("useTrainingSession", () => {
     } finally { resume.resolve(); await started; await f.dispose(); }
   });
 
-  it("releases a failed creation so a fresh start can create and finish the same session", async () => {
+  it("releases a failed creation so a fresh start can create and early-exit the same session", async () => {
     const f = await realDbFixture();
     const error = new Error("create-failed");
     f.create.mockRejectedValueOnce(error);
@@ -139,8 +133,8 @@ describe("useTrainingSession", () => {
       expect(f.create).toHaveBeenCalledTimes(2);
       expect(f.generator.next).toHaveBeenCalledOnce();
       expect(f.audio.play).toHaveBeenCalledOnce();
-      expect(f.finish).toHaveBeenCalledOnce();
-      expect((await f.db.getSession(sessionData.id))?.endedAt).toBe(1000);
+      expect(f.finish).not.toHaveBeenCalled();
+      expect((await f.db.getSession(sessionData.id))?.endedAt).toBeNull();
     } finally { await f.dispose(); }
   });
 
@@ -163,11 +157,10 @@ describe("useTrainingSession", () => {
     } finally { await f.dispose(); }
   });
 
-  it.each(["included", "excluded"] as const)("reconciles the existing %s write before unlimited exit and retains accounted state after finish failure", async (inclusion) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
-    const write = deferred<void>(); const finish = deferred<void>();
+  it.each(["included", "excluded"] as const)("reconciles the existing %s write before a fixed early exit", async (inclusion) => {
+    const f = deps();
+    const write = deferred<void>();
     f.db.saveAttempt.mockReturnValueOnce(write.promise);
-    f.db.finishSession.mockReturnValueOnce(finish.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
     if (inclusion === "included") act(() => { answered = result.current.answer(3); });
@@ -190,22 +183,17 @@ describe("useTrainingSession", () => {
       await expect(result.current.exit()).rejects.toThrow("completion-in-progress");
       write.resolve(); await answered;
     });
-    await waitFor(() => expect(f.db.finishSession).toHaveBeenCalledOnce());
-    const accountedPhase = inclusion === "included" ? "feedback" : "audio-blocked";
-    const accountedState = result.current.state;
-    await act(async () => { finish.reject(new Error("finish-failed")); await exited; });
-    expect(finishCallsBeforeCommit).toBe(0); expect(await exited).toBe("finish-failed");
-    expect(accountedState).toMatchObject({ phase: accountedPhase, includedCount: inclusion === "included" ? 1 : 0, pendingAttempt: inclusion === "included" ? pending : null });
-    expect(result.current.state).toEqual(accountedState);
-    if (inclusion === "excluded") expect(result.current.state.question).toBeNull();
+    await act(async () => { await answered; await exited; });
+    expect(finishCallsBeforeCommit).toBe(0); expect(await exited).toBeNull();
+    expect(result.current.state).toMatchObject({ phase: "completed", includedCount: inclusion === "included" ? 1 : 0 });
     expect(f.db.saveAttempt.mock.calls[0]![0]).toStrictEqual(pending);
     expect(f.db.saveAttempt).toHaveBeenCalledOnce();
     await act(() => result.current.exit());
-    expect(result.current.state.phase).toBe("completed"); expect(f.db.finishSession).toHaveBeenCalledTimes(2);
+    expect(result.current.state.phase).toBe("completed"); expect(f.db.finishSession).not.toHaveBeenCalled();
     expect(f.db.saveAttempt).toHaveBeenCalledOnce(); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
   });
   it.each(["included", "excluded"] as const)("reconciles failed %s write before local exit without finishing the DB session", async (inclusion) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+    const f = deps();
     const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
@@ -228,7 +216,7 @@ describe("useTrainingSession", () => {
     await act(() => result.current.exit()); expect(f.db.finishSession).not.toHaveBeenCalled();
   });
   it.each(["included", "excluded"] as const)("unmount invalidates persistence and exit while waiting for a %s write", async (inclusion) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+    const f = deps();
     const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result, unmount } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
@@ -564,58 +552,6 @@ describe("useTrainingSession", () => {
     expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
     expect(f.audio.cancel).toHaveBeenCalledTimes(outcome === "success" ? 1 : 2);
   });
-  it.each(["success", "failure"] as const)("reserves unlimited exit synchronously on %s and allows retry after failure", async (outcome) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
-    const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    const reduce = vi.spyOn(reducerModule, "trainingReducer");
-    let first!: Promise<string | null>; let duplicate!: Promise<string | null>;
-    act(() => {
-      first = result.current.exit().then(() => null, (error: Error) => error.message);
-      duplicate = result.current.exit().then(() => null, (error: Error) => error.message);
-    });
-    const calls = { finish: f.db.finishSession.mock.calls.length, cancel: f.audio.cancel.mock.calls.length };
-    await act(async () => {
-      await result.current.start();
-      await expect(result.current.answer(3)).rejects.toThrow("answer-not-allowed");
-      await expect(result.current.replayCue()).rejects.toThrow("replay-not-allowed");
-      await expect(result.current.next()).rejects.toThrow("next-not-allowed");
-      await expect(result.current.retryPersistence()).rejects.toThrow("retry-not-allowed");
-      await expect(result.current.resumeAudioFromUserGesture()).rejects.toThrow("resume-not-allowed");
-      for (const listener of f.stateListeners) listener();
-    });
-    expect(f.db.saveAttempt).not.toHaveBeenCalled(); expect(f.audio.play).toHaveBeenCalledOnce();
-    await act(async () => { if (outcome === "success") done.resolve(); else done.reject(new Error("exit-failed")); await first; await duplicate; });
-    expect(calls).toEqual({ finish: 1, cancel: 1 }); expect(await duplicate).toBe("completion-in-progress");
-    if (outcome === "failure") {
-      expect(await first).toBe("exit-failed"); expect(result.current.state.phase).toBe("awaiting-answer");
-      await act(() => result.current.answer(3)); expect(result.current.state.phase).toBe("feedback");
-      f.db.finishSession.mockResolvedValue(undefined);
-      await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledTimes(2);
-    }
-    expect(result.current.state.phase).toBe("completed");
-    expect(reduce.mock.calls.filter(([state, action]) => action.type === "EXIT" && state.phase === "completed")).toEqual([]);
-  });
-  it.each(["preparing", "feedback", "audio-blocked"] as const)("blocks new work during deferred exit from %s", async (phase) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
-    const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps));
-    if (phase !== "preparing") await act(() => result.current.start());
-    if (phase === "feedback") await act(() => result.current.answer(3));
-    if (phase === "audio-blocked") {
-      f.audio.currentState.mockReturnValue("suspended"); await act(async () => { for (const listener of f.stateListeners) listener(); });
-      f.audio.currentState.mockReturnValue("running");
-    }
-    const calls = { create: f.db.createSession.mock.calls.length, generate: f.generator.next.mock.calls.length, play: f.audio.play.mock.calls.length, resume: f.audio.resumeFromUserGesture.mock.calls.length };
-    let exited!: Promise<void>; let action!: Promise<string | null>;
-    act(() => {
-      exited = result.current.exit();
-      action = (phase === "preparing" ? result.current.start() : phase === "feedback" ? result.current.next() : result.current.resumeAudioFromUserGesture()).then(() => null, (error: Error) => error.message);
-    });
-    await act(async () => { done.resolve(); await exited; await action; });
-    expect({ create: f.db.createSession.mock.calls.length, generate: f.generator.next.mock.calls.length, play: f.audio.play.mock.calls.length, resume: f.audio.resumeFromUserGesture.mock.calls.length }).toEqual(calls);
-    expect(result.current.state.phase).toBe("completed");
-  });
   it("shares the completion reservation between final next and exit", async () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1;
     const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
@@ -628,23 +564,8 @@ describe("useTrainingSession", () => {
     await act(() => result.current.exit());
     expect(reduce).not.toHaveBeenCalled(); expect(f.db.finishSession).toHaveBeenCalledOnce();
   });
-  it("retires a cancelled replay on failed exit before a newer replay starts", async () => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
-    const old = deferred<"completed">(); const fresh = deferred<"completed">();
-    f.audio.play.mockResolvedValueOnce("completed").mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
-    f.db.finishSession.mockRejectedValueOnce(new Error("exit-failed"));
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    let retired!: Promise<void>; act(() => { retired = result.current.replayCue(); });
-    await act(async () => { await expect(result.current.exit()).rejects.toThrow("exit-failed"); });
-    let replayed!: Promise<void>; act(() => { replayed = result.current.replayPrompt(); });
-    await act(async () => { old.resolve("completed"); await retired; });
-    await expect(result.current.answer(3)).rejects.toThrow("answer-not-allowed");
-    expect(f.db.saveAttempt).not.toHaveBeenCalled(); expect(f.audio.play).toHaveBeenCalledTimes(3);
-    await act(async () => { fresh.resolve("completed"); await replayed; });
-    await act(() => result.current.answer(3)); expect(result.current.state.phase).toBe("feedback");
-  });
-  it.each(["included", "excluded"] as const)("exits a blocked %s attempt without finishing the unlimited DB session", async (inclusion) => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited";
+  it.each(["included", "excluded"] as const)("exits a blocked %s attempt without finishing the fixed DB session", async (inclusion) => {
+    const f = deps();
     f.db.saveAttempt.mockRejectedValue(new Error("write-failed"));
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     if (inclusion === "included") await act(() => result.current.answer(3));
@@ -944,8 +865,8 @@ describe("useTrainingSession", () => {
   it("finishes a fixed quota exit from feedback", async () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3)); await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("completed");
   });
-  it("awaits unlimited exit completion and leaves fixed early exits unfinished", async () => {
-    const f = deps(); (f.deps as { questionCount: string }).questionCount = "unlimited"; const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); act(() => { void result.current.exit(); }); expect(result.current.state.phase).not.toBe("completed"); expect(f.db.saveAttempt).not.toHaveBeenCalled(); await act(() => done.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("completed"));
+  it("leaves fixed early exits unfinished", async () => {
+    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.exit()); expect(result.current.state.phase).toBe("completed"); expect(f.db.finishSession).not.toHaveBeenCalled();
     const fixed = deps(); const hook = renderHook(() => useTrainingSession(fixed.deps)); await act(() => hook.result.current.exit()); expect(fixed.db.finishSession).not.toHaveBeenCalled();
   });
 });

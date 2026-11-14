@@ -8,7 +8,7 @@ import {validConfig} from "../test/ui-fixtures";
 import {loadLastConfig} from "../storage/preferences";
 beforeEach(()=>localStorage.clear());afterEach(cleanup);
 function fakeAudio() {return {currentState:vi.fn(()=>"running"),subscribeState:vi.fn(()=>()=>{}),resumeFromUserGesture:vi.fn().mockResolvedValue(undefined),play:vi.fn().mockResolvedValue("completed"),cancel:vi.fn()} as unknown as AudioEngine;}
-it("unlocks App navigation after unlimited session creation fails and exits locally", async () => {
+it("unlocks App navigation after fixed-session creation fails and exits locally", async () => {
   const name = `app-create-exit-${crypto.randomUUID()}`;
   const db = await openGoldenEarDb(name);
   const finish = vi.spyOn(db, "finishSession");
@@ -17,7 +17,6 @@ it("unlocks App navigation after unlimited session creation fails and exits loca
   const { unmount } = render(<App createAudio={() => audio} openDb={async () => db} registerUpdates={() => async () => {}} randomUUID={() => "failed-session"}/>);
   try {
     await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
-    await userEvent.click(screen.getByRole("radio", { name: "不限" }));
     await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("无法开始训练");
     expect(screen.getByRole("status")).toHaveTextContent("正在准备训练");
@@ -32,6 +31,21 @@ it("unlocks App navigation after unlimited session creation fails and exits loca
     expect(finish).not.toHaveBeenCalled();
     expect(await db.getSession("failed-session")).toBeUndefined();
     expect(audio.play).not.toHaveBeenCalled();
+  } finally {
+    unmount(); db.close();
+    await new Promise<void>(resolve => { indexedDB.deleteDatabase(name).onsuccess = () => resolve(); });
+  }
+});
+it("persists the selected target on every newly created session", async () => {
+  const name = `app-session-target-${crypto.randomUUID()}`;
+  const db = await openGoldenEarDb(name);
+  const createSession = vi.spyOn(db, "createSession");
+  const { unmount } = render(<App createAudio={() => fakeAudio()} openDb={async () => db} randomUUID={() => "session-10"}/>);
+  try {
+    await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
+    await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+    await screen.findByRole("button", { name: "1级" });
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ id: "session-10", questionCount: 10 }));
   } finally {
     unmount(); db.close();
     await new Promise<void>(resolve => { indexedDB.deleteDatabase(name).onsuccess = () => resolve(); });
@@ -103,28 +117,21 @@ it("registers PWA updates explicitly and offers an actionable inactive-session p
   await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
   expect(pwa.update).toHaveBeenCalledExactlyOnceWith(true);
 });
-it("keeps an update pending while an unlimited session exits and shows it after completion", async () => {
+it("shows a pending update after an early fixed-session exit completes locally", async () => {
   const pwa = controlledRegistration();
   const db = await openGoldenEarDb("app-pwa-exit");
-  let finish!: () => void;
-  const savedFinish = db.finishSession;
-  db.finishSession = vi.fn(async (id, endedAt) => {
-    await new Promise<void>(resolve => { finish = resolve; });
-    await savedFinish(id, endedAt);
-  });
+  const finish = vi.spyOn(db, "finishSession");
   render(<App registerUpdates={pwa.register} createAudio={() => fakeAudio()} openDb={async () => db}/>);
   await userEvent.click(screen.getByRole("button", { name: /调内音级/ }));
-  await userEvent.click(screen.getByRole("radio", { name: "不限" }));
   await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
   await screen.findByRole("button", { name: "1级" });
   await act(async () => pwa.notify());
   expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
   expect(pwa.update).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "退出训练" }));
-  expect(db.finishSession).toHaveBeenCalledOnce();
-  expect(screen.queryByRole("button", { name: "刷新以更新" })).toBeNull();
-  await act(async () => finish());
   await screen.findByRole("heading", { name: "训练结束" });
+  expect(finish).not.toHaveBeenCalled();
+  expect(await screen.findByRole("button", { name: "刷新以更新" })).toBeVisible();
   await userEvent.click(await screen.findByRole("button", { name: "刷新以更新" }));
   expect(pwa.update).toHaveBeenCalledExactlyOnceWith(true);
   db.close();

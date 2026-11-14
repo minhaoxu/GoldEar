@@ -31,7 +31,7 @@ function deferred() {
 }
 const completions = [
   { label: "结束训练", method: "next", count: 10 },
-  { label: "退出训练", method: "exit", count: "unlimited" },
+  { label: "退出训练", method: "exit", count: 10 },
 ] as const;
 it.each(completions)("keeps $method completion locked after cancelled feedback settles", async ({ label, method, count }) => {
   const session = controlledSession("feedback");

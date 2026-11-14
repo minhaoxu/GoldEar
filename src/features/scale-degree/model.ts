@@ -2,6 +2,7 @@ import type { AudioPlanV1 } from "../../audio/types";
 import type { MajorDegree, MidiRange, PitchClass } from "../../domain/music";
 import { midiForDegreeInRange } from "../../domain/music";
 import { ShuffleBag } from "../../domain/shuffle-bag";
+import type { QuestionCount } from "../../session/types";
 
 import { buildHintPlan, buildPromptPlan, findCueAnchor } from "./hints";
 
@@ -14,7 +15,7 @@ export type ScaleDegreeConfig = Readonly<{
   questionRange: MidiRange;
   instrumentId: "piano";
   assetVersion: "piano-demo-v1";
-  questionCount: 10 | 20 | 50 | "unlimited";
+  questionCount: QuestionCount;
 }>;
 
 export type ScaleDegreeQuestion = Readonly<{

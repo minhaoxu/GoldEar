@@ -1,8 +1,8 @@
 import type { FeedbackPlanV1 } from "../audio/types";
-import type { AttemptV1, QuestionV1, SessionV1 } from "./types";
+import type { AttemptV1, QuestionCount, QuestionV1, SessionV1 } from "./types";
 
 export type TrainingPhase = "preparing" | "playing" | "awaiting-answer" | "persisting" | "feedback" | "audio-blocked" | "persistence-blocked" | "completed";
-export type TrainingState = Readonly<{ phase: TrainingPhase; session: SessionV1; questionCount: number | "unlimited"; includedCount: number; question: QuestionV1 | null; responseStartedAt: number | null; cueReplayCount: number; promptReplayCount: number; pendingAttempt: AttemptV1 | null; audioRecoveryRequired: boolean }>;
+export type TrainingState = Readonly<{ phase: TrainingPhase; session: SessionV1; questionCount: QuestionCount; includedCount: number; question: QuestionV1 | null; responseStartedAt: number | null; cueReplayCount: number; promptReplayCount: number; pendingAttempt: AttemptV1 | null; audioRecoveryRequired: boolean }>;
 export type TrainingAction =
   | { type: "QUESTION_READY"; question: QuestionV1 }
   | { type: "PLAYBACK_COMPLETED"; now: number }
@@ -51,9 +51,9 @@ export function trainingReducer(state: TrainingState, action: TrainingAction): T
         : { ...state, phase: "audio-blocked", includedCount, question: null, pendingAttempt: null, responseStartedAt: null };
     }
     case "AUDIO_RECOVERY_COMPLETED":
-      if (state.phase !== "audio-blocked" || state.pendingAttempt || state.questionCount === "unlimited" || state.includedCount < state.questionCount) throw new Error("recovery-completion-not-allowed");
+      if (state.phase !== "audio-blocked" || state.pendingAttempt || state.includedCount < state.questionCount) throw new Error("recovery-completion-not-allowed");
       return { ...state, phase: "completed", audioRecoveryRequired: false };
-    case "NEXT": if (state.phase !== "feedback") throw new Error("next-not-allowed"); return state.questionCount !== "unlimited" && state.includedCount >= state.questionCount ? { ...state, phase: "completed" } : { ...state, phase: "preparing", question: null, pendingAttempt: null, responseStartedAt: null };
+    case "NEXT": if (state.phase !== "feedback") throw new Error("next-not-allowed"); return state.includedCount >= state.questionCount ? { ...state, phase: "completed" } : { ...state, phase: "preparing", question: null, pendingAttempt: null, responseStartedAt: null };
     case "EXIT": return { ...state, phase: "completed" };
   }
 }

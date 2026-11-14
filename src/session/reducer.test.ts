@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { createTrainingState, trainingReducer } from "./reducer";
-import type { QuestionV1, SessionV1 } from "./types";
+import type { QuestionCount, QuestionV1, SessionV1 } from "./types";
 
 const session = { id: "s", configFingerprint: "f" } as SessionV1;
 const question = { id: "q", correctAnswer: "3" } as QuestionV1;
 const awaiting = () => trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }) && trainingReducer(trainingReducer(createTrainingState(session, 10), { type: "QUESTION_READY", question }), { type: "PLAYBACK_COMPLETED", now: 1000 });
+// @ts-expect-error unlimited sessions were removed from the product contract
+const removedCount: QuestionCount = "unlimited";
+void removedCount;
 
 describe("trainingReducer", () => {
   it("retires an unplayed failed question without creating an attempt", () => {
@@ -74,5 +77,9 @@ describe("trainingReducer", () => {
     const final = trainingReducer({ ...persisting, includedCount: 9 }, { type: "PERSISTED" });
     expect(final.phase).toBe("feedback");
     expect(trainingReducer(final, { type: "NEXT" }).phase).toBe("completed");
+  });
+  it("keeps a fixed session unfinished when the user exits early", () => {
+    const state = createTrainingState({ ...session, questionCount: 10, endedAt: null }, 10);
+    expect(trainingReducer(state, { type: "EXIT" }).session.endedAt).toBeNull();
   });
 });

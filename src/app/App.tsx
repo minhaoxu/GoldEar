@@ -110,7 +110,7 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
       if (engine.currentState() !== "running") throw new Error("audio-context-blocked");
       const database = await getDb();
       const fingerprint = await fingerprintConfig({ ...nextConfig, ...versions, exerciseKind: "scale-degree" });
-      const session = { schemaVersion: 1 as const, id: randomUUID(), exerciseKind: "scale-degree" as const, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, startedAt: now(), endedAt: null };
+      const session = { schemaVersion: 1 as const, id: randomUUID(), exerciseKind: "scale-degree" as const, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, questionCount: nextConfig.questionCount, startedAt: now(), endedAt: null };
       const sessionDb: GoldenEarDb = {
         ...database,
         async createSession(value) { await database.createSession(value); remember(nextConfig); },

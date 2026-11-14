@@ -5,6 +5,7 @@ export type AttemptInclusion = "included" | "excluded";
 export type ExcludedReason = "audio-interrupted" | null;
 export type HintKindV1 = "tonic" | "scale" | "I-V-I";
 export type IntervalFormV1 = "melodicAscending" | "melodicDescending" | "harmonic";
+export type QuestionCount = 10 | 20 | 50;
 
 export type ConfigFingerprintPayloadV1 = Readonly<{
   version: 1;
@@ -41,6 +42,7 @@ export type SessionV1 = Readonly<{
   exerciseKind: ExerciseKind;
   normalizedConfig: ConfigFingerprintPayloadV1;
   configFingerprint: string;
+  questionCount?: QuestionCount;
   startedAt: number;
   endedAt: number | null;
 }>;

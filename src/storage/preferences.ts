@@ -1,4 +1,5 @@
 import { validateScaleDegreeConfig, type ScaleDegreeConfig } from "../features/scale-degree/model";
+import type { QuestionCount } from "../session/types";
 import type { ExerciseKind } from "../session/types";
 
 type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
@@ -16,7 +17,7 @@ function isConfig(value: unknown): value is ScaleDegreeConfig {
     || !Array.isArray(c.candidateSet) || c.candidateSet.some(d => !Number.isInteger(d) || d < 1 || d > 7)
     || new Set(c.candidateSet).size !== c.candidateSet.length
     || typeof c.hintKind !== "string" || !["tonic", "scale", "I-V-I"].includes(c.hintKind)
-    || ![10, 20, 50, "unlimited"].includes(c.questionCount as number | string)
+    || !([10, 20, 50] as const satisfies readonly QuestionCount[]).includes(c.questionCount as QuestionCount)
     || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v1"
     || !range || !Number.isInteger(range.minMidi) || !Number.isInteger(range.maxMidi)
     || Number(range.minMidi) < 48 || Number(range.maxMidi) > 84) return false;
