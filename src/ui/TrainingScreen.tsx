@@ -85,7 +85,7 @@ export function TrainingScreen({ session, exercise, onFeedback, onExit, onHome, 
       {state.phase === "preparing" && (error || initialError) && <button disabled={busy} onClick={() => void run(session.start)}>重试开始</button>}
       {state.phase === "playing" && <div className="listening" aria-hidden="true">♪</div>}
       {state.phase === "awaiting-answer" && <>
-        <div className="answer-grid">{exercise.answerOptions.map(option =>
+        <div className={`answer-grid${exercise.kind === "interval" ? " answer-grid-interval" : ""}`}>{exercise.answerOptions.map(option =>
           <button key={option.value} disabled={busy} onClick={() => void run(() => session.answer(option.value))}>{option.label}</button>)}</div>
         <div className="replay-row">
           {state.question?.cuePlan && <button disabled={busy} onClick={() => void run(session.replayCue)}>重播提示</button>}

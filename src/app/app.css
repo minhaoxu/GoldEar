@@ -45,8 +45,10 @@ input { accent-color: #775d2c; margin: 0; width: 16px; height: 16px; }
 .training-status { min-height: 52px; color: #696b70; }
 .training-body { min-height: 220px; padding-top: 24px; }
 .listening { font-size: 80px; text-align: center; color: var(--gold); padding: 32px; }
-.answer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
-.answer-grid button { min-height: 64px; font-size: 18px; background: #fcfbf7; }
+.answer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.answer-grid button { min-height: 72px; font-size: 22px; background: #fcfbf7; }
+.answer-grid-interval { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.answer-grid-interval button { min-height: 64px; font-size: 18px; }
 .replay-row { display: flex; gap: 12px; margin-top: 24px; }
 .replay-row button { flex: 1; }
 .feedback-result { font-size: 28px; color: #775d2c; }

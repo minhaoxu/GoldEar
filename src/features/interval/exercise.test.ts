@@ -59,6 +59,17 @@ describe("interval exercise", () => {
     });
   });
 
+  it("uses the interval-specific whole-question replay label", () => {
+    const exercise = createIntervalExercise(
+      DEFAULT_INTERVAL_CONFIG,
+      PLAYABLE_RANGE,
+      () => 0,
+      () => "q-1",
+    );
+
+    expect(exercise.promptReplayLabel).toBe("重播整道音程");
+  });
+
   it("rejects a globally known interval id when it is not configured for this exercise", () => {
     const exercise = createIntervalExercise(
       DEFAULT_INTERVAL_CONFIG,

@@ -63,7 +63,7 @@ export function createIntervalExercise(
     kind: "interval",
     title: "音程",
     awaitingAnswerText: "请选择你听到的音程",
-    promptReplayLabel: "重播整道题",
+    promptReplayLabel: "重播整道音程",
     answerOptions,
     answerLabel: (answer) => INTERVAL_LABELS[answer as keyof typeof INTERVAL_LABELS] ?? answer,
     nextQuestion: (session) => snapshot(generator.next(), session),
