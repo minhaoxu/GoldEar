@@ -164,6 +164,36 @@ describe("openGoldenEarDb", () => {
     }
   });
 
+  it("lists sessions by exercise type without changing stored records", async () => {
+    const db = await openGoldenEarDb(uniqueDbName());
+    try {
+      await db.createSession(session({ id: "scale", exerciseKind: "scale-degree" }));
+      await db.createSession(session({ id: "interval", exerciseKind: "interval" }));
+
+      expect(await db.listSessions("interval")).toEqual([
+        session({ id: "interval", exerciseKind: "interval" }),
+      ]);
+      expect(await db.listSessions()).toHaveLength(2);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("clears sessions and attempts in one transaction", async () => {
+    const db = await openGoldenEarDb(uniqueDbName());
+    try {
+      await db.createSession(session({ id: "complete" }));
+      await db.saveAttempt(includedAttempt({ sessionId: "complete" }));
+
+      await db.resetTrainingData();
+
+      expect(await db.listSessions()).toEqual([]);
+      expect(await db.listAttempts()).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
   it("rejects finishSession for a missing session with SessionNotFoundError instead of PersistenceError", async () => {
     const db = await openGoldenEarDb(uniqueDbName());
     try {
@@ -229,6 +259,54 @@ describe("openGoldenEarDb", () => {
     } finally {
       abortSpy.mockRestore();
       db.close();
+    }
+  });
+
+  it("rejects resetTrainingData when the native transaction aborts and rolls back both stores after reopening", async () => {
+    const name = uniqueDbName();
+    const db = await openGoldenEarDb(name);
+
+    const originalSession = session({ id: "session-to-keep" });
+    const originalAttempt = includedAttempt({ id: "attempt-to-keep", sessionId: originalSession.id });
+
+    await db.createSession(originalSession);
+    await db.saveAttempt(originalAttempt);
+
+    const nativeClear = IDBObjectStore.prototype.clear;
+    const abortSpy = vi
+      .spyOn(IDBObjectStore.prototype, "clear")
+      .mockImplementation(function (this: IDBObjectStore): IDBRequest<undefined> {
+        const request = nativeClear.apply(this);
+        if (this.transaction.db.name === name && this.name === "attempts") {
+          request.addEventListener(
+            "success",
+            () => {
+              this.transaction.abort();
+            },
+            { once: true },
+          );
+        }
+        return request;
+      });
+
+    try {
+      await expect(db.resetTrainingData()).rejects.toMatchObject({
+        name: "PersistenceError",
+        operation: "resetTrainingData",
+        store: "sessions+attempts",
+        message: "Persistence failed during resetTrainingData on sessions+attempts",
+      });
+    } finally {
+      abortSpy.mockRestore();
+      db.close();
+    }
+
+    const reopened = await openGoldenEarDb(name);
+    try {
+      expect(await reopened.listSessions()).toEqual([originalSession]);
+      expect(await reopened.listAttempts()).toEqual([originalAttempt]);
+    } finally {
+      reopened.close();
     }
   });
 });

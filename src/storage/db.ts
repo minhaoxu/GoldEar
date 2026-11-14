@@ -1,8 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from "idb";
 
-import type { AttemptV1, SessionV1 } from "../session/types";
+import type { AttemptV1, ExerciseKind, SessionV1 } from "../session/types";
 
 type GoldenEarStores = "sessions" | "attempts";
+type PersistenceStore = GoldenEarStores | "sessions+attempts";
 
 interface GoldenEarDbSchema extends DBSchema {
   sessions: {
@@ -29,10 +30,10 @@ interface GoldenEarDbSchema extends DBSchema {
 
 export class PersistenceError extends Error {
   readonly operation: string;
-  readonly store: GoldenEarStores;
+  readonly store: PersistenceStore;
   override readonly cause: unknown;
 
-  constructor(operation: string, store: GoldenEarStores, cause: unknown) {
+  constructor(operation: string, store: PersistenceStore, cause: unknown) {
     super(`Persistence failed during ${operation} on ${store}`);
     this.name = "PersistenceError";
     this.operation = operation;
@@ -56,11 +57,13 @@ export interface GoldenEarDb {
   saveAttempt(attempt: AttemptV1): Promise<void>;
   finishSession(sessionId: string, endedAt: number): Promise<void>;
   getSession(sessionId: string): Promise<SessionV1 | undefined>;
+  listSessions(exerciseKind?: ExerciseKind): Promise<SessionV1[]>;
   listAttempts(configFingerprint?: string): Promise<AttemptV1[]>;
+  resetTrainingData(): Promise<void>;
   close(): void;
 }
 
-function wrapPersistenceError(operation: string, store: GoldenEarStores, error: unknown): PersistenceError {
+function wrapPersistenceError(operation: string, store: PersistenceStore, error: unknown): PersistenceError {
   if (error instanceof PersistenceError) return error;
   return new PersistenceError(operation, store, error);
 }
@@ -140,12 +143,35 @@ export async function openGoldenEarDb(name = "golden-ear"): Promise<GoldenEarDb>
       return db.get("sessions", sessionId);
     },
 
+    async listSessions(exerciseKind) {
+      if (exerciseKind === undefined) {
+        return db.getAll("sessions");
+      }
+
+      return db.getAllFromIndex("sessions", "exerciseKind", exerciseKind);
+    },
+
     async listAttempts(configFingerprint) {
       if (configFingerprint === undefined) {
         return db.getAll("attempts");
       }
 
       return db.getAllFromIndex("attempts", "configFingerprint", configFingerprint);
+    },
+
+    async resetTrainingData() {
+      const tx = db.transaction(["sessions", "attempts"], "readwrite");
+      try {
+        await Promise.all([tx.objectStore("sessions").clear(), tx.objectStore("attempts").clear()]);
+        await tx.done;
+      } catch (error) {
+        try {
+          await tx.done;
+        } catch {
+          // Observe an aborted transaction so the original public error stays useful.
+        }
+        throw wrapPersistenceError("resetTrainingData", "sessions+attempts", error);
+      }
     },
 
     close() {
