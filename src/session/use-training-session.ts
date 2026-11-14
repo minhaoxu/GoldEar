@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { AudioPlanV1 } from "../audio/types";
 import type { AudioEngine } from "../audio/audio-engine";
-import type { MajorDegree, MidiRange } from "../domain/music";
-import { buildScaleDegreeFeedback } from "../features/scale-degree/feedback";
-import type { ScaleDegreeConfig, ScaleDegreeGenerator } from "../features/scale-degree/model";
+import type { TrainingExercise } from "./exercise";
 import type { GoldenEarDb } from "../storage/db";
 import { createTrainingState, trainingReducer, type TrainingAction } from "./reducer";
 import type { QuestionV1, SessionV1 } from "./types";
 
-type Deps = { audio: AudioEngine; db: GoldenEarDb; generator: ScaleDegreeGenerator; now: () => number; session: SessionV1; questionCount: ScaleDegreeConfig["questionCount"]; playableRange: MidiRange };
-function snapshot(question: ReturnType<ScaleDegreeGenerator["next"]>, session: SessionV1): QuestionV1 { return { schemaVersion: 1, id: question.id, exerciseKind: "scale-degree", generatorVersion: session.normalizedConfig.generatorVersion, configFingerprintPayload: session.normalizedConfig, cuePlan: question.cuePlan, promptPlan: question.promptPlan, correctAnswer: String(question.correctAnswer), musicMetadata: { tonicPitchClass: question.tonicPitchClass, targetMidi: question.targetMidi, questionRange: [question.questionRange.minMidi, question.questionRange.maxMidi] } }; }
+type Deps = { audio: AudioEngine; db: GoldenEarDb; exercise: TrainingExercise; now: () => number; session: SessionV1; questionCount: NonNullable<SessionV1["questionCount"]> };
 function combinedPlan(question: QuestionV1): AudioPlanV1 { return { ...question.promptPlan, events: [...(question.cuePlan?.events ?? []), ...question.promptPlan.events] }; }
 
 export function useTrainingSession(deps: Deps) {
@@ -85,7 +82,7 @@ export function useTrainingSession(deps: Deps) {
       else await interrupt();
       return;
     }
-    const question = snapshot(deps.generator.next(), deps.session);
+    const question = deps.exercise.nextQuestion(deps.session);
     transition({ type: "QUESTION_READY", question });
     const playback = ++playbackGeneration.current;
     playing.current = true;
@@ -161,7 +158,7 @@ export function useTrainingSession(deps: Deps) {
       if (isCurrent(lifecycle)) starting.current = false;
     }
   }, [deps.audio, ensureSessionCreated, isCurrent, playQuestion]);
-  const answer = useCallback(async (degree: MajorDegree) => { const question = stateRef.current.question; if (!mounted.current || exiting.current || playing.current || !question) throw new Error("answer-not-allowed"); const feedback = String(degree) === question.correctAnswer ? [] : buildScaleDegreeFeedback({ id: question.id, tonicPitchClass: question.musicMetadata.tonicPitchClass as number as never, correctAnswer: Number(question.correctAnswer) as MajorDegree, targetMidi: question.musicMetadata.targetMidi as number, questionRange: { minMidi: (question.musicMetadata.questionRange as number[])[0]!, maxMidi: (question.musicMetadata.questionRange as number[])[1]! }, cuePlan: question.cuePlan!, promptPlan: question.promptPlan }, degree, deps.playableRange); const next = transition({ type: "ANSWER", answer: String(degree), now: deps.now(), feedbackPlans: feedback }); if (next.pendingAttempt) await save(next.pendingAttempt); }, [deps.now, deps.playableRange, save, transition]);
+  const answer = useCallback(async (selected: string) => { const question = stateRef.current.question; if (!mounted.current || exiting.current || playing.current || !question) throw new Error("answer-not-allowed"); const feedback = selected === question.correctAnswer ? [] : deps.exercise.buildFeedback(question, selected); const next = transition({ type: "ANSWER", answer: selected, now: deps.now(), feedbackPlans: feedback }); if (next.pendingAttempt) await save(next.pendingAttempt); }, [deps.exercise, deps.now, save, transition]);
   const replay = useCallback(async (kind: "cue" | "prompt") => {
     const lifecycle = lifecycleGeneration.current;
     const current = stateRef.current;

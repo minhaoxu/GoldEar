@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { AudioEngine } from "../audio/audio-engine";
 import { PIANO_DEMO_MANIFEST } from "../audio/sample-loader";
-import { ScaleDegreeGenerator, validateScaleDegreeConfig, type ScaleDegreeConfig as Config } from "../features/scale-degree/model";
+import { createScaleDegreeExercise } from "../features/scale-degree/exercise";
+import { validateScaleDegreeConfig, type ScaleDegreeConfig as Config } from "../features/scale-degree/model";
 import { useTrainingSession } from "../session/use-training-session";
 import { openGoldenEarDb, type GoldenEarDb } from "../storage/db";
 import { DEFAULT_SCALE_DEGREE_CONFIG, loadLastConfig, saveLastConfig } from "../storage/preferences";
@@ -116,7 +117,14 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
         async createSession(value) { await database.createSession(value); remember(nextConfig); },
       };
       setConfig(nextConfig);
-      setDeps({ audio: engine, db: sessionDb, generator: new ScaleDegreeGenerator(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID), now, session, questionCount: nextConfig.questionCount, playableRange: PIANO_DEMO_MANIFEST.playableRange });
+      setDeps({
+        audio: engine,
+        db: sessionDb,
+        exercise: createScaleDegreeExercise(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID),
+        now,
+        session,
+        questionCount: nextConfig.questionCount,
+      });
       setActive(true); setView("training");
     } catch { setError("无法开始训练，请检查音频和本地存储后重试。"); }
     finally { starting.current = false; setBusy(false); }

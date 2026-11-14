@@ -1,20 +1,105 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import { createIntervalExercise } from "../features/interval/exercise";
+import type { IntervalConfig } from "../features/interval/model";
 import * as reducerModule from "./reducer";
+import type { TrainingExercise } from "./exercise";
+import type { QuestionV1, SessionV1 } from "./types";
 import { useTrainingSession } from "./use-training-session";
 import { openGoldenEarDb } from "../storage/db";
 import { sessionData } from "../test/ui-fixtures";
+const question = { id: "q-1", tonicPitchClass: 0, correctAnswer: 3, targetMidi: 64, questionRange: { minMidi: 48, maxMidi: 72 }, cuePlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v1", events: [{ midi: 60, startMs: 0, durationMs: 800, velocity: .8 }] }, promptPlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v1", events: [{ midi: 64, startMs: 1200, durationMs: 900, velocity: .8 }] } } as const;
+const INTERVAL_PLAYABLE_RANGE = { minMidi: 48, maxMidi: 84 } as const;
+const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
+  candidateSet: ["P1", "m3", "M3"],
+  forms: ["melodicAscending"],
+  questionRange: INTERVAL_PLAYABLE_RANGE,
+  instrumentId: "piano",
+  assetVersion: "piano-demo-v1",
+  questionCount: 10,
+};
+const INTERVAL_SESSION: SessionV1 = {
+  schemaVersion: 1,
+  id: "interval-session-1",
+  exerciseKind: "interval",
+  normalizedConfig: {
+    version: 1,
+    exerciseKind: "interval",
+    candidateSet: ["P1", "m3", "M3"],
+    tonicPitchClass: null,
+    hintKind: null,
+    intervalForms: ["melodicAscending"],
+    questionRange: { minMidi: 48, maxMidi: 84 },
+    instrumentId: "piano",
+    assetVersion: "piano-demo-v1",
+    generatorVersion: "interval-generator-v1",
+    scoringVersion: "interval-scoring-v1",
+  },
+  configFingerprint: "interval-fingerprint",
+  questionCount: 10,
+  startedAt: sessionData.startedAt,
+  endedAt: sessionData.endedAt,
+};
 
-const session = { id: "session-1", configFingerprint: "fingerprint", normalizedConfig: { generatorVersion: "generator-v1" } } as never;
-const question = { id: "q-1", tonicPitchClass: 0, correctAnswer: 3, targetMidi: 64, questionRange: { minMidi: 48, maxMidi: 72 }, cuePlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [{ midi: 60, startMs: 0, durationMs: 800, velocity: .8 }] }, promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [{ midi: 64, startMs: 1200, durationMs: 900, velocity: .8 }] } };
+function snapshot(nextSession: SessionV1 = sessionData, source: typeof question = question): QuestionV1 {
+  return {
+    schemaVersion: 1,
+    id: source.id,
+    exerciseKind: "scale-degree",
+    generatorVersion: nextSession.normalizedConfig.generatorVersion,
+    configFingerprintPayload: nextSession.normalizedConfig,
+    cuePlan: source.cuePlan,
+    promptPlan: source.promptPlan,
+    correctAnswer: String(source.correctAnswer),
+    musicMetadata: {
+      tonicPitchClass: source.tonicPitchClass,
+      targetMidi: source.targetMidi,
+      questionRange: [source.questionRange.minMidi, source.questionRange.maxMidi],
+    },
+  };
+}
+
+const scaleFeedbackPlans = [
+  { kind: "selected-answer", plan: question.promptPlan },
+  { kind: "correct-answer", plan: question.promptPlan },
+  { kind: "alternating", plan: question.promptPlan },
+  { kind: "reference-and-correct", plan: question.promptPlan },
+] as const;
+
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: unknown) => void; const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; }); return { promise, resolve, reject }; }
-function deps() {
+function deps(exercise?: TrainingExercise, nextSession: SessionV1 = sessionData) {
   let clock = 1000;
   const stateListeners = new Set<() => void>();
   const audio = { play: vi.fn().mockResolvedValue("completed"), cancel: vi.fn(), currentState: vi.fn(() => "running"), resumeFromUserGesture: vi.fn().mockResolvedValue(undefined), subscribeState: vi.fn((listener: () => void) => { stateListeners.add(listener); return () => stateListeners.delete(listener); }) };
   const db = { createSession: vi.fn().mockResolvedValue(undefined), saveAttempt: vi.fn().mockResolvedValue(undefined), finishSession: vi.fn().mockResolvedValue(undefined) };
-  const generator = { next: vi.fn(() => question) };
-  return { deps: { audio, db, generator, now: () => clock, session, questionCount: 10 as const, playableRange: { minMidi: 21, maxMidi: 108 } } as never, audio, db, generator, stateListeners, advance: (ms: number) => { clock += ms; } };
+  const generator = { next: (exercise ? vi.fn(() => exercise.nextQuestion(nextSession) as never) : vi.fn(() => question)) as Mock };
+  const scaleExerciseFixture: TrainingExercise = {
+    kind: "scale-degree",
+    title: "调内音级",
+    awaitingAnswerText: "请选择你听到的音级",
+    promptReplayLabel: "重播目标音",
+    answerOptions: nextSession.normalizedConfig.candidateSet.map((value) => ({ value, label: `${value}级` })),
+    answerLabel: (answer) => `${answer}级`,
+    nextQuestion: vi.fn(() => snapshot(nextSession, generator.next() as typeof question)),
+    buildFeedback: vi.fn((_question: QuestionV1, _selected: string) => scaleFeedbackPlans),
+  };
+  return {
+    deps: {
+      audio,
+      db,
+      exercise: exercise ?? scaleExerciseFixture,
+      generator,
+      now: () => clock,
+      session: nextSession,
+      questionCount: (nextSession.questionCount ?? 10) as 10,
+      playableRange: { minMidi: 21, maxMidi: 108 },
+    } as never,
+    audio,
+    db,
+    generator,
+    stateListeners,
+    advance: (ms: number) => { clock += ms; },
+  };
 }
 
 describe("useTrainingSession", () => {
@@ -163,7 +248,7 @@ describe("useTrainingSession", () => {
     f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
-    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    if (inclusion === "included") act(() => { answered = result.current.answer("3"); });
     else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
     const pending = result.current.state.pendingAttempt;
     const phase = inclusion === "included" ? "persisting" : "audio-blocked";
@@ -175,7 +260,7 @@ describe("useTrainingSession", () => {
     const finishCallsBeforeCommit = f.db.finishSession.mock.calls.length;
     await act(async () => {
       await result.current.start();
-      await expect(result.current.answer(3)).rejects.toThrow("answer-not-allowed");
+      await expect(result.current.answer("3")).rejects.toThrow("answer-not-allowed");
       await expect(result.current.replayCue()).rejects.toThrow("replay-not-allowed");
       await expect(result.current.next()).rejects.toThrow("next-not-allowed");
       await expect(result.current.retryPersistence()).rejects.toThrow("retry-not-allowed");
@@ -197,7 +282,7 @@ describe("useTrainingSession", () => {
     const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
-    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    if (inclusion === "included") act(() => { answered = result.current.answer("3"); });
     else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
     const pending = result.current.state.pendingAttempt;
     const reduce = vi.spyOn(reducerModule, "trainingReducer");
@@ -220,7 +305,7 @@ describe("useTrainingSession", () => {
     const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result, unmount } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let answered: Promise<void> = Promise.resolve();
-    if (inclusion === "included") act(() => { answered = result.current.answer(3); });
+    if (inclusion === "included") act(() => { answered = result.current.answer("3"); });
     else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
     let exited!: Promise<void>; act(() => { exited = result.current.exit(); });
     unmount(); const reduce = vi.spyOn(reducerModule, "trainingReducer");
@@ -235,7 +320,7 @@ describe("useTrainingSession", () => {
     const { result } = renderHook(() => useTrainingSession(f.deps));
     if (operation === "next") {
       await act(() => result.current.start());
-      await act(() => result.current.answer(3));
+      await act(() => result.current.answer("3"));
       f.db.saveAttempt.mockClear();
     }
     const generated = f.generator.next.mock.calls.length;
@@ -246,7 +331,7 @@ describe("useTrainingSession", () => {
     expect(result.current.state).toMatchObject({ phase: "audio-blocked", audioRecoveryRequired: true, question: null, pendingAttempt: null, responseStartedAt: null, includedCount: operation === "start" ? 0 : 1 });
     expect(f.db.saveAttempt).not.toHaveBeenCalled();
     expect(f.audio.resumeFromUserGesture).not.toHaveBeenCalled();
-    await expect(result.current.answer(3)).rejects.toThrow("answer-not-allowed");
+    await expect(result.current.answer("3")).rejects.toThrow("answer-not-allowed");
     const resume = deferred<void>();
     f.audio.resumeFromUserGesture.mockReturnValueOnce(resume.promise);
     let recovery!: Promise<void>;
@@ -260,7 +345,7 @@ describe("useTrainingSession", () => {
     expect(f.audio.play).toHaveBeenCalledTimes(plays + 2);
     expect(f.db.createSession).toHaveBeenCalledOnce();
     expect(f.db.saveAttempt).not.toHaveBeenCalled();
-    await act(() => result.current.answer(3));
+    await act(() => result.current.answer("3"));
     expect(f.db.saveAttempt).toHaveBeenCalledOnce();
     expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ inclusion: "included", question: { id: "q-fresh" } });
   });
@@ -295,7 +380,7 @@ describe("useTrainingSession", () => {
     f.advance(300);
     await act(() => result.current[operation]());
     expect(result.current.state).toMatchObject({ phase: "awaiting-answer", responseStartedAt: 1000, cueReplayCount: operation === "replayCue" ? 1 : 0, promptReplayCount: operation === "replayPrompt" ? 1 : 0 });
-    await act(() => result.current.answer(3));
+    await act(() => result.current.answer("3"));
     expect(f.db.saveAttempt).toHaveBeenCalledOnce();
     expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ inclusion: "included", responseMs: 500, cueReplayCount: operation === "replayCue" ? 1 : 0, promptReplayCount: operation === "replayPrompt" ? 1 : 0 });
   });
@@ -306,7 +391,7 @@ describe("useTrainingSession", () => {
       const f = deps(); const playback = deferred<"completed">();
       const { result, unmount } = renderHook(() => useTrainingSession(f.deps));
       if (operation !== "start") await act(() => result.current.start());
-      if (operation === "next") { await act(() => result.current.answer(3)); f.db.saveAttempt.mockClear(); }
+      if (operation === "next") { await act(() => result.current.answer("3")); f.db.saveAttempt.mockClear(); }
       f.audio.play.mockReturnValueOnce(playback.promise);
       let pending!: Promise<void>;
       act(() => { pending = result.current[operation](); });
@@ -341,7 +426,7 @@ describe("useTrainingSession", () => {
       await act(async () => { for (const listener of f.stateListeners) listener(); });
       f.audio.currentState.mockReturnValue("running");
       await act(() => result.current.resumeAudioFromUserGesture());
-      await act(() => result.current.answer(3));
+      await act(() => result.current.answer("3"));
       f.generator.next.mockReturnValueOnce({ ...question, id: "q-after-next" });
       await act(() => result.current.next());
     } else unmount();
@@ -388,7 +473,7 @@ describe("useTrainingSession", () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1;
     const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    let answered!: Promise<void>; act(() => { answered = result.current.answer(3); });
+    let answered!: Promise<void>; act(() => { answered = result.current.answer("3"); });
     f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); });
     await act(async () => { write.resolve(); await answered; });
     f.audio.resumeFromUserGesture.mockRejectedValueOnce(new Error("resume-failed"));
@@ -426,7 +511,7 @@ describe("useTrainingSession", () => {
   it.each(["success", "failure"] as const)("interrupts an in-flight included write on %s without replacing it", async (outcome) => {
     const f = deps(); const write = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(write.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    let answered!: Promise<void>; act(() => { answered = result.current.answer(2); });
+    let answered!: Promise<void>; act(() => { answered = result.current.answer("2"); });
     const pending = result.current.state.pendingAttempt;
     f.audio.currentState.mockReturnValue("interrupted");
     act(() => { for (const listener of f.stateListeners) { listener(); listener(); } });
@@ -448,7 +533,7 @@ describe("useTrainingSession", () => {
   it.each(["included", "excluded"] as const)("keeps storage retry first after interrupting a blocked %s attempt", async (inclusion) => {
     const f = deps(); f.db.saveAttempt.mockRejectedValueOnce(new Error("disk"));
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    if (inclusion === "included") await act(() => result.current.answer(3));
+    if (inclusion === "included") await act(() => result.current.answer("3"));
     else { f.audio.currentState.mockReturnValue("interrupted"); await act(async () => { for (const listener of f.stateListeners) listener(); }); }
     const pending = result.current.state.pendingAttempt; const cancels = f.audio.cancel.mock.calls.length;
     f.audio.currentState.mockReturnValue("suspended");
@@ -464,7 +549,7 @@ describe("useTrainingSession", () => {
   it.each(["non-final", "fixed-final"] as const)("skips interrupted %s feedback and recovers without another write", async (kind) => {
     const f = deps(); if (kind === "fixed-final") (f.deps as { questionCount: number }).questionCount = 1;
     f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce({ ...question, id: "q-after-feedback" });
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(2));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("2"));
     const committed = f.db.saveAttempt.mock.calls[0]![0];
     f.audio.currentState.mockReturnValue("interrupted");
     await act(async () => { for (const listener of f.stateListeners) { listener(); listener(); } });
@@ -488,7 +573,7 @@ describe("useTrainingSession", () => {
     const f = deps(); const retry = deferred<void>();
     f.db.saveAttempt.mockRejectedValueOnce(new Error("initial-write")).mockReturnValueOnce(retry.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    if (inclusion === "included") await act(() => result.current.answer(3));
+    if (inclusion === "included") await act(() => result.current.answer("3"));
     else {
       f.audio.currentState.mockReturnValue("suspended");
       await act(async () => { for (const listener of f.stateListeners) listener(); });
@@ -517,7 +602,7 @@ describe("useTrainingSession", () => {
     const f = deps(); const retry = deferred<void>();
     f.db.saveAttempt.mockRejectedValueOnce(new Error("initial-write")).mockReturnValue(retry.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    if (inclusion === "included") await act(() => result.current.answer(3));
+    if (inclusion === "included") await act(() => result.current.answer("3"));
     else { f.audio.currentState.mockReturnValue("suspended"); await act(async () => { for (const listener of f.stateListeners) listener(); }); }
     const pending = result.current.state.pendingAttempt;
     let first!: Promise<void>; let duplicate!: Promise<string | null>;
@@ -530,7 +615,7 @@ describe("useTrainingSession", () => {
   it.each(["success", "failure"] as const)("reserves fixed-final completion synchronously on %s", async (outcome) => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1;
     const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3"));
     const reduce = vi.spyOn(reducerModule, "trainingReducer");
     let first!: Promise<string | null>; let duplicate!: Promise<string | null>;
     act(() => {
@@ -555,7 +640,7 @@ describe("useTrainingSession", () => {
   it("shares the completion reservation between final next and exit", async () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1;
     const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3"));
     let advanced!: Promise<void>; act(() => { advanced = result.current.next(); });
     await expect(result.current.exit()).rejects.toThrow("completion-in-progress");
     expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(f.audio.cancel).toHaveBeenCalledOnce();
@@ -568,7 +653,7 @@ describe("useTrainingSession", () => {
     const f = deps();
     f.db.saveAttempt.mockRejectedValue(new Error("write-failed"));
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    if (inclusion === "included") await act(() => result.current.answer(3));
+    if (inclusion === "included") await act(() => result.current.answer("3"));
     else { f.audio.currentState.mockReturnValue("suspended"); await act(async () => { for (const listener of f.stateListeners) listener(); }); }
     expect(result.current.state.phase).toBe("persistence-blocked");
     const cancelCalls = f.audio.cancel.mock.calls.length;
@@ -581,11 +666,11 @@ describe("useTrainingSession", () => {
     f.audio.play.mockResolvedValueOnce("completed").mockReturnValueOnce(replay.promise).mockReturnValueOnce(fresh.promise);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
     let replayed!: Promise<void>; act(() => { replayed = result.current.replayPrompt(); });
-    const answer = result.current.answer(3).then(() => null, (error: Error) => error.message);
+    const answer = result.current.answer("3").then(() => null, (error: Error) => error.message);
     const saveCalls = f.db.saveAttempt.mock.calls.length;
     await act(async () => { replay.resolve("completed"); await replayed; await answer; });
     expect(await answer).toBe("answer-not-allowed"); expect(saveCalls).toBe(0);
-    await act(() => result.current.answer(3));
+    await act(() => result.current.answer("3"));
     expect(f.db.saveAttempt).toHaveBeenCalledOnce();
     const order: string[] = [];
     f.audio.cancel.mockImplementation(() => { order.push("cancel"); });
@@ -599,7 +684,7 @@ describe("useTrainingSession", () => {
   });
   it.each(["fixed-final", "non-final"] as const)("cancels audio before %s next advances", async (kind) => {
     const f = deps(); if (kind === "fixed-final") (f.deps as { questionCount: number }).questionCount = 1;
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3"));
     const order: string[] = [];
     f.audio.cancel.mockImplementation(() => { order.push("cancel"); });
     f.db.finishSession.mockImplementation(async () => { order.push("finish"); });
@@ -613,7 +698,7 @@ describe("useTrainingSession", () => {
     if (boundary === "retry") f.db.saveAttempt.mockRejectedValueOnce(new Error("write-failed")).mockReturnValueOnce(pending.promise);
     else f.db.finishSession.mockReturnValue(pending.promise);
     const reduce = vi.spyOn(reducerModule, "trainingReducer");
-    const { result, unmount } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3));
+    const { result, unmount } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3"));
     let operation!: Promise<void>; act(() => { operation = boundary === "retry" ? result.current.retryPersistence() : boundary === "next" ? result.current.next() : result.current.exit(); });
     unmount(); const reductions = reduce.mock.calls.length;
     await act(async () => { pending.resolve(); await operation; });
@@ -622,7 +707,7 @@ describe("useTrainingSession", () => {
   it.each(["success", "failure"] as const)("invalidates deferred retry %s after exit", async (outcome) => {
     const f = deps(); const pending = deferred<void>();
     f.db.saveAttempt.mockRejectedValueOnce(new Error("write-failed")).mockReturnValueOnce(pending.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3"));
     let retry!: Promise<void>; act(() => { retry = result.current.retryPersistence(); });
     await act(() => result.current.exit());
     const reduce = vi.spyOn(reducerModule, "trainingReducer");
@@ -736,7 +821,7 @@ describe("useTrainingSession", () => {
     } else {
       await act(() => result.current.start());
       if (boundary === "save") {
-        f.db.saveAttempt.mockReturnValue(pending.promise); act(() => { operation = result.current.answer(3); });
+        f.db.saveAttempt.mockReturnValue(pending.promise); act(() => { operation = result.current.answer("3"); });
       } else {
         f.audio.currentState.mockReturnValue("suspended");
         await act(async () => { for (const listener of f.stateListeners) listener(); });
@@ -794,15 +879,15 @@ describe("useTrainingSession", () => {
   it("creates the session, plays one combined timeline, and prevents duplicate start", async () => {
     const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps));
     await act(() => result.current.start());
-    expect(f.db.createSession).toHaveBeenCalledWith(session); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
+    expect(f.db.createSession).toHaveBeenCalledWith(sessionData); expect(f.generator.next).toHaveBeenCalledOnce(); expect(f.audio.play).toHaveBeenCalledOnce();
     expect(f.audio.play.mock.calls[0]![0].events).toHaveLength(2); expect(result.current.state.phase).toBe("awaiting-answer");
     await act(() => result.current.start()); expect(f.generator.next).toHaveBeenCalledOnce();
   });
   it("waits for an immutable saved attempt before feedback and retries the same failed write", async () => {
     const f = deps(); const saved = deferred<void>(); f.db.saveAttempt.mockReturnValueOnce(saved.promise).mockRejectedValueOnce(new Error("nope")).mockResolvedValue(undefined);
     const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    f.advance(500); act(() => { void result.current.answer(2); }); await waitFor(() => expect(f.db.saveAttempt).toHaveBeenCalledOnce()); expect(result.current.state.phase).toBe("persisting");
-    const first = f.db.saveAttempt.mock.calls[0]![0]; expect(first).toMatchObject({ sessionId: "session-1", configFingerprint: "fingerprint", userAnswer: "2", responseMs: 500, cueReplayCount: 0, promptReplayCount: 0 }); expect(first.feedbackPlans).toHaveLength(4);
+    f.advance(500); act(() => { void result.current.answer("2"); }); await waitFor(() => expect(f.db.saveAttempt).toHaveBeenCalledOnce()); expect(result.current.state.phase).toBe("persisting");
+    const first = f.db.saveAttempt.mock.calls[0]![0]; expect(first).toMatchObject({ sessionId: sessionData.id, configFingerprint: sessionData.configFingerprint, userAnswer: "2", responseMs: 500, cueReplayCount: 0, promptReplayCount: 0 }); expect(first.feedbackPlans).toHaveLength(4);
     await act(() => saved.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("feedback"));
     // A separate failing answer is deliberately handled by the retry contract in production.
     expect(result.current.retryPersistence).toBeTypeOf("function");
@@ -810,14 +895,14 @@ describe("useTrainingSession", () => {
   it("cleans up audio state subscriptions on unmount", async () => { const f = deps(); const { unmount } = renderHook(() => useTrainingSession(f.deps)); await waitFor(() => expect(f.audio.subscribeState).toHaveBeenCalledOnce()); unmount(); });
   it("keeps a failed included attempt immutable and retries it", async () => {
     const f = deps(); const retry = deferred<void>(); f.db.saveAttempt.mockRejectedValueOnce(new Error("disk")).mockReturnValueOnce(retry.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(100); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(100); await act(() => result.current.answer("3"));
     expect(result.current.state.phase).toBe("persistence-blocked"); const pending = result.current.state.pendingAttempt;
     act(() => { void result.current.retryPersistence(); }); expect(f.db.saveAttempt.mock.calls[1]![0]).toBe(pending);
     await act(() => retry.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("feedback"));
   });
   it("finishes a fixed final session without generating another question", async () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const done = deferred<void>(); f.db.finishSession.mockReturnValue(done.promise);
-    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(10); await act(() => result.current.answer(3));
+    const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(10); await act(() => result.current.answer("3"));
     act(() => { void result.current.next(); }); expect(f.generator.next).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("feedback");
     await act(() => done.resolve()); await waitFor(() => expect(result.current.state.phase).toBe("completed"));
   });
@@ -845,7 +930,7 @@ describe("useTrainingSession", () => {
   });
   it("persists cue/prompt replay counts without resetting the original response clock", async () => {
     const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start());
-    await act(() => result.current.replayCue()); await act(() => result.current.replayPrompt()); f.advance(500); await act(() => result.current.answer(3));
+    await act(() => result.current.replayCue()); await act(() => result.current.replayPrompt()); f.advance(500); await act(() => result.current.answer("3"));
     expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ cueReplayCount: 1, promptReplayCount: 1, responseMs: 500 });
   });
   it("rejects replay requests while a replay is in flight without queuing audio", async () => {
@@ -857,13 +942,25 @@ describe("useTrainingSession", () => {
     await waitFor(() => expect(result.current.state.phase).toBe("audio-blocked")); expect(f.audio.cancel).toHaveBeenCalledOnce(); expect(f.audio.resumeFromUserGesture).not.toHaveBeenCalled(); expect(f.db.saveAttempt.mock.calls[0]![0]).toMatchObject({ inclusion: "excluded" });
   });
   it("prepares exactly one non-final next question and blocks safely before generation when audio is unavailable", async () => {
-    const f = deps(); const second = { ...question, id: "q-next" }; f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce(second); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(1); await act(() => result.current.answer(3)); await act(() => result.current.next()); expect(result.current.state.question?.id).toBe("q-next"); expect(f.generator.next).toHaveBeenCalledTimes(2);
+    const f = deps(); const second = { ...question, id: "q-next" }; f.generator.next.mockReturnValueOnce(question).mockReturnValueOnce(second); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); f.advance(1); await act(() => result.current.answer("3")); await act(() => result.current.next()); expect(result.current.state.question?.id).toBe("q-next"); expect(f.generator.next).toHaveBeenCalledTimes(2);
   });
   it("enters audio-blocked without fabricating a question when audio blocks before next preparation", async () => {
-    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3)); f.audio.currentState.mockReturnValue("suspended"); await act(() => result.current.next()); expect(result.current.state).toMatchObject({ phase: "audio-blocked", question: null, pendingAttempt: null }); expect(f.generator.next).toHaveBeenCalledOnce();
+    const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3")); f.audio.currentState.mockReturnValue("suspended"); await act(() => result.current.next()); expect(result.current.state).toMatchObject({ phase: "audio-blocked", question: null, pendingAttempt: null }); expect(f.generator.next).toHaveBeenCalledOnce();
+  });
+  it("accepts a string answer and persists an interval attempt", async () => {
+    const fixture = deps(
+      createIntervalExercise(DEFAULT_INTERVAL_CONFIG, INTERVAL_PLAYABLE_RANGE, () => 0, () => "q-1"),
+      INTERVAL_SESSION,
+    );
+    const { result } = renderHook(() => useTrainingSession(fixture.deps));
+    await act(() => result.current.start());
+    await act(() => result.current.answer("m3"));
+    expect(fixture.db.saveAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ userAnswer: "m3" }),
+    );
   });
   it("finishes a fixed quota exit from feedback", async () => {
-    const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer(3)); await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("completed");
+    const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3")); await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("completed");
   });
   it("leaves fixed early exits unfinished", async () => {
     const f = deps(); const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.exit()); expect(result.current.state.phase).toBe("completed"); expect(f.db.finishSession).not.toHaveBeenCalled();

@@ -24,6 +24,7 @@ export type FeedbackPlanKind =
 export type FeedbackPlanV1 = Readonly<{
   kind: FeedbackPlanKind;
   plan: AudioPlanV1;
+  note?: string;
 }>;
 
 export type SampleRootV1 = Readonly<{

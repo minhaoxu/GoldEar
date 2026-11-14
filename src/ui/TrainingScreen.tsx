@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeedbackPlanV1 } from "../audio/types";
-import type { MajorDegree } from "../domain/music";
 import type { useTrainingSession } from "../session/use-training-session";
 
 const labels: Record<FeedbackPlanV1["kind"], string> = {
@@ -85,7 +84,7 @@ export function TrainingScreen({ session, onFeedback, onExit, onHome, initialErr
       {state.phase === "playing" && <div className="listening" aria-hidden="true">♪</div>}
       {state.phase === "awaiting-answer" && <>
         <div className="answer-grid">{state.session.normalizedConfig.candidateSet.map(degree =>
-          <button key={degree} disabled={busy} onClick={() => void run(() => session.answer(Number(degree) as MajorDegree))}>{degree}级</button>)}</div>
+          <button key={degree} disabled={busy} onClick={() => void run(() => session.answer(degree))}>{degree}级</button>)}</div>
         <div className="replay-row">
           <button disabled={busy} onClick={() => void run(session.replayCue)}>重播提示</button>
           <button disabled={busy} onClick={() => void run(session.replayPrompt)}>重播目标音</button>
