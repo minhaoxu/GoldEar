@@ -179,11 +179,10 @@ test("blocks progression on one failed save and retries without double counting"
   await expect(page.getByText("已保存有效题数：1 / 10")).toBeVisible();
 });
 
-test("unlocks navigation after failed unlimited session creation and local exit", async ({ page }) => {
+test("unlocks navigation after failed fixed session creation and local exit", async ({ page }) => {
   await installDeterministicBridge(page, { failFirstCreateSession: true });
   await page.goto("/");
   await page.getByRole("button", { name: /调内音级/ }).click();
-  await page.getByRole("radio", { name: "不限", exact: true }).click();
   await page.getByRole("button", { name: "开始训练" }).click();
   await expect(page.getByRole("alert")).toHaveText(/无法开始训练/);
   await expect(page.getByRole("status")).toHaveText("正在准备训练…");
