@@ -151,6 +151,78 @@ describe("buildTrainingTypeStats", () => {
     expect(result.points).toEqual([]);
   });
 
+  it("rejects malformed included attempts with omitted/undefined scoring fields", () => {
+    const session = completedSession({ id: "s", questionCount: 10, endedAt: 1 });
+    const goodAttempts = includedAttempts("s", 9, { correct: 9 });
+    const baseBadAttempt = includedAttempts("s", 1, { correct: 1 })[0];
+
+    const cases: ReadonlyArray<
+      Readonly<{
+        label: string;
+        toAttempt: () => AttemptV1;
+      }>
+    > = [
+      {
+        label: "userAnswer undefined",
+        toAttempt: () => ({ ...baseBadAttempt, userAnswer: undefined } as unknown as AttemptV1),
+      },
+      {
+        label: "isCorrect undefined",
+        toAttempt: () => ({ ...baseBadAttempt, isCorrect: undefined } as unknown as AttemptV1),
+      },
+      {
+        label: "responseMs undefined",
+        toAttempt: () => ({ ...baseBadAttempt, responseMs: undefined } as unknown as AttemptV1),
+      },
+      {
+        label: "answeredAt undefined",
+        toAttempt: () => ({ ...baseBadAttempt, answeredAt: undefined } as unknown as AttemptV1),
+      },
+      {
+        label: "userAnswer omitted",
+        toAttempt: () => {
+          const attempt = { ...baseBadAttempt } as Record<string, unknown>;
+          delete attempt.userAnswer;
+          return attempt as unknown as AttemptV1;
+        },
+      },
+      {
+        label: "isCorrect omitted",
+        toAttempt: () => {
+          const attempt = { ...baseBadAttempt } as Record<string, unknown>;
+          delete attempt.isCorrect;
+          return attempt as unknown as AttemptV1;
+        },
+      },
+      {
+        label: "responseMs omitted",
+        toAttempt: () => {
+          const attempt = { ...baseBadAttempt } as Record<string, unknown>;
+          delete attempt.responseMs;
+          return attempt as unknown as AttemptV1;
+        },
+      },
+      {
+        label: "answeredAt omitted",
+        toAttempt: () => {
+          const attempt = { ...baseBadAttempt } as Record<string, unknown>;
+          delete attempt.answeredAt;
+          return attempt as unknown as AttemptV1;
+        },
+      },
+    ];
+
+    for (const testCase of cases) {
+      const result = buildTrainingTypeStats({
+        exerciseKind: "scale-degree",
+        sessions: [session],
+        attempts: [...goodAttempts, testCase.toAttempt()],
+      });
+      expect(result.savedAttemptCount, testCase.label).toBe(9);
+      expect(result.points, testCase.label).toEqual([]);
+    }
+  });
+
   it("ignores attempts from other sessions and other exercise kinds", () => {
     const result = buildTrainingTypeStats({
       exerciseKind: "scale-degree",

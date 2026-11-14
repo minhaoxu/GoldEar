@@ -23,10 +23,10 @@ function isValidAttempt(attempt: AttemptV1, exerciseKind: ExerciseKind): boolean
   return (
     attempt.inclusion === "included" &&
     attempt.excludedReason === null &&
-    attempt.userAnswer !== null &&
-    attempt.isCorrect !== null &&
-    attempt.responseMs !== null &&
-    attempt.answeredAt !== null &&
+    attempt.userAnswer != null &&
+    attempt.isCorrect != null &&
+    attempt.responseMs != null &&
+    attempt.answeredAt != null &&
     attempt.question.exerciseKind === exerciseKind
   );
 }
@@ -81,7 +81,9 @@ export function buildTrainingTypeStats(
   const sortedPoints = [...points].sort((left, right) => {
     const completedAtDiff = left.completedAt - right.completedAt;
     if (completedAtDiff !== 0) return completedAtDiff;
-    return left.sessionId.localeCompare(right.sessionId);
+    if (left.sessionId < right.sessionId) return -1;
+    if (left.sessionId > right.sessionId) return 1;
+    return 0;
   });
 
   const limit = Math.max(0, input.limit ?? 10);
