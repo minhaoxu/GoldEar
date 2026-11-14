@@ -205,7 +205,7 @@ it("shows an empty state for the default scale-degree selection", () => {
 
   expect(screen.getByRole("button", { name: "调内音级" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("已保存题数：0")).toBeVisible();
-  expect(screen.getByText("最近还没有完成的调内音级训练记录")).toBeVisible();
+  expect(screen.getByText("完成一次训练后将在这里看到趋势")).toBeVisible();
 });
 
 it("shows the same ten interval scores in the SVG and text list", async () => {
@@ -260,6 +260,30 @@ it("switches between scale-degree and interval trends", async () => {
   await userEvent.click(screen.getByRole("button", { name: "音程" }));
   expect(screen.getByRole("img", { name: "音程最近1次完整训练得分趋势" })).toBeVisible();
   expect(screen.getByText(/3\/10 · 30%/)).toBeVisible();
+});
+
+it("keeps a kind-specific empty state when the other type still has recent points", async () => {
+  render(<StatisticsScreen {...baseProps({
+    statsByKind: {
+      "scale-degree": emptyStats("scale-degree"),
+      interval: {
+        exerciseKind: "interval",
+        savedAttemptCount: 10,
+        points: [{
+          sessionId: "interval-only",
+          completedAt: 1_730_000_120_000,
+          questionCount: 10,
+          correctCount: 6,
+          score: 0.6,
+        }],
+      },
+    },
+  })} />);
+
+  expect(screen.getByText("最近还没有完成的调内音级训练记录")).toBeVisible();
+  expect(screen.queryByText("完成一次训练后将在这里看到趋势")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "音程" }));
+  expect(screen.getByRole("img", { name: "音程最近1次完整训练得分趋势" })).toBeVisible();
 });
 
 it("requires confirmation before resetting all statistics", async () => {

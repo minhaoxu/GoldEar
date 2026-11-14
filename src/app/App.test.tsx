@@ -4,11 +4,23 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import type {AudioEngine} from "../audio/audio-engine";
 import {App} from "./App";
 import {openGoldenEarDb} from "../storage/db";
-import {validConfig} from "../test/ui-fixtures";
+import {
+  trainingAttemptsFixture,
+  trainingSessionFixture,
+  validConfig,
+} from "../test/ui-fixtures";
 import {loadLastConfig} from "../storage/preferences";
 import {DEFAULT_INTERVAL_CONFIG} from "../ui/IntervalConfig";
 beforeEach(()=>localStorage.clear());afterEach(cleanup);
 function fakeAudio() {return {currentState:vi.fn(()=>"running"),subscribeState:vi.fn(()=>()=>{}),resumeFromUserGesture:vi.fn().mockResolvedValue(undefined),play:vi.fn().mockResolvedValue("completed"),cancel:vi.fn()} as unknown as AudioEngine;}
+async function deleteDb(name: string) {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
+    request.onblocked = () => reject(new Error("delete-db-blocked"));
+  });
+}
 it("unlocks App navigation after fixed-session creation fails and exits locally", async () => {
   const name = `app-create-exit-${crypto.randomUUID()}`;
   const db = await openGoldenEarDb(name);
@@ -231,4 +243,80 @@ it("reports update failure and allows a direct retry", async () => {
   await userEvent.click(screen.getByRole("button", { name: "刷新以更新" }));
   expect(pwa.update).toHaveBeenCalledTimes(2);
   expect(pwa.update).toHaveBeenLastCalledWith(true);
+});
+it("shows only complete fixed sessions in type-level trends", async () => {
+  const name = `app-stats-${crypto.randomUUID()}`;
+  const db = await openGoldenEarDb(name);
+  const completeScale = trainingSessionFixture({ id: "scale-complete", endedAt: 10 });
+  const incompleteScale = trainingSessionFixture({ id: "scale-open", endedAt: null });
+  const completeInterval = trainingSessionFixture({
+    id: "interval-complete",
+    exerciseKind: "interval",
+    questionCount: 20,
+    endedAt: 20,
+  });
+  try {
+    await db.createSession(completeScale);
+    await db.createSession(incompleteScale);
+    await db.createSession(completeInterval);
+    for (const attempt of [
+      ...trainingAttemptsFixture({ sessionId: completeScale.id, count: 10, correct: 7 }),
+      ...trainingAttemptsFixture({ sessionId: incompleteScale.id, count: 3, correct: 3 }),
+      ...trainingAttemptsFixture({
+        sessionId: completeInterval.id,
+        count: 20,
+        correct: 16,
+        exerciseKind: "interval",
+      }),
+    ]) {
+      await db.saveAttempt(attempt);
+    }
+
+    const { unmount } = render(<App openDb={async () => db} createAudio={() => fakeAudio()} />);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "统计" }));
+      expect(await screen.findByText("7/10 · 70%")).toBeVisible();
+      expect(screen.queryByText("3/10 · 30%")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "音程" }));
+      expect(screen.getByText("16/20 · 80%")).toBeVisible();
+    } finally {
+      unmount();
+    }
+  } finally {
+    db.close();
+    await deleteDb(name);
+  }
+});
+it("keeps data visible when reset rejects and clears it only after success", async () => {
+  const name = `app-reset-${crypto.randomUUID()}`;
+  const db = await openGoldenEarDb(name);
+  const completeScale = trainingSessionFixture({ id: "scale-complete", endedAt: 10 });
+  try {
+    await db.createSession(completeScale);
+    for (const attempt of trainingAttemptsFixture({ sessionId: completeScale.id, count: 10, correct: 7 })) {
+      await db.saveAttempt(attempt);
+    }
+
+    const reset = vi.spyOn(db, "resetTrainingData").mockRejectedValueOnce(new Error("transaction-aborted"));
+    const { unmount } = render(<App openDb={async () => db} createAudio={() => fakeAudio()} />);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "统计" }));
+      expect(await screen.findByText("7/10 · 70%")).toBeVisible();
+
+      await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+      await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("重置失败，现有统计数据未删除，请重试。");
+      expect(screen.getByText("7/10 · 70%")).toBeVisible();
+
+      reset.mockRestore();
+      await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+      await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+      expect(await screen.findByText("完成一次训练后将在这里看到趋势")).toBeVisible();
+    } finally {
+      unmount();
+    }
+  } finally {
+    db.close();
+    await deleteDb(name);
+  }
 });

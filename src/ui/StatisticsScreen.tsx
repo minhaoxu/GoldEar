@@ -59,6 +59,9 @@ export function StatisticsScreen({
   const [submittingReset, setSubmittingReset] = useState(false);
   const selectedStats = statsByKind?.[selectedKind] ?? null;
   const points = selectedStats?.points ?? [];
+  const totalPointCount = statsByKind == null
+    ? 0
+    : statsByKind["scale-degree"].points.length + statsByKind.interval.points.length;
   const chartPoints = points.map((point, index) => ({
     ...point,
     x: pointX(index, points.length),
@@ -148,7 +151,7 @@ export function StatisticsScreen({
               <span>{`${point.correctCount}/${point.questionCount} · ${formatPercent(point.score)}`}</span>
             </li>)}
           </ol>
-        </> : <p>{`最近还没有完成的${labels[selectedKind]}训练记录`}</p>}
+        </> : <p>{totalPointCount === 0 ? "完成一次训练后将在这里看到趋势" : `最近还没有完成的${labels[selectedKind]}训练记录`}</p>}
       </div>
 
       {confirmingReset ? <div

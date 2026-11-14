@@ -1,5 +1,6 @@
 import type { AudioEngine, PlaybackResult } from "../audio/audio-engine";
 import type { AudioPlanV1 } from "../audio/types";
+import type { AttemptV1, SessionV1 } from "../session/types";
 import type { GoldenEarDb } from "../storage/db";
 import { openGoldenEarDb } from "../storage/db";
 
@@ -17,6 +18,10 @@ export type GoldenEarE2EBridge = {
   audio?: E2EAudioControls;
   failSaveAttemptsRemaining?: number;
   failCreateSessionsRemaining?: number;
+  seedTrainingData?: (input: {
+    sessions: readonly SessionV1[];
+    attempts: readonly AttemptV1[];
+  }) => Promise<void>;
 };
 
 export type E2EAppDeps = {
@@ -86,8 +91,36 @@ function createOpenDb(bridge: GoldenEarE2EBridge): () => Promise<GoldenEarDb> {
   };
 }
 
+function createSeedTrainingData(bridge: GoldenEarE2EBridge) {
+  return async (input: {
+    sessions: readonly SessionV1[];
+    attempts: readonly AttemptV1[];
+  }) => {
+    const db = await openGoldenEarDb(bridge.dbName);
+    try {
+      await db.resetTrainingData();
+      for (const session of input.sessions) {
+        await db.createSession({ ...session, endedAt: null });
+      }
+      for (const attempt of input.attempts) {
+        await db.saveAttempt(attempt);
+      }
+      for (const session of input.sessions) {
+        if (typeof session.endedAt === "number") {
+          await db.finishSession(session.id, session.endedAt);
+        }
+      }
+    } finally {
+      db.close();
+    }
+  };
+}
+
 export function createE2EAppDeps(bridge: GoldenEarE2EBridge | undefined): E2EAppDeps {
   if (!bridge) return {};
+  if (!bridge.seedTrainingData) {
+    bridge.seedTrainingData = createSeedTrainingData(bridge);
+  }
   const values = bridge.randomValues ?? [];
   const deps: E2EAppDeps = {
     random: () => values.shift() ?? 0,

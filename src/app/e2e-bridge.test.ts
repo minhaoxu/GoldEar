@@ -2,7 +2,11 @@ import { expect, it } from "vitest";
 
 import type { AudioPlanV1 } from "../audio/types";
 import { createE2EAppDeps, type GoldenEarE2EBridge } from "./e2e-bridge";
-import { sessionData } from "../test/ui-fixtures";
+import {
+  sessionData,
+  trainingAttemptsFixture,
+  trainingSessionFixture,
+} from "../test/ui-fixtures";
 
 const plan: AudioPlanV1 = {
   version: 1,
@@ -46,6 +50,48 @@ it("opens a named test database when requested", async () => {
     db.close();
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
+      request.onblocked = () => reject(new Error("delete-db-blocked"));
+    });
+  }
+});
+
+it("seeds complete incomplete and legacy records only when the bridge is configured", async () => {
+  const dbName = `bridge-seed-${crypto.randomUUID()}`;
+  const depsWithoutBridge = createE2EAppDeps(undefined);
+  expect("seedTrainingData" in depsWithoutBridge).toBe(false);
+
+  const bridge: GoldenEarE2EBridge = { dbName };
+  expect(bridge.seedTrainingData).toBeUndefined();
+  const deps = createE2EAppDeps(bridge);
+  expect(bridge.seedTrainingData).toEqual(expect.any(Function));
+  const complete = trainingSessionFixture({ id: "complete", endedAt: 10 });
+  const incomplete = trainingSessionFixture({ id: "incomplete", endedAt: null });
+  const legacy = (() => {
+    const { questionCount, ...session } = trainingSessionFixture({ id: "legacy", endedAt: 30 });
+    void questionCount;
+    return session;
+  })();
+  try {
+    await bridge.seedTrainingData!({
+      sessions: [complete, incomplete, legacy],
+      attempts: [
+        ...trainingAttemptsFixture({ sessionId: complete.id, count: 10, correct: 7 }),
+        ...trainingAttemptsFixture({ sessionId: incomplete.id, count: 3, correct: 3 }),
+        ...trainingAttemptsFixture({ sessionId: legacy.id, count: 10, correct: 10 }),
+      ],
+    });
+    const db = await deps.openDb!();
+    try {
+      expect(await db.listSessions()).toEqual([complete, incomplete, legacy]);
+      expect(await db.listAttempts()).toHaveLength(23);
+    } finally {
+      db.close();
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(dbName);
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
       request.onblocked = () => reject(new Error("delete-db-blocked"));

@@ -4,7 +4,7 @@ import { INTERVAL_LABELS, type IntervalConfig } from "../features/interval/model
 import type { ScaleDegreeConfig } from "../features/scale-degree/model";
 import type { TrainingExercise } from "../session/exercise";
 import { createTrainingState, trainingReducer, type TrainingState } from "../session/reducer";
-import type { SessionV1, QuestionV1 } from "../session/types";
+import type { AttemptV1, SessionV1, QuestionV1 } from "../session/types";
 import { normalizeFingerprintPayload } from "../statistics/fingerprint";
 export const validConfig: ScaleDegreeConfig = { tonicPitchClass: 0, candidateSet: [1,2,3,4,5,6,7], hintKind: "tonic", questionRange: {minMidi:48,maxMidi:84}, instrumentId:"piano", assetVersion:"piano-demo-v1", questionCount:10 };
 export const sessionData: SessionV1 = { schemaVersion:1,id:"s",exerciseKind:"scale-degree",normalizedConfig:normalizeFingerprintPayload({...validConfig,exerciseKind:"scale-degree",generatorVersion:"scale-degree-v1",scoringVersion:"scoring-v1"}),configFingerprint:"hash",startedAt:1,endedAt:null };
@@ -24,6 +24,38 @@ export const intervalExerciseFixture: TrainingExercise = {
   nextQuestion:()=>intervalQuestion,
   buildFeedback:()=>[],
 };
+export function trainingSessionFixture(overrides: Partial<SessionV1> = {}): SessionV1 {
+  return { ...sessionData, questionCount: 10, endedAt: 1, ...overrides };
+}
+export function trainingAttemptsFixture(input: Readonly<{
+  sessionId: string;
+  count: number;
+  correct: number;
+  exerciseKind?: SessionV1["exerciseKind"];
+}>): AttemptV1[] {
+  const exerciseKind = input.exerciseKind ?? "scale-degree";
+  return Array.from({ length: input.count }, (_, index) => ({
+    schemaVersion: 1,
+    id: `${input.sessionId}:attempt:${index}`,
+    sessionId: input.sessionId,
+    configFingerprint: `${input.sessionId}:fingerprint`,
+    question: {
+      ...question,
+      id: `${input.sessionId}:question:${index}`,
+      exerciseKind,
+      correctAnswer: "answer",
+    },
+    inclusion: "included",
+    excludedReason: null,
+    userAnswer: index < input.correct ? "answer" : "wrong",
+    isCorrect: index < input.correct,
+    responseMs: 500,
+    cueReplayCount: 0,
+    promptReplayCount: 0,
+    answeredAt: 100 + index,
+    feedbackPlans: [],
+  }));
+}
 export function controlledSession(phase: TrainingState["phase"]): { state: TrainingState; start: Mock; answer: Mock; replayCue: Mock; replayPrompt: Mock; next: Mock; resumeAudioFromUserGesture: Mock; retryPersistence: Mock; exit: Mock } {
   let state = trainingReducer(createTrainingState(sessionData,10), {type:"QUESTION_READY",question});
   state = trainingReducer(state,{type:"PLAYBACK_COMPLETED",now:1});

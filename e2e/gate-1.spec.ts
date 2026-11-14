@@ -116,10 +116,10 @@ async function completeControlledPlayback(page: Page) {
   await page.evaluate(() => window.__goldenEarE2E?.audio.completeNext?.());
 }
 
-async function expectSavedStats(page: Page, included: number, correct: number, accuracy: string) {
-  await expect(page.getByText(`已保存有效题数：${included}`)).toBeVisible();
-  await expect(page.getByText(`答对题数：${correct}`)).toBeVisible();
-  await expect(page.getByText(`相同配置正确率：${accuracy}`)).toBeVisible();
+async function expectEmptyRecentTrends(page: Page, savedAttemptCount: number) {
+  await expect(page.getByText(`已保存题数：${savedAttemptCount}`)).toBeVisible();
+  await expect(page.getByText("完成一次训练后将在这里看到趋势")).toBeVisible();
+  await expect(page.getByRole("img")).toHaveCount(0);
 }
 
 test("starts training with production piano demo sample requests", async ({ page }) => {
@@ -141,7 +141,7 @@ test("starts training with production piano demo sample requests", async ({ page
   );
 });
 
-test("saves one scale-degree attempt and reloads exact-fingerprint stats", async ({ page }) => {
+test("saves one scale-degree attempt but keeps incomplete work out of recent trends", async ({ page }) => {
   await installDeterministicBridge(page);
   await configureTwoDegreeTraining(page);
 
@@ -161,7 +161,7 @@ test("saves one scale-degree attempt and reloads exact-fingerprint stats", async
 
   await page.reload();
   await page.getByRole("button", { name: "统计" }).click();
-  await expectSavedStats(page, 1, 1, "100%");
+  await expectEmptyRecentTrends(page, 1);
 });
 
 test("blocks progression on one failed save and retries without double counting", async ({ page }) => {

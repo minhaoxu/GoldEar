@@ -63,6 +63,63 @@ Task 6 adds **local browser-only** interval acceptance evidence and does **not**
   - Result: `11 passed (13.5s)`, `1 skipped`
   - Existing known skip remains the WebKit offline reload scenario in `e2e/gate-1.spec.ts`.
 
+## Task 4 recent-trends evidence
+
+- Added browser acceptance: `e2e/recent-training-trends.spec.ts`
+- App integration moved from exact-fingerprint minimum stats to raw session/attempt recent-trend loading:
+  - `src/app/App.tsx`
+  - `src/ui/StatisticsScreen.tsx`
+- Old exact-fingerprint minimum-summary UI/model removed:
+  - `src/ui/MinimumStats.tsx`
+  - `src/statistics/minimum-summary.ts`
+- Bridge raw seeding support is now available only when `window.__goldenEarE2E` is configured:
+  - `src/app/e2e-bridge.ts`
+  - `src/app/e2e-bridge.test.ts`
+
+### Automated evidence
+
+- Focused RED before implementation:
+  - `npm test -- src/app/App.test.tsx src/app/e2e-bridge.test.ts`
+  - Result: `Test Files  2 failed (2)`, `Tests  3 failed | 20 passed (23)`
+  - Key failures:
+    - `App.test.tsx`: could not find `7/10 · 70%` because the app still rendered the old exact-fingerprint minimum stats screen.
+    - `e2e-bridge.test.ts`: `seedTrainingData` was `undefined`.
+  - `npm run e2e -- e2e/recent-training-trends.spec.ts`
+  - Initial result: web server could not start because TypeScript failed before the bridge seeding method existed.
+- Focused GREEN after implementation:
+  - `npm test -- src/app/App.test.tsx src/app/e2e-bridge.test.ts src/ui/StatisticsScreen.test.tsx`
+  - Result: `Test Files  3 passed (3)`, `Tests  36 passed (36)`
+  - `npm run e2e -- e2e/recent-training-trends.spec.ts`
+  - Result: `2 passed (3.9s)` across `chromium` and `webkit`
+  - Coverage proved:
+    - scale-degree trends include only complete 10- and 20-question sessions in chronological order,
+    - incomplete and legacy sessions do not add trend points,
+    - interval trends remain isolated under `音程`,
+    - reset clears both trend views while preserving last-config localStorage values.
+- Full automated gates:
+  - `npm run check`
+  - Result: `Test Files  30 passed (30)`, `Tests  311 passed (311)`, `precache  14 entries (290.36 KiB)`
+  - `npm run e2e`
+  - Result: `13 passed`, `1 skipped`
+  - Remaining known skip is still the WebKit offline reload scenario in `e2e/gate-1.spec.ts`.
+  - `git diff --check`
+  - Result: clean
+
+### Local browser setup for user acceptance
+
+- Prepared local desktop-browser workflow:
+  - Command: `npm run dev -- --host 127.0.0.1 --port 4173 --strictPort`
+  - Verified startup output: `Local: http://127.0.0.1:4173/`
+- User-pending acceptance steps:
+  1. Complete one 10-question `调内音级` session and confirm one trend point appears.
+  2. Start another 10-question `调内音级` session, answer 3 questions, then exit and confirm no new point appears.
+  3. Complete one 20-question `调内音级` session and confirm both complete runs share the same trend.
+  4. Complete one 10-question `音程` session and confirm it appears only under `音程`.
+  5. Reset statistics and confirm both trend views clear while the last scale-degree and interval configurations remain selected.
+- Human Gate status:
+  - Local desktop-browser acceptance remains pending for the user.
+  - No CloudBase deployment, native packaging, iPhone, or other Human Gate claims are made here.
+
 ## Remaining pending Gate 2 surfaces
 
 - Automated sample-manifest/SHA/decode/render analysis remains pending.
