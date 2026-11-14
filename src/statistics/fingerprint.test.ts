@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MajorDegree } from "../domain/music";
+import type { IntervalForm, IntervalId } from "../features/interval/model";
 
 import { fingerprintConfig, normalizeFingerprintPayload } from "./fingerprint";
 
@@ -18,6 +19,22 @@ function scaleDegreePayload(candidateSet: readonly MajorDegree[]) {
     exerciseKind: "scale-degree" as const,
     startedAt: 1_762_054_400_000,
     id: "config-1",
+  };
+}
+
+function intervalPayload(candidateSet: readonly IntervalId[], forms: readonly IntervalForm[]) {
+  return {
+    scoringVersion: "ignored-scoring-version",
+    generatorVersion: "ignored-generator-version",
+    questionCount: 20 as const,
+    instrumentId: "piano" as const,
+    questionRange: { maxMidi: 72, minMidi: 48 },
+    candidateSet,
+    forms,
+    assetVersion: "piano-demo-v1",
+    exerciseKind: "interval" as const,
+    startedAt: 1_762_054_400_000,
+    id: "interval-config-1",
   };
 }
 
@@ -78,19 +95,15 @@ describe("fingerprintConfig", () => {
     expect(generatorChanged.hash).not.toBe(base.hash);
   });
 
+  it("normalizes interval candidate and form order before hashing", async () => {
+    const first = await fingerprintConfig(intervalPayload(["P5", "m3"], ["harmonic", "melodicAscending"]));
+    const second = await fingerprintConfig(intervalPayload(["m3", "P5"], ["melodicAscending", "harmonic"]));
+
+    expect(first).toEqual(second);
+  });
+
   it("rejects unsupported exercise kinds at runtime", async () => {
-    await expect(
-      fingerprintConfig({
-        exerciseKind: "interval",
-        candidateSet: ["P5", "M3"],
-        intervalForms: ["melodicAscending"],
-        questionRange: { minMidi: 48, maxMidi: 72 },
-        instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
-        generatorVersion: "interval-generator-v1",
-        scoringVersion: "interval-scoring-v1",
-      } as never),
-    ).rejects.toThrow("unsupported-exercise-kind: interval");
+    await expect(fingerprintConfig({ exerciseKind: "unsupported" } as never)).rejects.toThrow("unsupported-exercise-kind: unsupported");
   });
 });
 
@@ -108,6 +121,22 @@ describe("normalizeFingerprintPayload", () => {
       assetVersion: "piano-demo-v1",
       generatorVersion: "scale-degree-generator-v1",
       scoringVersion: "scale-degree-scoring-v1",
+    });
+  });
+
+  it("makes every interval field explicit in the normalized payload", () => {
+    expect(normalizeFingerprintPayload(intervalPayload(["P5", "m3"], ["harmonic", "melodicAscending"]))).toEqual({
+      version: 1,
+      exerciseKind: "interval",
+      candidateSet: ["m3", "P5"],
+      tonicPitchClass: null,
+      hintKind: null,
+      intervalForms: ["melodicAscending", "harmonic"],
+      questionRange: { minMidi: 48, maxMidi: 72 },
+      instrumentId: "piano",
+      assetVersion: "piano-demo-v1",
+      generatorVersion: "interval-v1",
+      scoringVersion: "scoring-v1",
     });
   });
 });

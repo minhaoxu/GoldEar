@@ -1,4 +1,5 @@
 import type { MajorDegree, MidiRange, PitchClass } from "../domain/music";
+import type { IntervalConfig, IntervalForm, IntervalId } from "../features/interval/model";
 import type { HintKind } from "../features/scale-degree/model";
 import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "../session/types";
 
@@ -11,8 +12,28 @@ const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   6: 5,
   7: 6,
 };
+const INTERVAL_ORDER: Readonly<Record<IntervalId, number>> = {
+  P1: 0,
+  m2: 1,
+  M2: 2,
+  m3: 3,
+  M3: 4,
+  P4: 5,
+  TT: 6,
+  P5: 7,
+  m6: 8,
+  M6: 9,
+  m7: 10,
+  M7: 11,
+  P8: 12,
+};
+const INTERVAL_FORM_ORDER: Readonly<Record<IntervalForm, number>> = {
+  melodicAscending: 0,
+  melodicDescending: 1,
+  harmonic: 2,
+};
 
-export type FingerprintSource = Readonly<{
+type ScaleDegreeFingerprintSource = Readonly<{
   exerciseKind: "scale-degree";
   candidateSet: readonly MajorDegree[];
   tonicPitchClass: PitchClass;
@@ -26,6 +47,20 @@ export type FingerprintSource = Readonly<{
   id?: string;
   startedAt?: number;
 }>;
+type IntervalFingerprintSource = Readonly<{
+  exerciseKind: "interval";
+  candidateSet: IntervalConfig["candidateSet"];
+  forms: IntervalConfig["forms"];
+  questionRange: MidiRange;
+  instrumentId: "piano";
+  assetVersion: string;
+  generatorVersion?: string;
+  scoringVersion?: string;
+  questionCount?: QuestionCount;
+  id?: string;
+  startedAt?: number;
+}>;
+export type FingerprintSource = ScaleDegreeFingerprintSource | IntervalFingerprintSource;
 
 export type FingerprintResult = Readonly<{
   payload: ConfigFingerprintPayloadV1;
@@ -38,8 +73,16 @@ function normalizeScaleDegreeCandidateSet(candidateSet: readonly MajorDegree[]):
     .map((degree) => String(degree));
 }
 
-function assertScaleDegreeSource(source: { exerciseKind: unknown }): asserts source is FingerprintSource {
-  if (source.exerciseKind !== "scale-degree") {
+function normalizeIntervalCandidateSet(candidateSet: readonly IntervalId[]): readonly string[] {
+  return [...candidateSet].sort((left, right) => INTERVAL_ORDER[left] - INTERVAL_ORDER[right]);
+}
+
+function normalizeIntervalForms(forms: readonly IntervalForm[]): readonly IntervalForm[] {
+  return [...forms].sort((left, right) => INTERVAL_FORM_ORDER[left] - INTERVAL_FORM_ORDER[right]);
+}
+
+function assertSupportedSource(source: { exerciseKind: unknown }): asserts source is FingerprintSource {
+  if (source.exerciseKind !== "scale-degree" && source.exerciseKind !== "interval") {
     throw new Error(`unsupported-exercise-kind: ${String(source.exerciseKind)}`);
   }
 }
@@ -47,7 +90,26 @@ function assertScaleDegreeSource(source: { exerciseKind: unknown }): asserts sou
 export function normalizeFingerprintPayload(
   source: FingerprintSource | { exerciseKind: unknown },
 ): ConfigFingerprintPayloadV1 {
-  assertScaleDegreeSource(source);
+  assertSupportedSource(source);
+
+  if (source.exerciseKind === "interval") {
+    return {
+      version: 1 as const,
+      exerciseKind: source.exerciseKind,
+      candidateSet: normalizeIntervalCandidateSet(source.candidateSet),
+      tonicPitchClass: null,
+      hintKind: null,
+      intervalForms: normalizeIntervalForms(source.forms),
+      questionRange: {
+        minMidi: source.questionRange.minMidi,
+        maxMidi: source.questionRange.maxMidi,
+      },
+      instrumentId: source.instrumentId,
+      assetVersion: source.assetVersion,
+      generatorVersion: "interval-v1",
+      scoringVersion: "scoring-v1",
+    };
+  }
 
   return {
     version: 1 as const,
