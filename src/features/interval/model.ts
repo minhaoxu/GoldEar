@@ -1,4 +1,4 @@
-import type { AssetVersion, AudioPlanV1 } from "../../audio/types";
+import type { AudioPlanV1 } from "../../audio/types";
 import type { MidiRange } from "../../domain/music";
 import { ShuffleBag } from "../../domain/shuffle-bag";
 import type { QuestionCount } from "../../session/types";
@@ -45,7 +45,7 @@ export type IntervalConfig = Readonly<{
   forms: readonly IntervalForm[];
   questionRange: MidiRange;
   instrumentId: "piano";
-  assetVersion: AssetVersion;
+  assetVersion: "piano-demo-v1";
   questionCount: QuestionCount;
 }>;
 

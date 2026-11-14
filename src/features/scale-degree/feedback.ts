@@ -1,4 +1,4 @@
-import type { AssetVersion, AudioPlanV1, FeedbackPlanV1 } from "../../audio/types";
+import type { AudioPlanV1, FeedbackPlanV1 } from "../../audio/types";
 import type { MajorDegree, MidiRange, PitchClass } from "../../domain/music";
 import { majorDegreeOffset, pitchClassOf } from "../../domain/music";
 
@@ -63,7 +63,7 @@ function nearestAscendingDegreePair(
   return candidates[0] as readonly [number, number];
 }
 
-function notePlan(instrumentId: "piano", assetVersion: AssetVersion, midi: number): AudioPlanV1 {
+function notePlan(instrumentId: "piano", assetVersion: string, midi: number): AudioPlanV1 {
   return {
     version: 1,
     instrumentId,
@@ -74,7 +74,7 @@ function notePlan(instrumentId: "piano", assetVersion: AssetVersion, midi: numbe
 
 function sequencePlan(
   instrumentId: "piano",
-  assetVersion: AssetVersion,
+  assetVersion: string,
   midis: readonly number[],
 ): AudioPlanV1 {
   const stepMs = 1300; // 900ms note + 400ms gap

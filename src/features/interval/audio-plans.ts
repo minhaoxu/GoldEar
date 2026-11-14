@@ -1,4 +1,4 @@
-import type { AssetVersion, AudioPlanV1, InstrumentId } from "../../audio/types";
+import type { AudioPlanV1, InstrumentId } from "../../audio/types";
 
 import type { IntervalForm } from "./model";
 
@@ -6,14 +6,14 @@ const MELODIC_DURATION_MS = 750;
 const MELODIC_GAP_MS = 200;
 const HARMONIC_DURATION_MS = 1000;
 const DEFAULT_INSTRUMENT_ID: InstrumentId = "piano";
-const DEFAULT_ASSET_VERSION: AssetVersion = "piano-demo-v1";
+const DEFAULT_ASSET_VERSION = "piano-demo-v1";
 
 export function buildIntervalPlan(
   form: IntervalForm,
   firstMidi: number,
   secondMidi: number,
   instrumentId: InstrumentId = DEFAULT_INSTRUMENT_ID,
-  assetVersion: AssetVersion = DEFAULT_ASSET_VERSION,
+  assetVersion: "piano-demo-v1" = DEFAULT_ASSET_VERSION,
 ): AudioPlanV1 {
   if (form === "harmonic") {
     const events =

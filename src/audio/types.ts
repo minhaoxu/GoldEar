@@ -1,5 +1,4 @@
 export type InstrumentId = "piano";
-export type AssetVersion = "piano-demo-v1";
 
 export type NoteEventV1 = Readonly<{
   midi: number;
@@ -11,7 +10,7 @@ export type NoteEventV1 = Readonly<{
 export type AudioPlanV1 = Readonly<{
   version: 1;
   instrumentId: InstrumentId;
-  assetVersion: AssetVersion;
+  assetVersion: string;
   events: readonly NoteEventV1[];
 }>;
 
@@ -36,7 +35,7 @@ export type SampleRootV1 = Readonly<{
 export type SampleManifestV1 = Readonly<{
   schemaVersion: 1;
   instrumentId: "piano";
-  assetVersion: AssetVersion;
+  assetVersion: string;
   sourceName: string;
   sourceUrl: string;
   licenseId: string;

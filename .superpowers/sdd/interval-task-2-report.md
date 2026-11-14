@@ -116,3 +116,37 @@ git status --short -- resource
 ## Concerns
 
 - The only scope expansion beyond the brief’s file list was the two tiny type-alignment fixes needed after refining `AudioPlanV1.assetVersion`; without them, `npm run check` could not pass.
+
+## Review Fix
+
+Applied the Important review fix by restoring `src/audio/types.ts` shared `AudioPlanV1.assetVersion` to `string`, removing the exported `AssetVersion` alias, keeping the strict `"piano-demo-v1"` literal only in interval-local contracts, and reverting the unrelated accommodations in:
+
+- `src/features/scale-degree/feedback.ts`
+- `src/storage/db.test.ts`
+
+Focused verification command:
+
+```bash
+npm test -- src/features/interval
+```
+
+Observed result:
+
+```text
+Test Files  2 passed (2)
+Tests       26 passed (26)
+```
+
+Full verification command:
+
+```bash
+npm run check
+```
+
+Observed result:
+
+```text
+eslint .                           -> passed
+vitest run                         -> 26 files, 256 tests passed
+tsc -b && vite build               -> passed
+```
