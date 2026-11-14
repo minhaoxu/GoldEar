@@ -25,19 +25,19 @@ export type IntervalId = (typeof INTERVAL_IDS)[number];
 export type IntervalForm = "melodicAscending" | "melodicDescending" | "harmonic";
 
 export const INTERVAL_LABELS: Readonly<Record<IntervalId, string>> = {
-  P1: "Perfect Unison",
-  m2: "Minor Second",
-  M2: "Major Second",
-  m3: "Minor Third",
-  M3: "Major Third",
-  P4: "Perfect Fourth",
-  TT: "Tritone",
-  P5: "Perfect Fifth",
-  m6: "Minor Sixth",
-  M6: "Major Sixth",
-  m7: "Minor Seventh",
-  M7: "Major Seventh",
-  P8: "Perfect Octave",
+  P1: "纯一度",
+  m2: "小二度",
+  M2: "大二度",
+  m3: "小三度",
+  M3: "大三度",
+  P4: "纯四度",
+  TT: "三全音",
+  P5: "纯五度",
+  m6: "小六度",
+  M6: "大六度",
+  m7: "小七度",
+  M7: "大七度",
+  P8: "纯八度",
 };
 
 export type IntervalConfig = Readonly<{

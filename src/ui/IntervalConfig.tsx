@@ -85,7 +85,7 @@ export function IntervalConfig({
   return (
     <section aria-labelledby="interval-config-title">
       <p className="eyebrow">音程 · 钢琴</p>
-      <h1 id="interval-config-title">配置训练</h1>
+      <h1 id="interval-config-title">配置音程训练</h1>
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
           <legend>候选音程</legend>

@@ -6,6 +6,7 @@ import {App} from "./App";
 import {openGoldenEarDb} from "../storage/db";
 import {validConfig} from "../test/ui-fixtures";
 import {loadLastConfig} from "../storage/preferences";
+import {DEFAULT_INTERVAL_CONFIG} from "../ui/IntervalConfig";
 beforeEach(()=>localStorage.clear());afterEach(cleanup);
 function fakeAudio() {return {currentState:vi.fn(()=>"running"),subscribeState:vi.fn(()=>()=>{}),resumeFromUserGesture:vi.fn().mockResolvedValue(undefined),play:vi.fn().mockResolvedValue("completed"),cancel:vi.fn()} as unknown as AudioEngine;}
 it("unlocks App navigation after fixed-session creation fails and exits locally", async () => {
@@ -52,8 +53,52 @@ it("persists the selected target on every newly created session", async () => {
   }
 });
 it("imports and navigates without constructing browser audio",async()=>{const create=vi.fn(()=>fakeAudio());render(<App createAudio={create}/>);await userEvent.click(screen.getByRole("button",{name:"统计"}));expect(await screen.findByRole("heading",{name:"练习表现"})).toBeVisible();await userEvent.click(screen.getByRole("button",{name:"设置"}));expect(screen.getByRole("button",{name:"播放诊断音"})).toBeVisible();expect(create).not.toHaveBeenCalled();});
+it("opens the enabled interval configuration from home", async () => {
+  const db = await openGoldenEarDb(`app-interval-config-${crypto.randomUUID()}`);
+  render(<App createAudio={() => fakeAudio()} openDb={async () => db} />);
+  await userEvent.click(screen.getByRole("button", { name: /音程/ }));
+  expect(screen.getByRole("heading", { name: "配置音程训练" })).toBeVisible();
+  db.close();
+});
 it("resumes inside Start before opening DB and starts a real controller once",async()=>{const db=await openGoldenEarDb("app-start");const audio=fakeAudio();const order:string[]=[];let release!:()=>void;audio.resumeFromUserGesture=vi.fn(()=>{order.push("resume");return new Promise<void>(resolve=>{release=resolve;});});const open=vi.fn(async()=>{order.push("db");return db;});render(<App createAudio={()=>audio} openDb={open}/>);await userEvent.click(screen.getByRole("button",{name:/调内音级/}));await userEvent.click(screen.getByRole("button",{name:"开始训练"}));expect(order).toEqual(["resume"]);expect(localStorage.length).toBe(0);await act(async()=>release());expect(await screen.findByRole("button",{name:"1级"})).toBeVisible();expect(order).toEqual(["resume","db"]);expect(loadLastConfig(localStorage,"scale-degree")).toEqual(validConfig);expect(audio.play).toHaveBeenCalledOnce();await userEvent.click(screen.getByRole("button",{name:"1级"}));expect(await screen.findByText("答案已保存")).toBeVisible();await waitFor(async()=>expect(await db.listAttempts()).toHaveLength(1));await userEvent.click(screen.getByRole("button",{name:"退出训练"}));expect(await screen.findByRole("heading",{name:"训练结束"})).toBeVisible();db.close();});
+it("starts an interval session and persists interval metadata", async () => {
+  const db = await openGoldenEarDb(`app-interval-start-${crypto.randomUUID()}`);
+  const createSession = vi.spyOn(db, "createSession");
+  const saveAttempt = vi.spyOn(db, "saveAttempt");
+  render(<App createAudio={() => fakeAudio()} openDb={async () => db} random={() => 0} randomUUID={() => "interval-session"} />);
+  await userEvent.click(screen.getByRole("button", { name: /音程/ }));
+  await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+  const firstAnswer = await screen.findByRole("button", { name: "纯一度" });
+  await userEvent.click(firstAnswer);
+  expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
+    id: "interval-session",
+    exerciseKind: "interval",
+    questionCount: 10,
+    normalizedConfig: expect.objectContaining({
+      exerciseKind: "interval",
+      candidateSet: DEFAULT_INTERVAL_CONFIG.candidateSet,
+      intervalForms: ["melodicAscending"],
+    }),
+    configFingerprint: expect.any(String),
+  }));
+  await waitFor(() => expect(saveAttempt).toHaveBeenCalledWith(expect.objectContaining({
+    userAnswer: "P1",
+    question: expect.objectContaining({
+      exerciseKind: "interval",
+      correctAnswer: expect.any(String),
+      cuePlan: null,
+      musicMetadata: expect.objectContaining({
+        form: "melodicAscending",
+        firstMidi: expect.any(Number),
+        secondMidi: expect.any(Number),
+      }),
+    }),
+  })));
+  expect(loadLastConfig(localStorage, "interval")).toEqual(DEFAULT_INTERVAL_CONFIG);
+  db.close();
+});
 it("does not remember config if session creation fails",async()=>{const db=await openGoldenEarDb("app-failed-start");db.createSession=vi.fn().mockRejectedValue(new Error("disk-full"));render(<App createAudio={()=>fakeAudio()} openDb={async()=>db}/>);await userEvent.click(screen.getByRole("button",{name:/调内音级/}));await userEvent.click(screen.getByRole("button",{name:"开始训练"}));expect(await screen.findByRole("alert")).toHaveTextContent("操作未完成");expect(loadLastConfig(localStorage,"scale-degree")).toBeNull();expect(await screen.findByRole("button",{name:"重试开始"})).toBeVisible();db.close();});
+it("does not remember interval config if interval session creation fails",async()=>{const db=await openGoldenEarDb(`app-failed-interval-start-${crypto.randomUUID()}`);db.createSession=vi.fn().mockRejectedValue(new Error("disk-full"));render(<App createAudio={()=>fakeAudio()} openDb={async()=>db}/>);await userEvent.click(screen.getByRole("button",{name:/音程/}));await userEvent.click(screen.getByRole("button",{name:"开始训练"}));expect(await screen.findByRole("alert")).toHaveTextContent("操作未完成");expect(loadLastConfig(localStorage,"interval")).toBeNull();expect(await screen.findByRole("button",{name:"重试开始"})).toBeVisible();db.close();});
 it("diagnostic resumes before playing and tolerates persist false",async()=>{const audio=fakeAudio();const order:string[]=[];audio.resumeFromUserGesture=vi.fn(async()=>{order.push("resume");});audio.play=vi.fn(async()=>{order.push("play");return "completed" as const;});vi.stubGlobal("navigator",{...navigator,storage:{persisted:async()=>false,persist:async()=>false}});render(<App createAudio={()=>audio}/>);await userEvent.click(screen.getByRole("button",{name:"设置"}));await userEvent.click(screen.getByRole("button",{name:"播放诊断音"}));expect(order).toEqual(["resume","play"]);await userEvent.click(screen.getByRole("button",{name:"请求持久存储"}));expect(await screen.findByText(/浏览器未授予持久存储/)).toBeVisible();vi.unstubAllGlobals();});
 it("requires a fresh gesture if audio suspends during session preparation",async()=>{
   const db=await openGoldenEarDb("app-suspended-preparation");

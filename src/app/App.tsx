@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { AudioEngine } from "../audio/audio-engine";
 import { PIANO_DEMO_MANIFEST } from "../audio/sample-loader";
+import { createIntervalExercise } from "../features/interval/exercise";
+import { validateIntervalConfig, type IntervalConfig as IntervalConfigModel } from "../features/interval/model";
 import { createScaleDegreeExercise } from "../features/scale-degree/exercise";
-import { validateScaleDegreeConfig, type ScaleDegreeConfig as Config } from "../features/scale-degree/model";
+import { validateScaleDegreeConfig, type ScaleDegreeConfig } from "../features/scale-degree/model";
+import type { TrainingExercise } from "../session/exercise";
+import type { ExerciseKind, SessionV1 } from "../session/types";
 import { useTrainingSession } from "../session/use-training-session";
 import { openGoldenEarDb, type GoldenEarDb } from "../storage/db";
 import { DEFAULT_SCALE_DEGREE_CONFIG, loadLastConfig, saveLastConfig } from "../storage/preferences";
 import { fingerprintConfig } from "../statistics/fingerprint";
 import { summarizeFingerprint, type FingerprintSummary } from "../statistics/minimum-summary";
 import { HomeScreen } from "../ui/HomeScreen";
-import { ScaleDegreeConfig } from "../ui/ScaleDegreeConfig";
+import { DEFAULT_INTERVAL_CONFIG, IntervalConfig as IntervalConfigScreen } from "../ui/IntervalConfig";
+import { ScaleDegreeConfig as ScaleDegreeConfigScreen } from "../ui/ScaleDegreeConfig";
 import { TrainingScreen } from "../ui/TrainingScreen";
 import { MinimumStats } from "../ui/MinimumStats";
 import { SettingsScreen } from "../ui/SettingsScreen";
@@ -17,15 +22,32 @@ import { createBrowserAudio } from "./browser-runtime";
 import { registerPwaUpdates, type RegisterPwaUpdates, type UpdatePwa } from "./pwa-updates";
 import "./app.css";
 
-type View = "home" | "config" | "training" | "stats" | "settings";
+type View = "home" | "scale-config" | "interval-config" | "training" | "stats" | "settings";
 type SessionDeps = Parameters<typeof useTrainingSession>[0];
-const versions = { generatorVersion: "scale-degree-v1", scoringVersion: "scoring-v1" };
-function readConfig() {
+type StartSpec<Config> = {
+  exerciseKind: ExerciseKind;
+  config: Config;
+  isValid: (config: Config) => boolean;
+  fingerprintSource: Parameters<typeof fingerprintConfig>[0];
+  createExercise: () => TrainingExercise;
+  remember: (config: Config) => void;
+  questionCount: NonNullable<SessionV1["questionCount"]>;
+};
+const scaleDegreeVersions = { generatorVersion: "scale-degree-v1", scoringVersion: "scoring-v1" };
+function readScaleDegreeConfig() {
   try { return loadLastConfig(localStorage, "scale-degree") ?? DEFAULT_SCALE_DEGREE_CONFIG; }
   catch { return DEFAULT_SCALE_DEGREE_CONFIG; }
 }
-function remember(config: Config) {
+function readIntervalConfig() {
+  try { return loadLastConfig(localStorage, "interval") ?? DEFAULT_INTERVAL_CONFIG; }
+  catch { return DEFAULT_INTERVAL_CONFIG; }
+}
+function rememberScaleDegree(config: ScaleDegreeConfig) {
   try { saveLastConfig(localStorage, "scale-degree", config); }
+  catch { /* LocalStorage access itself can be denied; training still works. */ }
+}
+function rememberInterval(config: IntervalConfigModel) {
+  try { saveLastConfig(localStorage, "interval", config); }
   catch { /* LocalStorage access itself can be denied; training still works. */ }
 }
 function SessionView({ deps, onHome, onComplete }: { deps: SessionDeps; onHome: () => void; onComplete: () => void }) {
@@ -42,7 +64,7 @@ function SessionView({ deps, onHome, onComplete }: { deps: SessionDeps; onHome: 
     return () => { live = false; };
   }, [start, deps.audio]);
   useEffect(() => { if (session.state.phase === "completed") onComplete(); }, [session.state.phase, onComplete]);
-  return <TrainingScreen session={session} initialError={session.state.phase === "preparing" ? error : ""} onHome={onHome} onFeedback={feedback => deps.audio.play(feedback.plan)}/>;
+  return <TrainingScreen session={session} exercise={deps.exercise} initialError={session.state.phase === "preparing" ? error : ""} onHome={onHome} onFeedback={feedback => deps.audio.play(feedback.plan)}/>;
 }
 
 export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb, registerUpdates = registerPwaUpdates, random = Math.random, now = () => Date.now(), randomUUID = () => crypto.randomUUID() }: {
@@ -54,7 +76,8 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
   randomUUID?: () => string;
 } = {}) {
   const [view, setView] = useState<View>("home");
-  const [config, setConfig] = useState(readConfig);
+  const [scaleConfig, setScaleConfig] = useState(readScaleDegreeConfig);
+  const [intervalConfig, setIntervalConfig] = useState(readIntervalConfig);
   const [deps, setDeps] = useState<SessionDeps | null>(null);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -101,8 +124,8 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
     audio.current?.cancel(); setError(""); setView(next);
     if (next !== "training") { setDeps(null); setActive(false); }
   }
-  async function start(nextConfig: Config) {
-    if (starting.current || updating.current || !validateScaleDegreeConfig(nextConfig, PIANO_DEMO_MANIFEST.playableRange).ok) return;
+  async function start<Config>(spec: StartSpec<Config>) {
+    if (starting.current || updating.current || !spec.isValid(spec.config)) return;
     starting.current = true; setBusy(true); setError("");
     try {
       const engine = getAudio();
@@ -110,25 +133,46 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
       await engine.resumeFromUserGesture();
       if (engine.currentState() !== "running") throw new Error("audio-context-blocked");
       const database = await getDb();
-      const fingerprint = await fingerprintConfig({ ...nextConfig, ...versions, exerciseKind: "scale-degree" });
-      const session = { schemaVersion: 1 as const, id: randomUUID(), exerciseKind: "scale-degree" as const, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, questionCount: nextConfig.questionCount, startedAt: now(), endedAt: null };
+      const fingerprint = await fingerprintConfig(spec.fingerprintSource);
+      const session = { schemaVersion: 1 as const, id: randomUUID(), exerciseKind: spec.exerciseKind, normalizedConfig: fingerprint.payload, configFingerprint: fingerprint.hash, questionCount: spec.questionCount, startedAt: now(), endedAt: null };
       const sessionDb: GoldenEarDb = {
         ...database,
-        async createSession(value) { await database.createSession(value); remember(nextConfig); },
+        async createSession(value) { await database.createSession(value); spec.remember(spec.config); },
       };
-      setConfig(nextConfig);
       setDeps({
         audio: engine,
         db: sessionDb,
-        exercise: createScaleDegreeExercise(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID),
+        exercise: spec.createExercise(),
         now,
         session,
-        questionCount: nextConfig.questionCount,
+        questionCount: spec.questionCount,
       });
       setActive(true); setView("training");
     } catch { setError("无法开始训练，请检查音频和本地存储后重试。"); }
     finally { starting.current = false; setBusy(false); }
   }
+  const startScaleDegree = (nextConfig: ScaleDegreeConfig) => {
+    void start({
+      exerciseKind: "scale-degree",
+      config: nextConfig,
+      isValid: config => validateScaleDegreeConfig(config, PIANO_DEMO_MANIFEST.playableRange).ok,
+      fingerprintSource: { ...nextConfig, ...scaleDegreeVersions, exerciseKind: "scale-degree" as const },
+      createExercise: () => createScaleDegreeExercise(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID),
+      remember: config => { rememberScaleDegree(config); setScaleConfig(config); },
+      questionCount: nextConfig.questionCount,
+    });
+  };
+  const startInterval = (nextConfig: IntervalConfigModel) => {
+    void start({
+      exerciseKind: "interval",
+      config: nextConfig,
+      isValid: config => validateIntervalConfig(config, PIANO_DEMO_MANIFEST.playableRange).ok,
+      fingerprintSource: { ...nextConfig, exerciseKind: "interval" as const },
+      createExercise: () => createIntervalExercise(nextConfig, PIANO_DEMO_MANIFEST.playableRange, random, randomUUID),
+      remember: config => { rememberInterval(config); setIntervalConfig(config); },
+      questionCount: nextConfig.questionCount,
+    });
+  };
   async function diagnostic() {
     setBusy(true); setError("");
     try {
@@ -167,16 +211,17 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
     setSummary(null);
     void (async () => {
       const database = await getDb();
-      const fingerprint = await fingerprintConfig({ ...config, ...versions, exerciseKind: "scale-degree" });
+      const fingerprint = await fingerprintConfig({ ...scaleConfig, ...scaleDegreeVersions, exerciseKind: "scale-degree" });
       const attempts = await database.listAttempts(fingerprint.hash);
       if (live) setSummary(summarizeFingerprint(attempts));
     })().catch(() => { if (live) setError("无法读取已保存记录，请重试。"); });
     return () => { live = false; };
     // getDb is an app-local lazy boundary backed by a ref, not view state.
-  }, [view, config]);
+  }, [view, scaleConfig]);
   return <div className="app-shell"><header className="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M34 68 C13 39 28 15 52 15 C78 15 85 39 67 56 C57 66 66 81 48 85 C40 88 34 81 34 75 M39 45 C35 27 62 25 63 43 C64 53 48 50 47 63"/></svg><span>金耳朵</span></header><main>
-    {view === "home" && <HomeScreen onConfigure={() => { setConfig(readConfig()); navigate("config"); }}/ >}
-    {view === "config" && <><button className="back" disabled={busy} onClick={() => navigate("home")}>← 返回</button><ScaleDegreeConfig initialConfig={config} busy={busy} onStart={next => { void start(next); }}/></>}
+    {view === "home" && <HomeScreen onConfigureScaleDegree={() => { setScaleConfig(readScaleDegreeConfig()); navigate("scale-config"); }} onConfigureInterval={() => { setIntervalConfig(readIntervalConfig()); navigate("interval-config"); }}/ >}
+    {view === "scale-config" && <><button className="back" disabled={busy} onClick={() => navigate("home")}>← 返回</button><ScaleDegreeConfigScreen initialConfig={scaleConfig} busy={busy} onStart={startScaleDegree}/></>}
+    {view === "interval-config" && <><button className="back" disabled={busy} onClick={() => navigate("home")}>← 返回</button><IntervalConfigScreen initialConfig={intervalConfig} busy={busy} onStart={startInterval}/></>}
     {view === "training" && deps && <SessionView deps={deps} onHome={() => navigate("home")} onComplete={() => setActive(false)}/>}
     {view === "stats" && <MinimumStats summary={summary}/>}
     {view === "settings" && <SettingsScreen audioState={audioState} storageState={storageState} busy={busy} onDiagnostic={() => { void diagnostic(); }} onPersist={() => { void requestPersistence(); }}/>}
@@ -185,5 +230,5 @@ export function App({ createAudio = createBrowserAudio, openDb = openGoldenEarDb
       <button disabled={busy} onClick={() => { void applyUpdate(); }}>刷新以更新</button>
     </div>}
     {error && <p role="alert" className="error">{error}</p>}
-  </main><nav className="bottom-nav" aria-label="主导航">{([["home","训练"],["stats","统计"],["settings","设置"]] as const).map(([target,label]) => <button key={target} disabled={active || busy} aria-current={(target === "home" ? ["home","config","training"].includes(view) : view === target) ? "page" : undefined} onClick={() => navigate(target)}>{label}</button>)}</nav></div>;
+  </main><nav className="bottom-nav" aria-label="主导航">{([["home","训练"],["stats","统计"],["settings","设置"]] as const).map(([target,label]) => <button key={target} disabled={active || busy} aria-current={(target === "home" ? ["home","scale-config","interval-config","training"].includes(view) : view === target) ? "page" : undefined} onClick={() => navigate(target)}>{label}</button>)}</nav></div>;
 }

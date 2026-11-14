@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeedbackPlanV1 } from "../audio/types";
+import type { TrainingExercise } from "../session/exercise";
 import type { useTrainingSession } from "../session/use-training-session";
 
 const labels: Record<FeedbackPlanV1["kind"], string> = {
@@ -12,8 +13,9 @@ const labels: Record<FeedbackPlanV1["kind"], string> = {
 type OperationKind = "action" | "feedback" | "advance" | "completion";
 type OperationOwner = { kind: OperationKind; questionId: string | undefined };
 
-export function TrainingScreen({ session, onFeedback, onExit, onHome, initialError = "" }: {
+export function TrainingScreen({ session, exercise, onFeedback, onExit, onHome, initialError = "" }: {
   session: ReturnType<typeof useTrainingSession>;
+  exercise: TrainingExercise;
   onFeedback?: (plan: FeedbackPlanV1) => Promise<unknown>;
   onExit?: () => void;
   onHome?: () => void;
@@ -63,7 +65,7 @@ export function TrainingScreen({ session, onFeedback, onExit, onHome, initialErr
   const finalQuestion = state.includedCount >= state.questionCount;
   const status = {
     preparing: "正在准备训练…", playing: "正在播放，请仔细听",
-    "awaiting-answer": "请选择你听到的音级", persisting: "正在保存答案…",
+    "awaiting-answer": exercise.awaitingAnswerText, persisting: "正在保存答案…",
     feedback: "答案已保存",
     "audio-blocked": state.pendingAttempt ? "音频已中断，正在保存本题排除记录…" : "音频不可用，点按恢复后开始新题",
     "persistence-blocked": "保存失败，本题尚未计入统计",
@@ -77,25 +79,28 @@ export function TrainingScreen({ session, onFeedback, onExit, onHome, initialErr
         void run(async () => { await session.exit(); onExit?.(); }, "completion");
       }}>退出训练</button>
     </div>
-    <h1 id="training-title">{state.phase === "completed" ? "训练结束" : "调内音级"}</h1>
+    <h1 id="training-title">{state.phase === "completed" ? "训练结束" : exercise.title}</h1>
     <p role="status" aria-live="polite" className="training-status">{status}</p>
     <div className={`training-body phase-${state.phase}`}>
       {state.phase === "preparing" && (error || initialError) && <button disabled={busy} onClick={() => void run(session.start)}>重试开始</button>}
       {state.phase === "playing" && <div className="listening" aria-hidden="true">♪</div>}
       {state.phase === "awaiting-answer" && <>
-        <div className="answer-grid">{state.session.normalizedConfig.candidateSet.map(degree =>
-          <button key={degree} disabled={busy} onClick={() => void run(() => session.answer(degree))}>{degree}级</button>)}</div>
+        <div className="answer-grid">{exercise.answerOptions.map(option =>
+          <button key={option.value} disabled={busy} onClick={() => void run(() => session.answer(option.value))}>{option.label}</button>)}</div>
         <div className="replay-row">
-          <button disabled={busy} onClick={() => void run(session.replayCue)}>重播提示</button>
-          <button disabled={busy} onClick={() => void run(session.replayPrompt)}>重播目标音</button>
+          {state.question?.cuePlan && <button disabled={busy} onClick={() => void run(session.replayCue)}>重播提示</button>}
+          <button disabled={busy} onClick={() => void run(session.replayPrompt)}>{exercise.promptReplayLabel}</button>
         </div>
       </>}
       {attempt && <>
         <p className="feedback-result">{attempt.isCorrect ? "答对了" : "再听一听"}</p>
-        <p>你的答案：{attempt.userAnswer}级</p>
-        <p>正确答案：{attempt.question.correctAnswer}级</p>
+        <p>你的答案：{attempt.userAnswer ? exercise.answerLabel(attempt.userAnswer) : ""}</p>
+        <p>正确答案：{exercise.answerLabel(attempt.question.correctAnswer)}</p>
         <div className="feedback-controls">{attempt.feedbackPlans.map((plan, i) =>
-          <button key={i} disabled={busy || !onFeedback} onClick={() => void run(() => onFeedback!(plan), "feedback")}>{labels[plan.kind]}</button>)}</div>
+          <div className="feedback-control" key={i}>
+            <button disabled={busy || !onFeedback} onClick={() => void run(() => onFeedback!(plan), "feedback")}>{labels[plan.kind]}</button>
+            {plan.note && <p className="feedback-note">{plan.note}</p>}
+          </div>)}</div>
         <button className="primary" disabled={completing} onClick={() => void run(session.next, finalQuestion ? "completion" : "advance")}>
           {finalQuestion ? "结束训练" : "下一题"}
         </button>
