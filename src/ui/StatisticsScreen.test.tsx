@@ -94,6 +94,41 @@ function propsWithSingleScaleDegreePoint(): StatisticsScreenProps {
   });
 }
 
+function propsWithMixedScaleDegreeQuestionCounts(): StatisticsScreenProps {
+  return baseProps({
+    statsByKind: {
+      "scale-degree": {
+        exerciseKind: "scale-degree",
+        savedAttemptCount: 80,
+        points: [
+          {
+            sessionId: "scale-10",
+            completedAt: 1_730_000_000_000,
+            questionCount: 10,
+            correctCount: 8,
+            score: 0.8,
+          },
+          {
+            sessionId: "scale-20",
+            completedAt: 1_730_000_060_000,
+            questionCount: 20,
+            correctCount: 11,
+            score: 0.55,
+          },
+          {
+            sessionId: "scale-50",
+            completedAt: 1_730_000_120_000,
+            questionCount: 50,
+            correctCount: 41,
+            score: 0.82,
+          },
+        ],
+      },
+      interval: emptyStats("interval"),
+    },
+  });
+}
+
 function propsWithBothKinds(): StatisticsScreenProps {
   return baseProps({
     statsByKind: {
@@ -185,11 +220,14 @@ it("shows the same ten interval scores in the SVG and text list", async () => {
 
 it("renders a single-point trend with one circle and no polyline", () => {
   const { container } = render(<StatisticsScreen {...propsWithSingleScaleDegreePoint()} />);
+  const circles = [...container.querySelectorAll("circle")];
 
   expect(screen.getByRole("img", { name: "调内音级最近1次完整训练得分趋势" }))
     .toHaveAttribute("data-point-count", "1");
   expect(container.querySelector("polyline")).toBeNull();
-  expect(container.querySelectorAll("circle")).toHaveLength(1);
+  expect(circles).toHaveLength(1);
+  expect(circles.map(circle => [circle.getAttribute("cx"), circle.getAttribute("cy")]))
+    .toEqual([["164", "64.8"]]);
 });
 
 it("maps 0% and 100% scores to the view-box bounds", () => {
@@ -202,6 +240,17 @@ it("maps 0% and 100% scores to the view-box bounds", () => {
     .toEqual([["24", "132"], ["304", "20"]]);
   expect(container.querySelector("polyline"))
     .toHaveAttribute("points", "24,132 304,20");
+});
+
+it("keeps mixed 10 20 and 50 question sessions in one selected type list", () => {
+  render(<StatisticsScreen {...propsWithMixedScaleDegreeQuestionCounts()} />);
+
+  expect(screen.getByRole("img", { name: "调内音级最近3次完整训练得分趋势" }))
+    .toHaveAttribute("data-point-count", "3");
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByText("8/10 · 80%")).toBeVisible();
+  expect(screen.getByText("11/20 · 55%")).toBeVisible();
+  expect(screen.getByText("41/50 · 82%")).toBeVisible();
 });
 
 it("switches between scale-degree and interval trends", async () => {
@@ -239,6 +288,16 @@ it("submits one reset and disables duplicate confirmation", async () => {
   expect(screen.getByRole("button", { name: "确认删除全部统计" })).toBeDisabled();
   pending.resolve();
   await submission;
+});
+
+it("uses a statistics-specific destructive confirm class instead of a generic danger class", async () => {
+  render(<StatisticsScreen {...baseProps()} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+  const confirm = screen.getByRole("button", { name: "确认删除全部统计" });
+
+  expect(confirm).toHaveClass("statistics-reset-confirm");
+  expect(confirm).not.toHaveClass("danger");
 });
 
 it("keeps the current trend visible if reset fails", async () => {

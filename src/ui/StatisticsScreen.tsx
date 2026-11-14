@@ -171,7 +171,7 @@ export function StatisticsScreen({
             >取消</button>
             <button
               type="button"
-              className="danger"
+              className="statistics-reset-confirm"
               onClick={() => { void handleReset(); }}
               disabled={resetting || submittingReset}
             >确认删除全部统计</button>

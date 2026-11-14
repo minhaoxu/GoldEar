@@ -73,8 +73,8 @@ input { accent-color: #775d2c; margin: 0; width: 16px; height: 16px; }
 .statistics-dialog-backdrop { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(40 43 55 / .45); }
 .statistics-dialog { width: min(100%, 420px); background: #fcfbf7; border: 1px solid #dfdacf; border-radius: 18px; padding: 22px; box-shadow: 0 18px 40px rgb(40 43 55 / .18); }
 .statistics-dialog-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
-.danger { color: #fff8f6; background: #9b3024; border-color: #9b3024; }
-.danger:hover:enabled { background: #b03b2e; }
+.statistics-reset-confirm { color: #fff8f6; background: #9b3024; border-color: #9b3024; }
+.statistics-reset-confirm:hover:enabled { background: #b03b2e; }
 @media (max-width: 350px) { .app-shell { padding-left: 16px; padding-right: 16px; } .choice { padding: 8px; } .training-top { font-size: 12px; } }
 @media (max-width: 480px) { .statistics-card-header, .statistics-dialog-actions { flex-direction: column; } .statistics-reset, .statistics-dialog-actions button { width: 100%; } }
 
