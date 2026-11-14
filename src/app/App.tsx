@@ -377,6 +377,9 @@ export function App({
   useEffect(() => {
     if (view !== "stats") return;
     void loadStats(true);
+    return () => {
+      statsRequest.current += 1;
+    };
   }, [view]);
 
   return <div className="app-shell">

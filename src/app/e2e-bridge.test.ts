@@ -59,6 +59,8 @@ it("opens a named test database when requested", async () => {
 
 it("seeds complete incomplete and legacy records only when the bridge is configured", async () => {
   const dbName = `bridge-seed-${crypto.randomUUID()}`;
+  await deleteDb("golden-ear");
+  await deleteDb(dbName);
   const depsWithoutBridge = createE2EAppDeps(undefined);
   expect("seedTrainingData" in depsWithoutBridge).toBe(false);
 
@@ -89,14 +91,35 @@ it("seeds complete incomplete and legacy records only when the bridge is configu
     } finally {
       db.close();
     }
+    const defaultDb = await openDbBridgeDefaultDb();
+    try {
+      expect(await defaultDb.listSessions()).toEqual([]);
+      expect(await defaultDb.listAttempts()).toEqual([]);
+    } finally {
+      defaultDb.close();
+    }
   } finally {
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.deleteDatabase(dbName);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
-      request.onblocked = () => reject(new Error("delete-db-blocked"));
-    });
+    await deleteDb(dbName);
+    await deleteDb("golden-ear");
   }
+});
+
+it("does not expose raw seeding without an explicit isolated dbName", async () => {
+  await deleteDb("golden-ear");
+  const controls = bridge();
+  expect(controls.seedTrainingData).toBeUndefined();
+
+  const deps = createE2EAppDeps(controls);
+
+  expect(deps.createAudio).toEqual(expect.any(Function));
+  expect(deps.openDb).toBeUndefined();
+  expect(controls.seedTrainingData).toBeUndefined();
+
+  const audio = deps.createAudio!();
+  const playback = audio.play(plan);
+  expect(controls.audio?.completeNext).toEqual(expect.any(Function));
+  controls.audio?.completeNext?.();
+  await expect(playback).resolves.toBe("completed");
 });
 
 function bridge(): GoldenEarE2EBridge {
@@ -107,6 +130,21 @@ function bridge(): GoldenEarE2EBridge {
       playCount: 0,
     },
   };
+}
+
+async function deleteDb(name: string) {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
+    request.onblocked = () => reject(new Error("delete-db-blocked"));
+  });
+}
+
+async function openDbBridgeDefaultDb() {
+  const openDb = createE2EAppDeps({ dbName: "golden-ear" }).openDb;
+  if (!openDb) throw new Error("default-openDb-unavailable");
+  return openDb();
 }
 
 async function flushMicrotasks() {

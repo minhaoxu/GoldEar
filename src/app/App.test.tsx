@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import type {AudioEngine} from "../audio/audio-engine";
 import {App} from "./App";
-import {openGoldenEarDb} from "../storage/db";
+import {openGoldenEarDb, type GoldenEarDb} from "../storage/db";
 import {
   trainingAttemptsFixture,
   trainingSessionFixture,
@@ -13,6 +13,15 @@ import {loadLastConfig} from "../storage/preferences";
 import {DEFAULT_INTERVAL_CONFIG} from "../ui/IntervalConfig";
 beforeEach(()=>localStorage.clear());afterEach(cleanup);
 function fakeAudio() {return {currentState:vi.fn(()=>"running"),subscribeState:vi.fn(()=>()=>{}),resumeFromUserGesture:vi.fn().mockResolvedValue(undefined),play:vi.fn().mockResolvedValue("completed"),cancel:vi.fn()} as unknown as AudioEngine;}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 async function deleteDb(name: string) {
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
@@ -286,6 +295,35 @@ it("shows only complete fixed sessions in type-level trends", async () => {
     db.close();
     await deleteDb(name);
   }
+});
+it("does not publish a stale stats read error after leaving statistics", async () => {
+  const sessions = deferred<Awaited<ReturnType<GoldenEarDb["listSessions"]>>>();
+  const db: GoldenEarDb = {
+    createSession: vi.fn(async () => {}),
+    saveAttempt: vi.fn(async () => {}),
+    finishSession: vi.fn(async () => {}),
+    getSession: vi.fn(async () => undefined),
+    listSessions: vi.fn(() => sessions.promise),
+    listAttempts: vi.fn(async () => []),
+    resetTrainingData: vi.fn(async () => {}),
+    close: vi.fn(),
+  };
+  render(<App openDb={async () => db} createAudio={() => fakeAudio()} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "统计" }));
+  expect(await screen.findByText("正在加载统计数据…")).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "设置" }));
+  expect(screen.getByRole("button", { name: "播放诊断音" })).toBeVisible();
+
+  sessions.reject(new Error("read-failed"));
+  await act(async () => {
+    try { await sessions.promise; }
+    catch { /* The app catches the stale read; the test only drives settlement. */ }
+  });
+
+  expect(screen.getByRole("button", { name: "播放诊断音" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 it("keeps data visible when reset rejects and clears it only after success", async () => {
   const name = `app-reset-${crypto.randomUUID()}`;

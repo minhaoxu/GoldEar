@@ -91,7 +91,7 @@ function createOpenDb(bridge: GoldenEarE2EBridge): () => Promise<GoldenEarDb> {
   };
 }
 
-function createSeedTrainingData(bridge: GoldenEarE2EBridge) {
+function createSeedTrainingData(bridge: GoldenEarE2EBridge & { dbName: string }) {
   return async (input: {
     sessions: readonly SessionV1[];
     attempts: readonly AttemptV1[];
@@ -118,8 +118,9 @@ function createSeedTrainingData(bridge: GoldenEarE2EBridge) {
 
 export function createE2EAppDeps(bridge: GoldenEarE2EBridge | undefined): E2EAppDeps {
   if (!bridge) return {};
-  if (!bridge.seedTrainingData) {
-    bridge.seedTrainingData = createSeedTrainingData(bridge);
+  const seedableBridge = bridge.dbName === undefined ? null : bridge as GoldenEarE2EBridge & { dbName: string };
+  if (seedableBridge && !bridge.seedTrainingData) {
+    bridge.seedTrainingData = createSeedTrainingData(seedableBridge);
   }
   const values = bridge.randomValues ?? [];
   const deps: E2EAppDeps = {
