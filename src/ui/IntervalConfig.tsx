@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import {
   INTERVAL_IDS,
+  INTERVAL_LABELS,
   validateIntervalConfig,
   type IntervalConfig as Config,
   type IntervalForm,
@@ -99,7 +100,7 @@ export function IntervalConfig({
                     patch({ candidateSet: toggleItem(config.candidateSet, intervalId, event.target.checked) })
                   }
                 />
-                {intervalId}
+                {INTERVAL_LABELS[intervalId]}
               </label>
             ))}
           </div>

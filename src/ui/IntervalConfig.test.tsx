@@ -3,7 +3,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { IntervalConfig, DEFAULT_INTERVAL_CONFIG } from "./IntervalConfig";
-import { INTERVAL_IDS, type IntervalConfig as IntervalConfigModel } from "../features/interval/model";
+import {
+  INTERVAL_IDS,
+  INTERVAL_LABELS,
+  type IntervalConfig as IntervalConfigModel,
+} from "../features/interval/model";
 
 afterEach(cleanup);
 
@@ -13,7 +17,7 @@ it("shows the interval controls and submits the default interval setup", async (
   render(<IntervalConfig initialConfig={DEFAULT_INTERVAL_CONFIG} onStart={onStart} />);
 
   for (const intervalId of INTERVAL_IDS) {
-    expect(screen.getByRole("checkbox", { name: intervalId })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: INTERVAL_LABELS[intervalId] })).toBeVisible();
   }
   for (const name of ["上行旋律", "下行旋律", "和声音程"]) {
     expect(screen.getByRole("checkbox", { name })).toBeVisible();
@@ -78,4 +82,36 @@ it("blocks an interval and form combination that cannot fit in the configured ra
   await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
 
   expect(screen.getByRole("alert")).toHaveTextContent("当前音域无法生成和声音程的纯八度");
+});
+
+it("rejects a reversed question range with the concrete message", async () => {
+  render(
+    <IntervalConfig
+      initialConfig={{
+        ...DEFAULT_INTERVAL_CONFIG,
+        questionRange: { minMidi: 72, maxMidi: 60 },
+      }}
+      onStart={vi.fn()}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+
+  expect(screen.getByRole("alert")).toHaveTextContent("最低音不能高于最高音");
+});
+
+it("rejects a question range outside the playable bounds with the concrete message", async () => {
+  render(
+    <IntervalConfig
+      initialConfig={{
+        ...DEFAULT_INTERVAL_CONFIG,
+        questionRange: { minMidi: 36, maxMidi: 47 },
+      }}
+      onStart={vi.fn()}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "开始训练" }));
+
+  expect(screen.getByRole("alert")).toHaveTextContent("音域必须位于C3至C6之间");
 });

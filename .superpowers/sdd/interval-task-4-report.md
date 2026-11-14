@@ -192,3 +192,158 @@ files generated
 ## Concerns
 
 - Task 5 still needs to wire `IntervalConfig` into app routing/startup and call `saveLastConfig(..., "interval", ...)` only after successful session creation.
+
+## Review Fix Follow-Up
+
+### Scope
+
+- Important finding 1: render interval candidate checkbox labels from `INTERVAL_LABELS`, not raw IDs.
+- Important finding 2: cover reversed question range and fully outside-playable question range with exact Chinese messages.
+- Preference malformed-field follow-up was intentionally left untouched for this pass.
+
+### Review-Fix RED Attempt 1
+
+Command:
+
+```bash
+npm test -- src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+```
+
+Output:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/ui/IntervalConfig.test.tsx (6 tests | 2 failed) 236ms
+   × shows the interval controls and submits the default interval setup 114ms
+   × rejects a question range outside the playable bounds with the concrete message 46ms
+
+ FAIL  src/ui/IntervalConfig.test.tsx > shows the interval controls and submits the default interval setup
+TestingLibraryElementError: Unable to find an accessible element with the role "checkbox" and name "Perfect Unison"
+
+Result note:
+- The label finding was a real RED.
+- The new outside-playable test was targeting the wrong edge path with `47..84`, which still overlaps the playable range and therefore does not trigger `question-range-outside-playable-range`.
+```
+
+### Review-Fix RED Attempt 2
+
+Command:
+
+```bash
+npm test -- src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+```
+
+Output:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+ ❯ src/ui/IntervalConfig.test.tsx (6 tests | 1 failed) 207ms
+   × shows the interval controls and submits the default interval setup 114ms
+
+ FAIL  src/ui/IntervalConfig.test.tsx > shows the interval controls and submits the default interval setup
+TestingLibraryElementError: Unable to find an accessible element with the role "checkbox" and name "Perfect Unison"
+
+Result note:
+- After correcting the outside-playable case to `36..47`, both concrete range-message tests passed without production changes.
+- The only remaining RED was the raw-ID label rendering bug.
+```
+
+### Review-Fix GREEN
+
+Command:
+
+```bash
+npm test -- src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+```
+
+Output:
+
+```text
+> goldear@0.0.0 test
+> vitest run src/ui/IntervalConfig.test.tsx src/storage/preferences.test.ts src/statistics/fingerprint.test.ts
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  3 passed (3)
+      Tests  29 passed (29)
+   Start at  12:16:22
+   Duration  766ms (environment 67%, tests 15%, setup 12%, import 3%, transform 2%)
+```
+
+### Review-Fix Full Check
+
+Command:
+
+```bash
+npm run check
+```
+
+Output:
+
+```text
+> goldear@0.0.0 check
+> npm run lint && npm run test && npm run build
+
+
+> goldear@0.0.0 lint
+> eslint .
+
+
+> goldear@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/simon/playground/GoldEar
+
+
+ Test Files  30 passed (30)
+      Tests  281 passed (281)
+   Start at  12:16:35
+   Duration  3.08s (environment 67%, tests 15%, setup 14%, import 2%, transform 1%)
+
+Environment  jsdom was created 30 times · 19.78s total, 67% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+> goldear@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 44 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                          0.34 kB
+dist/index.html                                    0.58 kB │ gzip:  0.37 kB
+dist/assets/index-DQN4oEq0.css                     4.02 kB │ gzip:  1.51 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js    5.65 kB │ gzip:  2.20 kB
+dist/assets/index-BMARZaXt.js                    271.25 kB │ gzip: 84.72 kB
+
+✓ built in 95ms
+
+PWA v2.0.0
+mode      generateSW
+precache  14 entries (274.92 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-2fbc6a65.js
+```
+
+### Review-Fix Result
+
+- Candidate checkbox labels now render from `INTERVAL_LABELS`.
+- Raw interval IDs remain the config values and React keys only.
+- Reversed-range and fully outside-playable message coverage is now explicit in `src/ui/IntervalConfig.test.tsx`.
