@@ -127,6 +127,7 @@ export function App({
   const [statsByKind, setStatsByKind] = useState<StatsByKind | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsResetting, setStatsResetting] = useState(false);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateRequested, setUpdateRequested] = useState(false);
   const audio = useRef<AudioEngine | null>(null);
@@ -303,7 +304,7 @@ export function App({
   }
 
   async function applyUpdate() {
-    if (active || busy || starting.current || updating.current || !updateAvailable || !updateSW.current) return;
+    if (active || busy || statsModalOpen || starting.current || updating.current || !updateAvailable || !updateSW.current) return;
     updating.current = true;
     setUpdateRequested(true);
     setBusy(true);
@@ -392,7 +393,7 @@ export function App({
     };
   }, [view]);
 
-  return <div className="app-shell">
+  return <div className="app-shell" inert={statsModalOpen ? true : undefined}>
     <header className="brand">
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <path d="M34 68 C13 39 28 15 52 15 C78 15 85 39 67 56 C57 66 66 81 48 85 C40 88 34 81 34 75 M39 45 C35 27 62 25 63 43 C64 53 48 50 47 63"/>
@@ -430,6 +431,7 @@ export function App({
         error={error}
         onRetry={() => { void loadStats(false); }}
         onReset={resetStats}
+        onModalOpenChange={setStatsModalOpen}
       /> : null}
       {view === "settings" ? <SettingsScreen
         audioState={audioState}
@@ -440,14 +442,14 @@ export function App({
       /> : null}
       {updateAvailable && !active ? <div className="update-prompt">
         <p role="status" aria-live="polite">{updateRequested ? "正在更新，请稍候…" : "有新版本可用"}</p>
-        <button disabled={busy} onClick={() => { void applyUpdate(); }}>刷新以更新</button>
+        <button disabled={busy || statsModalOpen} onClick={() => { void applyUpdate(); }}>刷新以更新</button>
       </div> : null}
       {error && view !== "stats" ? <p role="alert" className="error">{error}</p> : null}
     </main>
-    <nav className="bottom-nav" aria-label="主导航">
+    <nav className="bottom-nav" aria-label="主导航" style={{ zIndex: 2 }}>
       {([["home", "训练"], ["stats", "统计"], ["settings", "设置"]] as const).map(([target, label]) => <button
         key={target}
-        disabled={active || busy}
+        disabled={active || busy || statsModalOpen}
         aria-current={(target === "home" ? ["home", "scale-config", "interval-config", "training"].includes(view) : view === target) ? "page" : undefined}
         onClick={() => navigate(target)}
       >{label}</button>)}

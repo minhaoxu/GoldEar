@@ -275,6 +275,17 @@ describe("buildTrainingTypeStats", () => {
     }]);
   });
 
+  it("rejects completion timestamps that JavaScript Date cannot render", () => {
+    const result = buildTrainingTypeStats({
+      exerciseKind: "scale-degree",
+      sessions: [completedSession({ id: "s", questionCount: 10, endedAt: 1e30 })],
+      attempts: includedAttempts("s", 10, { correct: 8 }),
+    });
+
+    expect(result.savedAttemptCount).toBe(10);
+    expect(result.points).toEqual([]);
+  });
+
   it("rejects unsupported question counts and invalid completion timestamps", () => {
     const cases: ReadonlyArray<readonly [string, Partial<SessionV1>, number]> = [
       ["unsupported count", { questionCount: 5 as SessionV1["questionCount"] }, 5],

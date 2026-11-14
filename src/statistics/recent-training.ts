@@ -27,6 +27,10 @@ function isQuestionCount(value: unknown): value is QuestionCount {
   return value === 10 || value === 20 || value === 50;
 }
 
+function isRenderableTimestamp(value: unknown): value is number {
+  return isFiniteNonnegativeNumber(value) && Number.isFinite(new Date(value).getTime());
+}
+
 function isValidAttempt(attempt: AttemptV1, exerciseKind: ExerciseKind): boolean {
   return (
     attempt.inclusion === "included" &&
@@ -72,7 +76,7 @@ export function buildTrainingTypeStats(
   for (const session of input.sessions) {
     if (session.exerciseKind !== input.exerciseKind) continue;
     if (!isQuestionCount(session.questionCount)) continue;
-    if (!isFiniteNonnegativeNumber(session.endedAt)) continue;
+    if (!isRenderableTimestamp(session.endedAt)) continue;
 
     const summary = attemptsBySessionId.get(session.id);
     if (!summary) continue;

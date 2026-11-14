@@ -22,6 +22,7 @@ function baseProps(overrides: Partial<StatisticsScreenProps> = {}): StatisticsSc
     error: "",
     onRetry: vi.fn(),
     onReset: vi.fn().mockResolvedValue(undefined),
+    onModalOpenChange: vi.fn(),
     ...overrides,
   };
 }
@@ -295,6 +296,20 @@ it("requires confirmation before resetting all statistics", async () => {
   expect(screen.getByRole("dialog", { name: "确认重置统计数据" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "取消" }));
   expect(onReset).not.toHaveBeenCalled();
+});
+
+it("reports modal lifecycle and clears open state when unmounted", async () => {
+  const onModalOpenChange = vi.fn();
+  const { unmount } = render(
+    <StatisticsScreen {...baseProps({ onModalOpenChange })} />,
+  );
+
+  await waitFor(() => expect(onModalOpenChange).toHaveBeenLastCalledWith(false));
+  await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+  await waitFor(() => expect(onModalOpenChange).toHaveBeenLastCalledWith(true));
+
+  unmount();
+  expect(onModalOpenChange).toHaveBeenLastCalledWith(false);
 });
 
 it("opens from the keyboard with safe initial focus and restores focus after cancel or Escape", async () => {

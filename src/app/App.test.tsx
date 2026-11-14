@@ -391,3 +391,67 @@ it("treats reset as committed when the following statistics refresh fails", asyn
     await deleteDb(name);
   }
 });
+it("isolates a pending statistics reset modal from all application navigation and updates", async () => {
+  const name = `app-modal-isolation-${crypto.randomUUID()}`;
+  const db = await openGoldenEarDb(name);
+  const completeScale = trainingSessionFixture({ id: "scale-complete", endedAt: 10 });
+  const pendingReset = deferred<void>();
+  const pwa = controlledRegistration();
+  try {
+    await db.createSession(completeScale);
+    for (const attempt of trainingAttemptsFixture({ sessionId: completeScale.id, count: 10, correct: 7 })) {
+      await db.saveAttempt(attempt);
+    }
+    vi.spyOn(db, "resetTrainingData").mockImplementation(() => pendingReset.promise);
+
+    const { container, unmount } = render(
+      <App
+        openDb={async () => db}
+        createAudio={() => fakeAudio()}
+        registerUpdates={pwa.register}
+      />,
+    );
+    try {
+      await act(async () => pwa.notify());
+      await userEvent.click(screen.getByRole("button", { name: "统计" }));
+      expect(await screen.findByText("7/10 · 70%")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "重置统计数据" }));
+
+      const appShell = container.querySelector(".app-shell");
+      const dialog = screen.getByRole("dialog", { name: "确认重置统计数据" });
+      const backdrop = dialog.closest(".statistics-dialog-backdrop");
+      const bottomNav = container.querySelector<HTMLElement>(".bottom-nav");
+      expect(appShell).toHaveAttribute("inert");
+      expect(appShell).not.toContainElement(dialog);
+      expect(backdrop).toHaveClass("statistics-dialog-backdrop");
+      expect(bottomNav).toHaveClass("bottom-nav");
+      expect(Number(getComputedStyle(backdrop!).zIndex))
+        .toBeGreaterThan(Number(getComputedStyle(bottomNav!).zIndex));
+
+      await userEvent.click(screen.getByRole("button", { name: "确认删除全部统计" }));
+      await waitFor(() => expect(db.resetTrainingData).toHaveBeenCalledOnce());
+
+      const settings = container.querySelector<HTMLButtonElement>(".bottom-nav button:last-child");
+      const update = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent === "刷新以更新");
+      expect(settings).toBeDisabled();
+      expect(update).toBeDisabled();
+      await userEvent.click(settings!);
+      await userEvent.click(update!);
+      expect(screen.getByRole("dialog", { name: "确认重置统计数据" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "播放诊断音" })).not.toBeInTheDocument();
+      expect(pwa.update).not.toHaveBeenCalled();
+
+      pendingReset.resolve();
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "确认重置统计数据" })).not.toBeInTheDocument());
+      await waitFor(() => expect(appShell).not.toHaveAttribute("inert"));
+      expect(settings).toBeEnabled();
+      expect(update).toBeEnabled();
+    } finally {
+      unmount();
+    }
+  } finally {
+    db.close();
+    await deleteDb(name);
+  }
+});

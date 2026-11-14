@@ -128,7 +128,7 @@ Task 6 adds **local browser-only** interval acceptance evidence and does **not**
 - CloudBase deployment evidence remains absent.
 - Native packaging acceptance remains absent.
 
-## Final-head review-fix snapshot (2026-11-14)
+## Historical final-head review-fix snapshot (2026-11-14)
 
 All command evidence above this section is historical. This section records the final review-fix head after the interval-training and recent-trends corrections.
 
@@ -149,6 +149,30 @@ All command evidence above this section is historical. This section records the 
 - Diff gate:
   - Command: `git diff --check`
   - Result: clean.
+
+Local desktop-browser acceptance remains pending for the user. This snapshot does not claim CloudBase deployment, iPhone/native acceptance, public distribution, or Human Gate completion.
+
+## Final-head integration follow-up snapshot (2026-11-14)
+
+The preceding snapshots are historical. This snapshot covers the final whole-branch integration fixes for application-wide modal isolation and renderable completion timestamps.
+
+- Focused suites:
+  - Command: `npm test -- src/app/App.test.tsx src/ui/StatisticsScreen.test.tsx src/statistics/recent-training.test.ts src/app/e2e-bridge.test.ts src/features/interval/feedback.test.ts src/storage/preferences.test.ts`
+  - Result: `Test Files 6 passed (6)`, `Tests 95 passed (95)`.
+  - The directly affected App and StatisticsScreen suites passed 40/40; recent-training aggregation passed 12/12.
+- Recent-trends browser coverage:
+  - Command: `npm run e2e -- e2e/recent-training-trends.spec.ts`
+  - Result: `2 passed`, one in Chromium and one in WebKit.
+- Full application gate:
+  - Command: `npm run check`
+  - Result: lint passed; `Test Files 30 passed (30)`, `Tests 344 passed (344)`; TypeScript and Vite production build passed; PWA precache contains `14 entries (291.90 KiB)`.
+- Full browser gate:
+  - Command: `npm run e2e`
+  - Result: `13 passed`, `1 skipped`.
+  - The unchanged skip is the WebKit offline-reload scenario in `e2e/gate-1.spec.ts`.
+- Diff/status gates:
+  - Commands: `git diff --check` and `git status --short`.
+  - Result before commit: diff check clean; status contained only the intended tracked product/test/Gate 2 changes plus untouched `?? resource/`. The ignored local report did not appear and is not committed.
 
 Local desktop-browser acceptance remains pending for the user. This snapshot does not claim CloudBase deployment, iPhone/native acceptance, public distribution, or Human Gate completion.
 

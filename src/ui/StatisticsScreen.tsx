@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import type { ExerciseKind } from "../session/types";
 import type { TrainingTypeStats } from "../statistics/recent-training";
 
@@ -9,6 +10,7 @@ export type StatisticsScreenProps = Readonly<{
   error: string;
   onRetry: () => void;
   onReset: () => Promise<void>;
+  onModalOpenChange: (open: boolean) => void;
 }>;
 
 const labels: Record<ExerciseKind, string> = {
@@ -53,6 +55,7 @@ export function StatisticsScreen({
   error,
   onRetry,
   onReset,
+  onModalOpenChange,
 }: StatisticsScreenProps) {
   const [selectedKind, setSelectedKind] = useState<ExerciseKind>("scale-degree");
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -73,6 +76,14 @@ export function StatisticsScreen({
   }));
 
   useEffect(() => {
+    onModalOpenChange(confirmingReset);
+  }, [confirmingReset, onModalOpenChange]);
+
+  useEffect(() => () => {
+    onModalOpenChange(false);
+  }, [onModalOpenChange]);
+
+  useEffect(() => {
     if (confirmingReset) {
       wasConfirmingReset.current = true;
       cancelReset.current?.focus();
@@ -80,7 +91,7 @@ export function StatisticsScreen({
     }
     if (wasConfirmingReset.current) {
       wasConfirmingReset.current = false;
-      resetOpener.current?.focus();
+      queueMicrotask(() => resetOpener.current?.focus());
     }
   }, [confirmingReset]);
 
@@ -202,10 +213,10 @@ export function StatisticsScreen({
     </> : null}
     </div>
 
-    {statsByKind ? <>
-      {confirmingReset ? <div
+    {statsByKind && confirmingReset ? createPortal(<div
         className="statistics-dialog-backdrop"
         role="presentation"
+        style={{ zIndex: 3 }}
       >
         <div
           ref={dialog}
@@ -233,7 +244,6 @@ export function StatisticsScreen({
             >确认删除全部统计</button>
           </div>
         </div>
-      </div> : null}
-    </> : null}
+      </div>, document.body) : null}
   </section>;
 }
