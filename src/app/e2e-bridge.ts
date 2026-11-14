@@ -13,6 +13,7 @@ export type GoldenEarE2EBridge = {
   randomValues?: number[];
   now?: () => number;
   randomUUID?: () => string;
+  dbName?: string;
   audio?: E2EAudioControls;
   failSaveAttemptsRemaining?: number;
   failCreateSessionsRemaining?: number;
@@ -62,9 +63,9 @@ function createControlledAudio(controls: E2EAudioControls): AudioEngine {
   } as unknown as AudioEngine;
 }
 
-function wrapOpenDbForWriteFailure(bridge: GoldenEarE2EBridge): () => Promise<GoldenEarDb> {
+function createOpenDb(bridge: GoldenEarE2EBridge): () => Promise<GoldenEarDb> {
   return async () => {
-    const db = await openGoldenEarDb();
+    const db = await openGoldenEarDb(bridge.dbName);
     return {
       ...db,
       async createSession(session) {
@@ -94,6 +95,12 @@ export function createE2EAppDeps(bridge: GoldenEarE2EBridge | undefined): E2EApp
   if (bridge.now) deps.now = bridge.now;
   if (bridge.randomUUID) deps.randomUUID = bridge.randomUUID;
   if (bridge.audio) deps.createAudio = () => createControlledAudio(bridge.audio!);
-  if ((bridge.failSaveAttemptsRemaining ?? 0) > 0 || (bridge.failCreateSessionsRemaining ?? 0) > 0) deps.openDb = wrapOpenDbForWriteFailure(bridge);
+  if (
+    bridge.dbName !== undefined ||
+    (bridge.failSaveAttemptsRemaining ?? 0) > 0 ||
+    (bridge.failCreateSessionsRemaining ?? 0) > 0
+  ) {
+    deps.openDb = createOpenDb(bridge);
+  }
   return deps;
 }

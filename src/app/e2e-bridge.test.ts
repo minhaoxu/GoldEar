@@ -33,6 +33,26 @@ it("fails creation once while preserving real database finish semantics", async 
   } finally { db.close(); }
 });
 
+it("opens a named test database when requested", async () => {
+  const name = `bridge-e2e-db-${crypto.randomUUID()}`;
+  const openDb = createE2EAppDeps({ dbName: name }).openDb;
+  expect(openDb).toEqual(expect.any(Function));
+  const db = await openDb!();
+  const session = { ...sessionData, id: `bridge-db-${crypto.randomUUID()}` };
+  try {
+    await db.createSession(session);
+    expect(await db.getSession(session.id)).toEqual(session);
+  } finally {
+    db.close();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error ?? new Error("delete-db-failed"));
+      request.onblocked = () => reject(new Error("delete-db-blocked"));
+    });
+  }
+});
+
 function bridge(): GoldenEarE2EBridge {
   return {
     audio: {

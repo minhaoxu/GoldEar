@@ -1,31 +1,53 @@
-# Gate 2 Verification (Scaffold)
+# Gate 2 Verification
 
-This file is a **scaffold** for Human Gate 2 (production deployment).
-It is created in Task 1 only to establish where evidence will live.
+## Scope
 
-**No deployment is authorized by this scaffold.**
+Task 6 adds **local browser-only** acceptance evidence for interval training.
+This file does **not** authorize CloudBase deployment, iPhone/native claims, or any public distribution.
 
-## Asset baseline (Task 1)
+## Asset baseline
 
 - Candidate audit: `docs/assets/sample-candidates.md`
 - Approved baseline (after explicit user approval): `docs/assets/sample-baseline.md`
 
-## Planned automated checks (later tasks)
+## Task 6 local browser evidence
 
-- Sample manifest coverage: every playable MIDI note within 3 semitones of a root.
-- SHA-256: every sample matches manifest.
-- Decode: every sample can be decoded by Web Audio.
-- Render + analyze:
-  - pitch error <= 5 cents (stable segment)
-  - peak <= -1 dBFS
-  - within-instrument integrated loudness delta <= 3 LU target
+- Added browser acceptance: `e2e/interval-training.spec.ts`
+- Bridge support: `src/app/e2e-bridge.ts`
+- Bridge coverage: `src/app/e2e-bridge.test.ts`
+- Deterministic interval run:
+  - E2E bridge sets `dbName = "golden-ear-interval-task-6"`.
+  - E2E bridge sets `randomValues = Array(15).fill(0.99)`.
+  - With candidates `[P1, m3]` and one `melodicAscending` form, each two-question bag preserves `[P1, m3]`, so the correct-answer sequence is:
+    `P1, m3, P1, m3, P1, m3, P1, m3, P1, m3`
+- Browser proof:
+  - Completes controlled playback before every answer.
+  - Answers 10 questions through the public UI.
+  - Reaches the saved completion screen.
+  - Reads raw IndexedDB and verifies exactly one interval session with numeric `endedAt` plus 10 included interval attempts.
 
-## Planned human checks (later tasks)
+## Command evidence
 
-- iPhone Safari + PWA: user-gesture AudioContext unlock.
-- iPhone external speaker + headphones: piano pitch/interval discernibility.
+- RED:
+  - `npm run e2e -- e2e/interval-training.spec.ts`
+  - Result: `2 failed`
+  - Key failure: `NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found.`
+- GREEN focused:
+  - `npm test -- src/app/e2e-bridge.test.ts`
+  - Result: `Test Files  1 passed (1)` and `Tests  4 passed (4)`
+- GREEN interval browser proof:
+  - `npm run e2e -- e2e/interval-training.spec.ts`
+  - Result: `2 passed (5.7s)` across `chromium` and `webkit`
+- GREEN full local gate:
+  - `npm run check`
+  - Result: `Test Files  30 passed (30)`, `Tests  289 passed (289)`, `precache  14 entries (283.52 KiB)`
+  - `npm run e2e`
+  - Result: `11 passed (13.5s)`, `1 skipped`
+  - Skip detail: WebKit offline reload remains skipped by the existing known runtime issue; scale-degree coverage and the fixed failed-create regression remain present.
 
-## Gate 2 licensing (required for any public/production distribution)
+## Pending non-local gate items
 
-- Verify piano license evidence clearly allows application redistribution (or switch to an alternative). Public/production distribution and CloudBase deployment are prohibited until this passes.
+- Piano licensing still must be verified before any public/production distribution.
+- CloudBase deployment evidence is still absent.
+- iPhone Safari/PWA and native packaging acceptance are still absent.
 
