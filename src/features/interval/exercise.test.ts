@@ -58,4 +58,16 @@ describe("interval exercise", () => {
       },
     });
   });
+
+  it("rejects a globally known interval id when it is not configured for this exercise", () => {
+    const exercise = createIntervalExercise(
+      DEFAULT_INTERVAL_CONFIG,
+      PLAYABLE_RANGE,
+      () => 0,
+      () => "q-1",
+    );
+    const question = exercise.nextQuestion(INTERVAL_SESSION);
+
+    expect(() => exercise.buildFeedback(question, "M7")).toThrow("invalid-answer");
+  });
 });

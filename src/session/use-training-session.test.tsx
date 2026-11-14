@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { createIntervalExercise } from "../features/interval/exercise";
 import type { IntervalConfig } from "../features/interval/model";
+import { createScaleDegreeExercise } from "../features/scale-degree/exercise";
+import type { ScaleDegreeConfig } from "../features/scale-degree/model";
 import * as reducerModule from "./reducer";
 import type { TrainingExercise } from "./exercise";
 import type { QuestionV1, SessionV1 } from "./types";
@@ -14,6 +16,15 @@ const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
   candidateSet: ["P1", "m3", "M3"],
   forms: ["melodicAscending"],
   questionRange: INTERVAL_PLAYABLE_RANGE,
+  instrumentId: "piano",
+  assetVersion: "piano-demo-v1",
+  questionCount: 10,
+};
+const DEFAULT_SCALE_DEGREE_CONFIG: ScaleDegreeConfig = {
+  tonicPitchClass: 0,
+  candidateSet: [1, 3],
+  hintKind: "tonic",
+  questionRange: { minMidi: 48, maxMidi: 72 },
   instrumentId: "piano",
   assetVersion: "piano-demo-v1",
   questionCount: 10,
@@ -958,6 +969,30 @@ describe("useTrainingSession", () => {
     expect(fixture.db.saveAttempt).toHaveBeenCalledWith(
       expect.objectContaining({ userAnswer: "m3" }),
     );
+  });
+  it("rejects an invalid scale-degree answer before transition or persistence", async () => {
+    const fixture = deps(
+      createScaleDegreeExercise(DEFAULT_SCALE_DEGREE_CONFIG, { minMidi: 21, maxMidi: 108 }, () => 0, () => "q-1"),
+      sessionData,
+    );
+    const { result } = renderHook(() => useTrainingSession(fixture.deps));
+    await act(() => result.current.start());
+
+    await expect(result.current.answer("bogus")).rejects.toThrow("invalid-answer");
+    expect(result.current.state.phase).toBe("awaiting-answer");
+    expect(fixture.db.saveAttempt).not.toHaveBeenCalled();
+  });
+  it("rejects an invalid interval answer before transition or persistence", async () => {
+    const fixture = deps(
+      createIntervalExercise(DEFAULT_INTERVAL_CONFIG, INTERVAL_PLAYABLE_RANGE, () => 0, () => "q-1"),
+      INTERVAL_SESSION,
+    );
+    const { result } = renderHook(() => useTrainingSession(fixture.deps));
+    await act(() => result.current.start());
+
+    await expect(result.current.answer("M7")).rejects.toThrow("invalid-answer");
+    expect(result.current.state.phase).toBe("awaiting-answer");
+    expect(fixture.db.saveAttempt).not.toHaveBeenCalled();
   });
   it("finishes a fixed quota exit from feedback", async () => {
     const f = deps(); (f.deps as { questionCount: number }).questionCount = 1; const { result } = renderHook(() => useTrainingSession(f.deps)); await act(() => result.current.start()); await act(() => result.current.answer("3")); await act(() => result.current.exit()); expect(f.db.finishSession).toHaveBeenCalledOnce(); expect(result.current.state.phase).toBe("completed");

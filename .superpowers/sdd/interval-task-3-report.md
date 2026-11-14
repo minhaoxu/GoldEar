@@ -103,3 +103,75 @@ PWA generateSW completed
 
 - Feedback-plan `note` is now stored correctly, but the training UI does not render it yet; that appears intentionally deferred to later UI work.
 - Interval fingerprint generation is still intentionally out of scope for this task; tests use a manual interval session fixture per the brief.
+
+## Task 3 Fix: Invalid Arbitrary Answers
+
+### Root Cause
+
+The generic string-based `answer()` API in `useTrainingSession` delegated wrong-answer feedback directly to each adapter. Both adapters then cast unchecked strings into exercise-specific types, which meant invalid scale-degree strings could fall through to low-level numeric feedback logic and invalid interval strings could be accepted even when they were not in the configured candidate set.
+
+### Fix
+
+- `createScaleDegreeExercise()` now validates the selected string against its configured `answerOptions` before numeric casting and throws `Error("invalid-answer")` for invalid values.
+- `createIntervalExercise()` now validates the selected string against its configured `answerOptions` before interval casting/building feedback and throws `Error("invalid-answer")` for invalid values, including globally-known interval IDs not enabled in the current config.
+- `useTrainingSession` now benefits from that adapter rejection path naturally: invalid answers reject before reducer transition/persistence, keep the state in `awaiting-answer`, and never call `db.saveAttempt`.
+
+### RED
+
+Focused failing command:
+
+```bash
+npm test -- src/session/use-training-session.test.tsx src/features/scale-degree/exercise.test.ts src/features/interval/exercise.test.ts
+```
+
+Output:
+
+```text
+FAIL  src/session/use-training-session.test.tsx > useTrainingSession > rejects an invalid scale-degree answer before transition or persistence
+AssertionError: promise resolved "undefined" instead of rejecting
+
+FAIL  src/session/use-training-session.test.tsx > useTrainingSession > rejects an invalid interval answer before transition or persistence
+AssertionError: promise resolved "undefined" instead of rejecting
+
+FAIL  src/features/interval/exercise.test.ts > interval exercise > rejects a globally known interval id when it is not configured for this exercise
+AssertionError: expected [Function] to throw an error
+
+FAIL  src/features/scale-degree/exercise.test.ts > scale-degree exercise > rejects an invalid selected answer string before feedback casting
+Expected: "invalid-answer"
+Received: "No legal pitch in playableRange for pitch class"
+```
+
+### GREEN
+
+Focused adapter/session command:
+
+```bash
+npm test -- src/session/use-training-session.test.tsx src/features/scale-degree/exercise.test.ts src/features/interval/exercise.test.ts
+```
+
+Output:
+
+```text
+Test Files  3 passed (3)
+Tests       94 passed (94)
+```
+
+Full verification command:
+
+```bash
+npm run check
+```
+
+Output:
+
+```text
+eslint .                                  OK
+vitest run                                29 passed, 266 passed
+tsc -b && vite build                      OK
+PWA generateSW completed
+```
+
+### Additional Notes
+
+- Minor finding noted only: interval feedback tests still do not fully pin descending/harmonic/tie-break exact pairs.
+- Minor finding noted only: UI consumption of the new exercise metadata remains intentionally deferred to Task 5.

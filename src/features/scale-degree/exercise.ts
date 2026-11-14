@@ -50,21 +50,27 @@ export function createScaleDegreeExercise(
   id: () => string,
 ): TrainingExercise {
   const generator = new ScaleDegreeGenerator(config, playableRange, rng, id);
+  const answerOptions = config.candidateSet.map((degree) => ({
+    value: String(degree),
+    label: `${degree}级`,
+  }));
+  const validAnswers = new Set<string>(answerOptions.map((option) => option.value));
+
   return {
     kind: "scale-degree",
     title: "调内音级",
     awaitingAnswerText: "请选择你听到的音级",
     promptReplayLabel: "重播目标音",
-    answerOptions: config.candidateSet.map((degree) => ({
-      value: String(degree),
-      label: `${degree}级`,
-    })),
+    answerOptions,
     answerLabel: (answer) => `${answer}级`,
     nextQuestion: (session) => snapshot(generator.next(), session),
-    buildFeedback: (question, selected) => buildScaleDegreeFeedback(
-      restore(question),
-      Number(selected) as ScaleDegreeQuestion["correctAnswer"],
-      playableRange,
-    ),
+    buildFeedback: (question, selected) => {
+      if (!validAnswers.has(selected)) throw new Error("invalid-answer");
+      return buildScaleDegreeFeedback(
+        restore(question),
+        Number(selected) as ScaleDegreeQuestion["correctAnswer"],
+        playableRange,
+      );
+    },
   };
 }

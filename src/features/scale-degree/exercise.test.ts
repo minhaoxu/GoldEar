@@ -69,4 +69,11 @@ describe("scale-degree exercise", () => {
       "reference-and-correct",
     ]);
   });
+
+  it("rejects an invalid selected answer string before feedback casting", () => {
+    const exercise = createScaleDegreeExercise(CONFIG, { minMidi: 48, maxMidi: 84 }, () => 0, () => "q-1");
+    const question = exercise.nextQuestion(SESSION);
+
+    expect(() => exercise.buildFeedback(question, "bogus")).toThrow("invalid-answer");
+  });
 });

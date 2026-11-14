@@ -53,21 +53,27 @@ export function createIntervalExercise(
   id: () => string,
 ): TrainingExercise {
   const generator = new IntervalGenerator(config, playableRange, rng, id);
+  const answerOptions = config.candidateSet.map((intervalId) => ({
+    value: intervalId,
+    label: INTERVAL_LABELS[intervalId],
+  }));
+  const validAnswers = new Set<string>(answerOptions.map((option) => option.value));
+
   return {
     kind: "interval",
     title: "音程",
     awaitingAnswerText: "请选择你听到的音程",
     promptReplayLabel: "重播整道题",
-    answerOptions: config.candidateSet.map((intervalId) => ({
-      value: intervalId,
-      label: INTERVAL_LABELS[intervalId],
-    })),
+    answerOptions,
     answerLabel: (answer) => INTERVAL_LABELS[answer as keyof typeof INTERVAL_LABELS] ?? answer,
     nextQuestion: (session) => snapshot(generator.next(), session),
-    buildFeedback: (question, selected) => buildIntervalFeedback(
-      restore(question),
-      selected as IntervalQuestion["correctAnswer"],
-      playableRange,
-    ),
+    buildFeedback: (question, selected) => {
+      if (!validAnswers.has(selected)) throw new Error("invalid-answer");
+      return buildIntervalFeedback(
+        restore(question),
+        selected as IntervalQuestion["correctAnswer"],
+        playableRange,
+      );
+    },
   };
 }
