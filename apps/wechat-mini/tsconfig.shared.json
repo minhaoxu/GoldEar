@@ -8,7 +8,7 @@
     "rootDir": "../../packages/core/src",
     "outDir": "miniprogram/shared-generated",
     "strict": true,
-    "declaration": false,
+    "declaration": true,
     "sourceMap": false,
     "skipLibCheck": true,
     "noEmitOnError": true

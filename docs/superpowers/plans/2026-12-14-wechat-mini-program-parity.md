@@ -542,29 +542,29 @@ git commit -m "feat: add WeChat training storage"
 - Consumes: `AudioPort`, `AudioPlanV1`, exact PWA WAV bytes, runtime base URL, and WeChat file/WebAudio APIs.
 - Produces: one shared seven-root manifest, `createWechatSampleCache`, and `createWechatAudioEngine`.
 
-- [ ] **Step 1: Add manifest, cache, and scheduling RED tests**
+- [x] **Step 1: Add manifest, cache, and scheduling RED tests**
 
 Assert exact roots `28, 34, 40, 46, 52, 58, 64`, exact relative paths, SHA-256 of each committed WAV, cache hit without network, cache miss download/hash/save, corrupted download rejection, offline miss rejection, version-isolated file names, nearest-root playback rate, cancellation, completion, and simultaneous-note gain `1 / Math.sqrt(groupSize)` applied only in the engine.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run packages/core/src/audio/piano-demo-manifest.test.ts apps/wechat-mini/tests/sample-cache.test.ts apps/wechat-mini/tests/web-audio-engine.test.ts`
 
 Expected: FAIL because manifest and adapters are missing.
 
-- [ ] **Step 3: Generate and share the manifest**
+- [x] **Step 3: Generate and share the manifest**
 
 `generate-piano-demo-manifest.mjs` reads the seven exact files under `apps/pwa/public/audio/piano-demo`, computes lowercase SHA-256, and updates only `packages/core/src/audio/piano-demo-manifest.ts`. PWA sample loader imports the manifest instead of declaring roots independently.
 
-- [ ] **Step 4: Implement file cache and compatibility gate**
+- [x] **Step 4: Implement file cache and compatibility gate**
 
 Cache path format is `${wx.env.USER_DATA_PATH}/golden-ear-audio/piano-demo-v1/tone-<root>.wav`. Validate base library before creating WebAudio. Download only HTTPS URLs from `PIANO_DEMO_BASE_URL`; hash the completed temporary file before saving; retain a valid old cache until the replacement is valid.
 
-- [ ] **Step 5: Implement the WeChat WebAudio engine**
+- [x] **Step 5: Implement the WeChat WebAudio engine**
 
 Use `createBufferSource`, `createGain`, decoded buffers, shared timing, playback-rate formula `2 ** ((midi - rootMidi) / 12)`, explicit completion accounting, state subscription, cancel generation, and the same polyphony normalization as the PWA engine.
 
-- [ ] **Step 6: Verify focused and PWA regression**
+- [x] **Step 6: Verify focused and PWA regression**
 
 Run:
 
@@ -577,7 +577,7 @@ npm run e2e
 
 Expected: audio tests pass; PWA sample requests remain the exact seven paths; E2E remains 13 passed / 1 skipped.
 
-- [ ] **Step 7: Commit audio parity**
+- [x] **Step 7: Commit audio parity**
 
 ```bash
 git add packages/core/src/audio apps/pwa/src/audio apps/wechat-mini/miniprogram/platform/audio apps/wechat-mini/tests/sample-cache.test.ts apps/wechat-mini/tests/web-audio-engine.test.ts packages/parity-tests/src/audio-plan-parity.test.ts scripts/generate-piano-demo-manifest.mjs

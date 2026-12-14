@@ -1,0 +1,185 @@
+import {
+  selectPianoDemoSample,
+  sha256Hex,
+  type ResolvedSampleV1,
+  type SampleManifestV1,
+} from "@goldear/core";
+
+export type CachedSample = Readonly<{
+  data: ArrayBuffer;
+  rootMidi: number;
+  shift: number;
+  localPath: string;
+}>;
+
+export interface WechatSampleCache {
+  load(targetMidi: number): Promise<CachedSample>;
+  clearMemory(): void;
+}
+
+type SampleCacheDependencies = Readonly<{
+  manifest: SampleManifestV1;
+  baseUrl: string;
+  userDataPath: string;
+  readFile(path: string): Promise<ArrayBuffer>;
+  writeFile(path: string, data: ArrayBuffer): Promise<void>;
+  download(url: string): Promise<ArrayBuffer>;
+}>;
+
+type WxFailure = Readonly<{ errMsg: string }>;
+
+type WechatAudioAssetApi = Readonly<{
+  env: Readonly<{ USER_DATA_PATH: string }>;
+  getFileSystemManager(): {
+    readFile(options: {
+      filePath: string;
+      success(result: { data: ArrayBuffer }): void;
+      fail(error: WxFailure): void;
+    }): void;
+    mkdir(options: {
+      dirPath: string;
+      recursive: boolean;
+      success(): void;
+      fail(error: WxFailure): void;
+    }): void;
+    writeFile(options: {
+      filePath: string;
+      data: ArrayBuffer;
+      success(): void;
+      fail(error: WxFailure): void;
+    }): void;
+  };
+  downloadFile(options: {
+    url: string;
+    success(result: { statusCode: number; tempFilePath: string }): void;
+    fail(error: WxFailure): void;
+  }): void;
+}>;
+
+function callbackError(error: WxFailure): Error {
+  return new Error(error.errMsg || "wechat-audio-asset-operation-failed");
+}
+
+export function createWechatAudioAssetIO(api: WechatAudioAssetApi) {
+  const fileSystem = api.getFileSystemManager();
+
+  function readFile(path: string): Promise<ArrayBuffer> {
+    return new Promise((resolve, reject) => {
+      fileSystem.readFile({
+        filePath: path,
+        success: ({ data }) => resolve(data),
+        fail: (error) => reject(callbackError(error)),
+      });
+    });
+  }
+
+  return {
+    userDataPath: api.env.USER_DATA_PATH,
+    readFile,
+    async writeFile(path: string, data: ArrayBuffer): Promise<void> {
+      const separator = path.lastIndexOf("/");
+      const directory = separator > 0 ? path.slice(0, separator) : api.env.USER_DATA_PATH;
+      await new Promise<void>((resolve, reject) => {
+        fileSystem.mkdir({
+          dirPath: directory,
+          recursive: true,
+          success: () => resolve(),
+          fail: (error) => reject(callbackError(error)),
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        fileSystem.writeFile({
+          filePath: path,
+          data,
+          success: () => resolve(),
+          fail: (error) => reject(callbackError(error)),
+        });
+      });
+    },
+    async download(url: string): Promise<ArrayBuffer> {
+      const temporaryPath = await new Promise<string>((resolve, reject) => {
+        api.downloadFile({
+          url,
+          success: ({ statusCode, tempFilePath }) => {
+            if (statusCode >= 200 && statusCode < 300) resolve(tempFilePath);
+            else reject(new Error(`sample-download-http-status:${statusCode}`));
+          },
+          fail: (error) => reject(callbackError(error)),
+        });
+      });
+      return readFile(temporaryPath);
+    },
+  };
+}
+
+function selectSample(manifest: SampleManifestV1, targetMidi: number): ResolvedSampleV1 {
+  if (manifest.assetVersion === "piano-demo-v1") return selectPianoDemoSample(targetMidi);
+  if (targetMidi < manifest.playableRange.minMidi || targetMidi > manifest.playableRange.maxMidi) {
+    throw new Error("target-outside-playable-range");
+  }
+  const nearest = Array.from(manifest.samples).sort((left, right) => {
+    const distance = Math.abs(targetMidi - left.rootMidi) - Math.abs(targetMidi - right.rootMidi);
+    return distance || left.rootMidi - right.rootMidi;
+  })[0];
+  if (!nearest) throw new Error("sample-gap-exceeds-3-semitones");
+  const shift = targetMidi - nearest.rootMidi;
+  if (Math.abs(shift) > manifest.maxShiftSemitones) throw new Error("sample-gap-exceeds-3-semitones");
+  return { url: nearest.path, rootMidi: nearest.rootMidi, shift };
+}
+
+function normalizedBaseUrl(baseUrl: string): string {
+  if (!baseUrl.startsWith("https://")) throw new Error("sample-base-url-must-use-https");
+  return baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
+}
+
+function fileName(path: string): string {
+  const segments = path.split("/");
+  const name = segments[segments.length - 1];
+  if (!name || !name.endsWith(".wav")) throw new Error("sample-path-invalid");
+  return name;
+}
+
+function validHash(data: ArrayBuffer, expected: string): boolean {
+  return sha256Hex(new Uint8Array(data)) === expected;
+}
+
+export function createWechatSampleCache(dependencies: SampleCacheDependencies): WechatSampleCache {
+  const pending = new Map<number, Promise<CachedSample>>();
+  const baseUrl = normalizedBaseUrl(dependencies.baseUrl);
+
+  async function loadFresh(targetMidi: number): Promise<CachedSample> {
+    const selection = selectSample(dependencies.manifest, targetMidi);
+    const sample = dependencies.manifest.samples.find((entry) => entry.rootMidi === selection.rootMidi);
+    if (!sample) throw new Error("sample-manifest-root-missing");
+    const localPath = `${dependencies.userDataPath}/golden-ear-audio/${dependencies.manifest.assetVersion}/${fileName(sample.path)}`;
+
+    try {
+      const cached = await dependencies.readFile(localPath);
+      if (validHash(cached, sample.sha256)) {
+        return { data: cached, rootMidi: selection.rootMidi, shift: selection.shift, localPath };
+      }
+    } catch {
+      // A missing or unreadable cache is a normal first-use path.
+    }
+
+    const downloaded = await dependencies.download(`${baseUrl}${sample.path}`);
+    if (!validHash(downloaded, sample.sha256)) throw new Error("sample-integrity-failed");
+    await dependencies.writeFile(localPath, downloaded);
+    return { data: downloaded, rootMidi: selection.rootMidi, shift: selection.shift, localPath };
+  }
+
+  return {
+    load(targetMidi) {
+      const existing = pending.get(targetMidi);
+      if (existing) return existing;
+      const operation = loadFresh(targetMidi).finally(() => {
+        if (pending.get(targetMidi) === operation) pending.delete(targetMidi);
+      });
+      pending.set(targetMidi, operation);
+      return operation;
+    },
+    clearMemory() {
+      pending.clear();
+    },
+  };
+}

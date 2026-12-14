@@ -8,6 +8,7 @@ export type {
   SampleManifestV1,
   SampleRootV1,
 } from "./audio/types";
+export { PIANO_DEMO_MANIFEST, selectPianoDemoSample } from "./audio/piano-demo-manifest";
 export { sha256Hex } from "./crypto/sha256";
 export {
   majorDegreeOffset,
