@@ -300,11 +300,11 @@ git commit -m "feat: load WeChat piano samples from package"
 - Consumes: Tasks 1–4.
 - Produces: reviewer-ready isolated branch with fresh v2 evidence and accurate external PENDING gates.
 
-- [ ] **Step 1: Run an independent code review**
+- [x] **Step 1: Run an independent code review**
 
 Review the pre-v2 base through current HEAD against `docs/superpowers/specs/2026-12-14-bundled-audio-v2-design.md`. Fix every Critical and Important issue with RED/GREEN tests.
 
-- [ ] **Step 2: Run fresh verification from locked dependencies**
+- [x] **Step 2: Run fresh verification from locked dependencies**
 
 ```bash
 npm ci --cache /private/tmp/goldear-npm-cache
@@ -317,15 +317,15 @@ git diff --check 62dfa0e..HEAD
 
 Expected: core/PWA/WeChat/parity lint, tests, typechecks and builds pass; PWA E2E is 13 passed / 1 approved skip; Mini Program has seven v2 WAVs and stays below 1,250,000 bytes.
 
-- [ ] **Step 3: Audit exact asset and repository boundaries**
+- [x] **Step 3: Audit exact asset and repository boundaries**
 
 Verify canonical/PWA/WeChat byte equality, no tracked generated duplicates, no v1 WAV, no `resource/`, private config or credential, and no CloudBase deployment mutation.
 
-- [ ] **Step 4: Record fresh evidence and listening PENDING gate**
+- [x] **Step 4: Record fresh evidence and listening PENDING gate**
 
 Record exact v2 hashes, bytes, package size, test counts, review disposition and remaining DevTools/AppID/licensing/iPhone listening checks. Never claim mono audio quality without device evidence.
 
-- [ ] **Step 5: Commit review evidence and keep isolation**
+- [x] **Step 5: Commit review evidence and keep isolation**
 
 ```bash
 git add README.md docs/verification/wechat-mini-program.md docs/superpowers/plans/2026-12-14-bundled-audio-v2.md

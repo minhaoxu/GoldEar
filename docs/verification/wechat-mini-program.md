@@ -26,6 +26,13 @@
 | `24c4482` | 六个原生页面、view-model、服务装配和完整流程 |
 | `b274d24` | compiler plugin、tourist 域名、失败恢复、偏好可靠性和统计竞态 review 修复 |
 | `0fecbe7` | 缓存状态、lint、触控目标、十题 native runtime 和剩余 review 修复 |
+| `4ce3a71` | `piano-demo-v2` 包内音频设计和默认决策记录 |
+| `770c417` | compact bundled audio 实施计划 |
+| `34446e8` | 七个 1.5 秒 mono canonical 资产和确定性转换器 |
+| `2b39b78` | PWA/微信构建前生成字节相同的音频副本 |
+| `9682354` | manifest、fingerprint、双端 engine 和测试迁移到 v2 |
+| `276f2b4` | 微信生产装配切换为包内读取，不再依赖 download 域名 |
+| `d64866a` | 全文件 limiter、零饱和门槛和独立审查修复 |
 
 ## 功能等价矩阵
 
@@ -51,17 +58,17 @@
 
 2026-12-14 在隔离 worktree 新鲜运行，结果 PASS：
 
-- shared core：`16` 个测试文件、`113` 项测试通过，ESLint 与 TypeScript 通过；
+- shared core：`16` 个测试文件、`114` 项测试通过，ESLint 与 TypeScript 通过；
 - React PWA：`17` 个测试文件、`236` 项测试通过；
-- 原生微信小程序：`12` 个测试文件、`34` 项测试通过，ESLint 与 TypeScript 通过；
-- cross-platform parity：`9` 个测试文件、`15` 项测试通过；
-- 总计：`54` 个测试文件、`398` 项测试通过；
+- 原生微信小程序：`12` 个测试文件、`37` 项测试通过，ESLint 与 TypeScript 通过；
+- cross-platform parity：`11` 个测试文件、`23` 项测试通过；
+- 总计：`56` 个测试文件、`410` 项测试通过；
 - PWA TypeScript、Vite 与 PWA `generateSW` 构建通过；
-- PWA precache：`14 entries (297.05 KiB)`；
+- PWA precache：`14 entries (297.37 KiB)`；
 - 微信 TypeScript、共享生成和包体审计通过；
 - 微信共享生成：`24` 个 JavaScript 模块及对应 declarations；
-- 微信主包审计：`169307` bytes，小于 `2097152` bytes；
-- 微信小程序包内 WAV：`7` 个 `piano-demo-v2` mono PCM 文件。
+- 微信主包审计：`1098213` bytes，小于项目收紧后的 `1250000` bytes 上限；
+- 微信小程序包内 WAV：`7` 个 `piano-demo-v2` mono PCM 文件，共 `926408` bytes。
 
 ### `npm run e2e`
 
@@ -78,7 +85,7 @@
 - native runtime 集成完成 10 次播放/作答/持久化/NEXT，验证 `endedAt`、10 个 attempts 和一个完整趋势点；
 - Settings 只把 hash 有效的缓存根音计为离线可用，并显示 asset version、根音数量和字节数；
 - `npm audit --omit=dev --json`：生产依赖漏洞 `0`；
-- 完整 `npm audit --json`：`13 moderate + 1 critical`，均在开发工具依赖链；本分支 lockfile 只增加 workspace links，没有升级或新增第三方版本。
+- 完整 `npm audit --json`：`13 moderate + 11 critical`，共 `24` 个开发工具依赖链报告；本分支 lockfile 只增加 workspace links，没有升级或新增第三方版本。
 
 ## 独立代码审查
 
@@ -98,17 +105,29 @@
 
 reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0fecbe7` 关闭，并由本节记录的新鲜全仓 Gate 覆盖。
 
+音频 v2 独立 reviewer 只读检查 `62dfa0e..276f2b4`，发现两个 Important 和三个 Minor；`d64866a` 已关闭代码侧问题：
+
+- 初版只在稳定窗检查 peak，`tone-58` 有 `52` 个、`tone-64` 有 `3323` 个饱和样本；现改为 5 ms look-ahead / 50 ms release 的离线 limiter，并新增全文件 peak 与零饱和 RED/GREEN 回归测试；
+- 三个受影响资产从 Git 中批准的 v1 bytes 重新生成；全文件峰值均不高于 `-1 dBFS`，七文件饱和样本总数为 `0`，稳定段仍为 `-20 dBFS`；
+- bundle-only 模式直接读取包内路径，不再先探测 `USER_DATA_PATH`；
+- 微信子项目说明改为包内音频，设置页容量统一显示 `905 KiB`；
+- 本文件已用修复后的新鲜全仓输出替换旧包体、precache、hash 和人工 Gate 证据。
+
+频率自动化证据包括七根音 YIN/CMND 实测、`tuningCents`、MIDI 48–84 全 37 音播放率矩阵和双端 engine 调用测试。实际资产的 `tuningCents` 与验收测量使用同一确定性 estimator，因此证明的是内部一致性，不冒充独立声学实验室或设备回录结论；设备回录和主观听感保持 PENDING。
+
+reviewer 随后只读复查当前证据工作树，确认所有既有 Critical/Important/Minor 均已关闭、没有剩余 finding；自动化实现达到合并前代码审查标准，但外部 Gate 未完成前仍不视为生产或真机验收完成。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `tone-28.wav` | `e012d4e4db34d8b616afde8d4ce11813b69d55eaa6b59835d8a40ec6b85858dc` |
 | `tone-34.wav` | `283ff09066ff6fa14d526259c410e08c24bcd078267fa5d92acba5233dfab811` |
-| `tone-40.wav` | `dc3844b09d6cf9b8b36cffc7bd92dd8131a87210cc47bb08fd12a15bc01794b1` |
+| `tone-40.wav` | `1fb470cc5e20ea3c83c517b2949466a7308e1336d521b3236b66c8ebcb7cd530` |
 | `tone-46.wav` | `25cbc80d92834a0fcac304119c3669ce316199f31391eccd80de00cd1f7eacd8` |
 | `tone-52.wav` | `86dc623823b33cd91cbab8afe3d969ac06b9f43cc98685f9734966a286a0362d` |
-| `tone-58.wav` | `b142269ca59cf9c8c296aeddcdc72b53a08fe4b4f970dc4b70fe950277ebb5d7` |
-| `tone-64.wav` | `2eda53404e16d371877e1ffa3474a4791955f09433a17a5de5acb15291ff96f1` |
+| `tone-58.wav` | `e2966ec0179db5aee740f7586cee1c9532e7fd407f5aa6b60bacb46178db750d` |
+| `tone-64.wav` | `9d2ff88415b814f44e873e2acf36e9a78d5ec59712e798da1252c299ee418667` |
 
 ## 外部 Gate
 
@@ -118,6 +137,8 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 | 注册小程序 AppID | PENDING | 将真实 AppID 写入 Git 忽略的 `project.private.config.json` |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
 | iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
+| iPhone PWA/微信设备回录频率 | PENDING | 对 MIDI 48–84 做独立分析工具或音频接口回录，目标误差 ≤ `0.5 cents` |
+| iPhone PWA/微信主观听感 | PENDING | 完成耳机/外放四组合听感矩阵，不能用自动 DSP 代替 |
 
 ## iPhone 微信真机清单
 
@@ -128,8 +149,19 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 5. 完成一组 10 题调内音级，趋势只出现在调内音级；
 6. 重置后两种趋势清空，最后配置保留；
 7. 首次安装后直接断网启动，七个包内根音仍可训练和保存；
-8. 设置页显示 `piano-demo-v2`、`7 / 7` 根音和约 926 KB；
+8. 设置页显示 `piano-demo-v2`、`7 / 7` 根音和约 `905 KiB`；
 9. 训练时切后台或锁屏，当前题排除，回前台后必须点按恢复；
 10. 音频诊断、版本提示与安全更新时机正确。
+
+## 音频 v2 真机听感矩阵
+
+| 播放端 | 输出 | 状态 | 必测内容 |
+| --- | --- | --- | --- |
+| iPhone 微信小程序 | 耳机 | PENDING | 七根音 attack、1 秒 tail、±3 半音 tail、旋律/和声音程、mono 相位/空洞、limiter pumping |
+| iPhone 微信小程序 | 外放 | PENDING | 同上，并检查小音量辨识与根音间异常响度 |
+| iPhone PWA | 耳机 | PENDING | 与微信逐根音 A/B，比对音高、音色、瞬态和尾部 |
+| iPhone PWA | 外放 | PENDING | 与微信逐根音 A/B，比对音高、音色、瞬态和尾部 |
+
+每次听测记录 iPhone 型号、iOS、微信或 Safari/PWA 版本、输出设备、七根音和 ±3 半音结果。任一组合未完成时，不宣称“听感正常”；自动化只证明字节、DSP 阈值、播放率公式和行为契约。
 
 外部 Gate 未完成前，不把微信真机验收、公开发布或整个目标标记为完成。其余不依赖外部输入的实现、自动化、目录整理和证据继续推进。
