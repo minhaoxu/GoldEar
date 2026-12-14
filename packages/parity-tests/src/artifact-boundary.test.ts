@@ -17,9 +17,22 @@ async function files(directory: string): Promise<string[]> {
 }
 
 describe("artifact boundaries", () => {
-  it("keeps WAV, resource, and private configuration outside application artifacts", async () => {
+  it("keeps only the seven approved v2 WAVs in the Mini Program artifact", async () => {
     const miniFiles = await files(miniRoot);
-    expect(miniFiles.filter((path) => path.toLowerCase().endsWith(".wav"))).toEqual([]);
+    const wavFiles = miniFiles.filter((path) => path.toLowerCase().endsWith(".wav")).sort();
+    expect(wavFiles.map((path) => relative(miniRoot, path).split(sep).join("/"))).toEqual([
+      "assets/audio/piano-demo-v2/tone-28.wav",
+      "assets/audio/piano-demo-v2/tone-34.wav",
+      "assets/audio/piano-demo-v2/tone-40.wav",
+      "assets/audio/piano-demo-v2/tone-46.wav",
+      "assets/audio/piano-demo-v2/tone-52.wav",
+      "assets/audio/piano-demo-v2/tone-58.wav",
+      "assets/audio/piano-demo-v2/tone-64.wav",
+    ]);
+    for (const path of wavFiles) {
+      const canonical = resolve(root, "packages/audio-assets/piano-demo-v2", path.split(sep).at(-1) as string);
+      expect(await readFile(path)).toEqual(await readFile(canonical));
+    }
     await expect(access(resolve(root, "apps/pwa/resource"))).rejects.toThrow();
     await expect(access(resolve(root, "apps/wechat-mini/resource"))).rejects.toThrow();
     await expect(access(resolve(root, "packages/core/resource"))).rejects.toThrow();

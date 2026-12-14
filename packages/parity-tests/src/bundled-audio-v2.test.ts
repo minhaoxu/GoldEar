@@ -10,6 +10,8 @@ import { readPcm16Wav } from "../../../scripts/lib/wav-pcm.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const canonicalRoot = resolve(root, "packages/audio-assets/piano-demo-v2");
+const pwaRoot = resolve(root, "apps/pwa/public/audio/piano-demo-v2");
+const wechatRoot = resolve(root, "apps/wechat-mini/miniprogram/assets/audio/piano-demo-v2");
 const assets = [
   { name: "tone-28.wav", rootMidi: 48, sha256: "e012d4e4db34d8b616afde8d4ce11813b69d55eaa6b59835d8a40ec6b85858dc", tuningCents: 7.735026 },
   { name: "tone-34.wav", rootMidi: 54, sha256: "283ff09066ff6fa14d526259c410e08c24bcd078267fa5d92acba5233dfab811", tuningCents: 7.134672 },
@@ -65,6 +67,18 @@ describe("canonical bundled piano-demo-v2", () => {
       expect(Math.abs(correctedCents), asset.name).toBeLessThanOrEqual(0.0001);
       expect(measurement.rmsDbfs, asset.name).toBeCloseTo(-20, 2);
       expect(measurement.peakDbfs, asset.name).toBeLessThanOrEqual(-1);
+    }
+  });
+
+  it("generates byte-identical PWA and WeChat package copies", async () => {
+    for (const asset of assets) {
+      const [canonical, pwa, wechat] = await Promise.all([
+        readFile(resolve(canonicalRoot, asset.name)),
+        readFile(resolve(pwaRoot, asset.name)),
+        readFile(resolve(wechatRoot, asset.name)),
+      ]);
+      expect(pwa, `PWA ${asset.name}`).toEqual(canonical);
+      expect(wechat, `WeChat ${asset.name}`).toEqual(canonical);
     }
   });
 });

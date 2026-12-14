@@ -7,3 +7,5 @@ test-results/
 .DS_Store
 apps/wechat-mini/miniprogram/shared-generated/
 apps/wechat-mini/project.private.config.json
+apps/pwa/public/audio/piano-demo-v2/
+apps/wechat-mini/miniprogram/assets/audio/piano-demo-v2/

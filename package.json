@@ -8,10 +8,11 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare:audio": "node scripts/prepare-audio-assets.mjs",
     "dev": "npm run dev --workspace @goldear/pwa",
     "build": "npm run build:pwa",
     "build:pwa": "npm run build --workspace @goldear/pwa",
-    "build:wechat": "node scripts/build-wechat-core.mjs && npm run typecheck --workspace @goldear/wechat-mini",
+    "build:wechat": "npm run prepare:audio && node scripts/build-wechat-core.mjs && npm run typecheck --workspace @goldear/wechat-mini",
     "preview": "npm run preview --workspace @goldear/pwa",
     "lint": "npm run lint --workspace @goldear/pwa",
     "test": "npm run test --workspace @goldear/pwa",
