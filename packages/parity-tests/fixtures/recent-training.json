@@ -1,0 +1,27 @@
+{
+  "scale": {
+    "sessionId": "scale-complete",
+    "questionCount": 10,
+    "correctness": [true, true, true, true, true, true, true, false, false, false],
+    "startedAt": 100,
+    "endedAt": 200,
+    "expectedScore": 0.7,
+    "expectedLabel": "7/10 · 70%"
+  },
+  "interval": {
+    "sessionId": "interval-complete",
+    "questionCount": 10,
+    "correctness": [true, true, true, true, true, true, true, true, false, false],
+    "startedAt": 300,
+    "endedAt": 400,
+    "expectedScore": 0.8,
+    "expectedLabel": "8/10 · 80%"
+  },
+  "incomplete": {
+    "sessionId": "scale-open",
+    "questionCount": 10,
+    "correctness": [true, true, true],
+    "startedAt": 500,
+    "endedAt": null
+  }
+}

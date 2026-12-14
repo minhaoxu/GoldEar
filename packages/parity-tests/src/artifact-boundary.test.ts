@@ -1,0 +1,49 @@
+import { createHash } from "node:crypto";
+import { access, readFile, readdir } from "node:fs/promises";
+import { resolve, relative, sep } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = resolve(import.meta.dirname, "../../..");
+const miniRoot = resolve(root, "apps/wechat-mini/miniprogram");
+const generatedRoot = resolve(miniRoot, "shared-generated");
+
+async function files(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(entries.map((entry) => {
+    const path = resolve(directory, entry.name);
+    return entry.isDirectory() ? files(path) : [path];
+  }));
+  return nested.flat();
+}
+
+describe("artifact boundaries", () => {
+  it("keeps WAV, resource, and private configuration outside application artifacts", async () => {
+    const miniFiles = await files(miniRoot);
+    expect(miniFiles.filter((path) => path.toLowerCase().endsWith(".wav"))).toEqual([]);
+    await expect(access(resolve(root, "apps/pwa/resource"))).rejects.toThrow();
+    await expect(access(resolve(root, "apps/wechat-mini/resource"))).rejects.toThrow();
+    await expect(access(resolve(root, "packages/core/resource"))).rejects.toThrow();
+    await expect(access(resolve(root, "apps/wechat-mini/project.private.config.json"))).rejects.toThrow();
+  });
+
+  it("byte-verifies every generated shared-core module", async () => {
+    const manifest = JSON.parse(await readFile(resolve(generatedRoot, "manifest.json"), "utf8")) as {
+      files: Array<{ path: string; sha256: string }>;
+    };
+    expect(manifest.files.length).toBeGreaterThan(20);
+    for (const entry of manifest.files) {
+      const path = resolve(generatedRoot, entry.path);
+      expect(relative(generatedRoot, path).split(sep)[0]).not.toBe("..");
+      const actual = createHash("sha256").update(await readFile(path)).digest("hex");
+      expect(actual, entry.path).toBe(entry.sha256);
+    }
+  });
+
+  it("contains no credential-shaped values in committed Mini Program source", async () => {
+    const sourceFiles = (await files(resolve(root, "apps/wechat-mini")))
+      .filter((path) => !path.includes(`${sep}shared-generated${sep}`));
+    const content = (await Promise.all(sourceFiles.map((path) => readFile(path, "utf8")))).join("\n");
+    expect(content).not.toMatch(/-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/);
+    expect(content).not.toMatch(/\bAppSecret\s*[:=]\s*["'][^"']+["']/i);
+  });
+});

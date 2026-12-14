@@ -1,0 +1,32 @@
+{
+  "config": {
+    "candidateSet": ["P1", "m3"],
+    "forms": ["melodicAscending"],
+    "questionRange": { "minMidi": 48, "maxMidi": 84 },
+    "instrumentId": "piano",
+    "assetVersion": "piano-demo-v1",
+    "questionCount": 10
+  },
+  "fingerprintSource": {
+    "exerciseKind": "interval",
+    "candidateSet": ["P1", "m3"],
+    "forms": ["melodicAscending"],
+    "questionRange": { "minMidi": 48, "maxMidi": 84 },
+    "instrumentId": "piano",
+    "assetVersion": "piano-demo-v1",
+    "questionCount": 10
+  },
+  "randomValues": [0.99, 0.99],
+  "questionId": "interval-question-1",
+  "expectedHash": "6bc89e2442838d3d015fcaf6cbff00c532ea74b9eb5a37f569b7d36e1f7ce5db",
+  "expectedQuestion": {
+    "correctAnswer": "P1",
+    "form": "melodicAscending",
+    "firstMidi": 84,
+    "secondMidi": 84,
+    "promptEvents": [
+      { "midi": 84, "startMs": 0, "durationMs": 750, "velocity": 0.8 },
+      { "midi": 84, "startMs": 950, "durationMs": 750, "velocity": 0.8 }
+    ]
+  }
+}

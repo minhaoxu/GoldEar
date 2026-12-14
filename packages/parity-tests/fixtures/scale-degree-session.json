@@ -1,0 +1,33 @@
+{
+  "config": {
+    "tonicPitchClass": 0,
+    "candidateSet": [1, 3],
+    "hintKind": "tonic",
+    "questionRange": { "minMidi": 48, "maxMidi": 84 },
+    "instrumentId": "piano",
+    "assetVersion": "piano-demo-v1",
+    "questionCount": 10
+  },
+  "fingerprintSource": {
+    "exerciseKind": "scale-degree",
+    "candidateSet": [1, 3],
+    "tonicPitchClass": 0,
+    "hintKind": "tonic",
+    "questionRange": { "minMidi": 48, "maxMidi": 84 },
+    "instrumentId": "piano",
+    "assetVersion": "piano-demo-v1",
+    "generatorVersion": "scale-degree-v1",
+    "scoringVersion": "scoring-v1",
+    "questionCount": 10
+  },
+  "randomValues": [0.99, 0.01],
+  "questionId": "scale-question-1",
+  "expectedHash": "393e6d4d947089bea8f243428c10389c21ccf53cd78817019af1d61f806d39c5",
+  "expectedQuestion": {
+    "correctAnswer": "1",
+    "targetMidi": 48,
+    "cueEvents": [{ "midi": 60, "startMs": 0, "durationMs": 800, "velocity": 0.8 }],
+    "promptEvents": [{ "midi": 48, "startMs": 1200, "durationMs": 900, "velocity": 0.8 }]
+  },
+  "expectedPhases": ["playing", "awaiting-answer", "persisting", "feedback"]
+}

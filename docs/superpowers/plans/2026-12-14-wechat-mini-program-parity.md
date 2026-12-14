@@ -750,25 +750,25 @@ git commit -m "feat: replicate GoldEar flows in WeChat"
 - Consumes: both app adapters and the shared core.
 - Produces: deterministic parity evidence and one consolidated WeChat verification ledger.
 
-- [ ] **Step 1: Create fixtures from existing E2E seeds**
+- [x] **Step 1: Create fixtures from existing E2E seeds**
 
 Use fixed random values, `now`, UUIDs, two-candidate configs, a complete ten-question session, a three-question incomplete session, one injected persistence failure, one interruption, and exact expected normalized configs, audio plans, attempts, and trends. JSON contains literal values, not executable generators.
 
-- [ ] **Step 2: Add parity and artifact tests**
+- [x] **Step 2: Add parity and artifact tests**
 
 Tests load fixtures and prove both adapters produce the same fingerprints, questions, reducer/controller phase sequences, attempts, and trend results. Artifact boundary test rejects any path containing `/resource/`, private project config, secret-key suffixes, or WAV files under the Mini Program package.
 
-- [ ] **Step 3: Run RED and fix only parity gaps**
+- [x] **Step 3: Run RED and fix only parity gaps**
 
 Run: `npm run test:parity`
 
 Expected initial result: FAIL on any differing platform mapping. Correct adapters or fixtures only when the spec confirms the intended shared behavior; do not weaken assertions by accepting two outputs.
 
-- [ ] **Step 4: Write the verification ledger**
+- [x] **Step 4: Write the verification ledger**
 
 `docs/verification/wechat-mini-program.md` records baseline SHA, worktree branch, commands, automated expected results, package bytes, seven asset hashes, external Gate matrix, and exact ten-step iPhone checklist from the design. Initial external results are `PENDING`, never PASS.
 
-- [ ] **Step 5: Run all automated gates**
+- [x] **Step 5: Run all automated gates**
 
 ```bash
 npm run check
@@ -780,7 +780,7 @@ git diff --check
 
 Expected: all core/PWA/WeChat/parity checks pass; PWA E2E is 13 passed / 1 skipped; package audit and resource boundary pass.
 
-- [ ] **Step 6: Commit parity evidence**
+- [x] **Step 6: Commit parity evidence**
 
 ```bash
 git add package.json apps/pwa/package.json apps/wechat-mini/package.json packages/parity-tests docs/verification/wechat-mini-program.md

@@ -20,7 +20,7 @@
     "check:pwa": "npm run check --workspace @goldear/pwa",
     "check:core": "npm run check --workspace @goldear/core",
     "check:wechat": "npm run build:wechat && npm run test --workspace @goldear/wechat-mini && node scripts/audit-wechat-package.mjs",
-    "test:parity": "npm run test --workspace @goldear/parity-tests",
+    "test:parity": "npm run build:wechat && npm run test --workspace @goldear/parity-tests",
     "check": "npm run check:core && npm run check:pwa && npm run check:wechat && npm run test:parity",
     "e2e": "npm run e2e --workspace @goldear/pwa"
   },
