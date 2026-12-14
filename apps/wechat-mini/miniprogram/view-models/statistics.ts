@@ -23,6 +23,25 @@ export async function resetStatisticsPage(repository: TrainingRepository): Promi
   return loadStatisticsPage(repository);
 }
 
+export function createStatisticsRequestCoordinator(repository: TrainingRepository) {
+  let generation = 0;
+  return {
+    async load(): Promise<StatisticsPageModel | null> {
+      const request = ++generation;
+      const next = await loadStatisticsPage(repository);
+      return request === generation ? next : null;
+    },
+    async reset(): Promise<StatisticsPageModel | null> {
+      const request = ++generation;
+      const next = await resetStatisticsPage(repository);
+      return request === generation ? next : null;
+    },
+    invalidate(): void {
+      generation += 1;
+    },
+  };
+}
+
 function completionLabel(completedAt: number): string {
   const date = new Date(completedAt);
   const two = (value: number) => String(value).padStart(2, "0");
@@ -31,11 +50,17 @@ function completionLabel(completedAt: number): string {
 
 export function selectStatisticsKind(model: StatisticsPageModel, selectedKind: ExerciseKind) {
   const selected = model[selectedKind];
+  const selectedTitle = selectedKind === "scale-degree" ? "调内音级" : "音程";
+  const totalPointCount = model["scale-degree"].points.length + model.interval.points.length;
   return {
     selectedKind,
-    selectedTitle: selectedKind === "scale-degree" ? "调内音级" : "音程",
+    selectedTitle,
     savedAttemptCount: selected.savedAttemptCount,
-    emptyMessage: selected.points.length === 0 ? "完成一次训练后将在这里看到趋势" : "",
+    emptyMessage: selected.points.length > 0
+      ? ""
+      : totalPointCount === 0
+        ? "完成一次训练后将在这里看到趋势"
+        : `最近还没有完成的${selectedTitle}训练记录`,
     points: selected.points.map((point) => ({
       ...point,
       percent: Math.round(point.score * 100),

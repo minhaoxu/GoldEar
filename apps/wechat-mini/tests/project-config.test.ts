@@ -16,8 +16,14 @@ describe("native Mini Program project", () => {
       compileType: "miniprogram",
       libVersion: "2.19.0",
       miniprogramRoot: "miniprogram/",
+      setting: {
+        urlCheck: false,
+        useCompilerPlugins: ["typescript"],
+      },
     });
     expect(JSON.stringify(project)).not.toMatch(/(?:secret|credential|privateKey)/i);
+    const privateExample = await readJson("project.private.config.json.example");
+    expect(privateExample).toMatchObject({ setting: { urlCheck: true } });
   });
 
   it("registers the six exact pages and three PWA-equivalent tabs", async () => {

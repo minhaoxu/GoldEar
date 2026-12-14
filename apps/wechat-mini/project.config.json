@@ -11,6 +11,7 @@
     "es6": true,
     "minified": true,
     "postcss": true,
-    "urlCheck": true
+    "urlCheck": false,
+    "useCompilerPlugins": ["typescript"]
   }
 }

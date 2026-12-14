@@ -10,6 +10,8 @@
   <button wx:if="{{showAudioRecovery}}" class="primary full-width" disabled="{{busy}}" bindtap="recoverAudio">点按恢复音频</button>
   <view wx:if="{{showPersistenceRetry}}" class="actions"><button class="primary" disabled="{{busy}}" bindtap="retryPersistence">重试保存</button><button disabled>下一题</button></view>
   <button wx:if="{{showNext}}" class="primary full-width" disabled="{{busy}}" bindtap="next">{{nextLabel}}</button>
+  <button wx:if="{{showStartRetry}}" class="primary full-width" disabled="{{busy}}" bindtap="retryStart">重试开始</button>
+  <button wx:if="{{showInitializationBack}}" class="full-width" disabled="{{busy}}" bindtap="goBack">返回重新配置</button>
   <button wx:if="{{phase === 'completed'}}" class="primary full-width" bindtap="goHome">返回训练首页</button>
   <view wx:if="{{error}}" class="error">{{error}}</view>
 </view>

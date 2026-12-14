@@ -1,6 +1,5 @@
 import {
-  loadStatisticsPage,
-  resetStatisticsPage,
+  createStatisticsRequestCoordinator,
   selectStatisticsKind,
   type StatisticsPageModel,
 } from "../../view-models/statistics";
@@ -16,6 +15,7 @@ type StatisticsData = SelectedStatistics & {
 
 let services: WechatServices | null = null;
 let model: StatisticsPageModel | null = null;
+let requests: ReturnType<typeof createStatisticsRequestCoordinator> | null = null;
 
 function emptySelected(): SelectedStatistics {
   return {
@@ -32,7 +32,10 @@ async function load(page: PageInstance<StatisticsData>, preserveVisible: boolean
   if (!preserveVisible) page.setData(emptySelected());
   try {
     services = services ?? await getWechatServices();
-    model = await loadStatisticsPage(services.repository);
+    requests = requests ?? createStatisticsRequestCoordinator(services.repository);
+    const next = await requests.load();
+    if (!next) return;
+    model = next;
     page.setData(selectStatisticsKind(model, page.data.selectedKind));
   } catch {
     page.setData({ error: "无法读取已保存记录，请重试。" });
@@ -64,6 +67,9 @@ Page({
   onShow(this: PageInstance<StatisticsData>) {
     void load(this, true);
   },
+  onHide() {
+    requests?.invalidate();
+  },
   selectKind(this: PageInstance<StatisticsData>, event: DatasetEvent) {
     const kind = event.currentTarget.dataset.kind;
     if (!model || (kind !== "scale-degree" && kind !== "interval")) return;
@@ -81,7 +87,10 @@ Page({
     this.setData({ resetting: true, loading: true, error: "" });
     services.appStore.setOperationBusy(true);
     try {
-      model = await resetStatisticsPage(services.repository);
+      requests = requests ?? createStatisticsRequestCoordinator(services.repository);
+      const next = await requests.reset();
+      if (!next) return;
+      model = next;
       this.setData(selectStatisticsKind(model, this.data.selectedKind));
     } catch {
       this.setData({ error: "重置失败，现有统计数据未删除，请重试。" });

@@ -88,6 +88,11 @@ describe("native configuration view models", () => {
       ...DEFAULT_INTERVAL_CONFIG,
       forms: [],
     })).toBe("至少选择一种播放形式");
+    expect(scaleDegreeValidationMessage({
+      ...DEFAULT_SCALE_DEGREE_CONFIG,
+      candidateSet: [1, 2],
+      questionRange: { minMidi: 48, maxMidi: 48 },
+    })).toBe("当前音域无法生成2级音");
   });
 });
 

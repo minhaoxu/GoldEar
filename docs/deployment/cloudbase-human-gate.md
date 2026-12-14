@@ -1,5 +1,23 @@
 # CloudBase Human Gate Deployment
 
+## Current workspace path override (2026-12-14)
+
+The historical evidence below records commands as they were executed before the
+workspace reorganization and must not be rewritten. For any future deployment
+from the current repository layout:
+
+- run the build from the repository root with `npm run build:pwa`;
+- treat `./apps/pwa/dist` as the only PWA upload source;
+- replace a historical operational argument `./dist` with
+  `./apps/pwa/dist` in the guarded CloudBase command;
+- keep the exact environment ID, pinned CLI, `--verify --safe --entry
+  index.html`, and no-`--prune` rules unchanged;
+- keep `resource/` outside the build, Git, and upload.
+
+This workspace-reorganization change did not redeploy CloudBase. The deployed
+candidate and byte-match evidence recorded below remain historical facts for
+the earlier commit.
+
 ## Scope
 
 Temporary technical acceptance deployment only. This is not a production

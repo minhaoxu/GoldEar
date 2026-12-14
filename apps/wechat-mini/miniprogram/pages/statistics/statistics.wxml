@@ -6,7 +6,7 @@
   <view class="pill-row"><button class="{{selectedKind === 'scale-degree' ? 'selected' : ''}}" data-kind="scale-degree" bindtap="selectKind">调内音级</button><button class="{{selectedKind === 'interval' ? 'selected' : ''}}" data-kind="interval" bindtap="selectKind">音程</button></view>
   <view wx:if="{{loading && !points.length}}" class="status">正在加载统计数据…</view>
   <view class="card">
-    <view class="statistics-header"><view><view class="section-title">{{selectedTitle}}</view><text class="muted">已保存题数：{{savedAttemptCount}}</text></view><button disabled="{{resetting}}" bindtap="reset">重置统计数据</button></view>
+    <view class="statistics-header"><view><view class="section-title">{{selectedTitle}}</view><text class="muted">已保存题数：{{savedAttemptCount}}</text></view><button disabled="{{resetting || loading}}" bindtap="reset">重置统计数据</button></view>
     <view wx:if="{{error}}" class="error">{{error}}</view>
     <view wx:if="{{points.length}}" class="list"><view wx:for="{{points}}" wx:key="sessionId" class="point"><view class="bar"><view class="bar-fill" style="width: {{item.percent}}%"></view></view><view class="point-copy"><text>{{item.completedLabel}}</text><text>{{item.scoreLabel}}</text></view></view></view>
     <view wx:else class="muted empty">{{emptyMessage}}</view>

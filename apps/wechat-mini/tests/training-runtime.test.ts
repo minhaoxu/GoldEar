@@ -8,7 +8,10 @@ import type {
 } from "@goldear/core";
 
 import { createAppLifecycle } from "../miniprogram/platform/lifecycle/app-lifecycle";
-import { createTrainingRuntime } from "../miniprogram/runtime/training-runtime";
+import {
+  createTrainingRuntime,
+  withRememberedTrainingConfig,
+} from "../miniprogram/runtime/training-runtime";
 
 const session: SessionV1 = {
   schemaVersion: 1,
@@ -55,6 +58,26 @@ function question(id: string): QuestionV1 {
 }
 
 describe("createTrainingRuntime", () => {
+  it("keeps durable session creation successful when preference storage throws", async () => {
+    const createSession = vi.fn().mockResolvedValue(undefined);
+    const base = {
+      createSession,
+      saveAttempt: vi.fn(),
+      finishSession: vi.fn(),
+      getSession: vi.fn(),
+      listSessions: vi.fn(),
+      listAttempts: vi.fn(),
+      resetTrainingData: vi.fn(),
+      close: vi.fn(),
+    } as TrainingRepository;
+    const repository = withRememberedTrainingConfig(base, () => {
+      throw new Error("preference-quota");
+    });
+
+    await expect(repository.createSession(session)).resolves.toBeUndefined();
+    expect(createSession).toHaveBeenCalledWith(session);
+  });
+
   it("excludes a hidden question and resumes only from an explicit user gesture", async () => {
     const lifecycle = createAppLifecycle();
     const listeners = new Set<() => void>();

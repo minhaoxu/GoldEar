@@ -9,6 +9,23 @@ import {
   type TrainingSessionController,
 } from "../shared-generated/index.js";
 
+export function withRememberedTrainingConfig(
+  repository: TrainingRepository,
+  remember: () => void,
+): TrainingRepository {
+  return {
+    ...repository,
+    async createSession(session) {
+      await repository.createSession(session);
+      try {
+        remember();
+      } catch {
+        // Preferences are best effort after the durable session commit.
+      }
+    },
+  };
+}
+
 export type TrainingRuntime = Readonly<{
   controller: TrainingSessionController;
   dispose(): void;

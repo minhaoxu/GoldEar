@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AttemptV1, SessionV1, TrainingRepository } from "@goldear/core";
 
 import {
+  createStatisticsRequestCoordinator,
   loadStatisticsPage,
   resetStatisticsPage,
   selectStatisticsKind,
@@ -74,6 +75,31 @@ function repository(): TrainingRepository {
 }
 
 describe("native statistics page flow", () => {
+  it("invalidates a delayed pre-reset read before publishing empty data", async () => {
+    let resolveOld!: (value: SessionV1[]) => void;
+    const oldSessions = new Promise<SessionV1[]>((resolve) => { resolveOld = resolve; });
+    const current = repository();
+    const listSessions = vi.mocked(current.listSessions);
+    const listAttempts = vi.mocked(current.listAttempts);
+    listSessions
+      .mockReturnValueOnce(oldSessions)
+      .mockResolvedValueOnce([]);
+    listAttempts
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const requests = createStatisticsRequestCoordinator(current);
+
+    const staleLoad = requests.load();
+    const reset = requests.reset();
+    resolveOld([]);
+
+    await expect(reset).resolves.toEqual(expect.objectContaining({
+      "scale-degree": expect.objectContaining({ points: [] }),
+      interval: expect.objectContaining({ points: [] }),
+    }));
+    await expect(staleLoad).resolves.toBeNull();
+  });
+
   it("isolates training kinds and resets raw data through the repository only", async () => {
     const current = repository();
     const loaded = await loadStatisticsPage(current);
@@ -86,6 +112,7 @@ describe("native statistics page flow", () => {
       selectedKind: "interval",
       savedAttemptCount: 0,
       points: [],
+      emptyMessage: "最近还没有完成的音程训练记录",
     });
 
     const reset = await resetStatisticsPage(current);

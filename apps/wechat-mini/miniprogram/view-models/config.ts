@@ -66,7 +66,7 @@ export const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
 export function scaleDegreeValidationMessage(config: ScaleDegreeConfig): string {
   const result = validateScaleDegreeConfig(config, { minMidi: 48, maxMidi: 84 });
   if (result.ok) return "";
-  if (result.reason === "candidate-has-no-legal-target") return `当前音域无法生成${result.candidate}级音`;
+  if (result.candidate !== undefined) return `当前音域无法生成${result.candidate}级音`;
   return {
     "select-at-least-two-candidates": "请至少选择两个候选音级",
     "invalid-question-range": "最低音不能高于最高音",

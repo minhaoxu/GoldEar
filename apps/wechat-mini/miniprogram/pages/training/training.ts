@@ -6,19 +6,28 @@ import {
   type TrainingExercise,
   type TrainingRepository,
 } from "../../shared-generated/index.js";
-import { buildTrainingView } from "../../view-models/training";
+import {
+  buildStartFailureView,
+  buildTrainingView,
+} from "../../view-models/training";
 import {
   consumePendingTraining,
   getWechatServices,
   type PendingTraining,
   type WechatServices,
 } from "../../runtime/services";
-import { createTrainingRuntime, type TrainingRuntime } from "../../runtime/training-runtime";
+import {
+  createTrainingRuntime,
+  withRememberedTrainingConfig,
+  type TrainingRuntime,
+} from "../../runtime/training-runtime";
 import type { DatasetEvent, PageInstance } from "../../types/page";
 
 type TrainingData = ReturnType<typeof buildTrainingView> & {
   busy: boolean;
   error: string;
+  showStartRetry: boolean;
+  showInitializationBack: boolean;
 };
 
 let runtime: TrainingRuntime | null = null;
@@ -48,6 +57,8 @@ function emptyData(): TrainingData {
     feedback: [],
     busy: false,
     error: "",
+    showStartRetry: false,
+    showInitializationBack: false,
   };
 }
 
@@ -85,7 +96,10 @@ Page({
   async onLoad(this: PageInstance<TrainingData>) {
     const spec = consumePendingTraining();
     if (!spec) {
-      this.setData({ error: "训练配置已失效，请返回重新配置。" });
+      this.setData({
+        error: "训练配置已失效，请返回重新配置。",
+        ...buildStartFailureView(false, "preparing"),
+      });
       return;
     }
     try {
@@ -104,14 +118,10 @@ Page({
         startedAt: Date.now(),
         endedAt: null,
       };
-      const baseRepository = services.repository;
-      const repository: TrainingRepository = {
-        ...baseRepository,
-        async createSession(value) {
-          await baseRepository.createSession(value);
-          services?.preferences.saveLastConfig(spec.kind, spec.config);
-        },
-      };
+      const repository: TrainingRepository = withRememberedTrainingConfig(
+        services.repository,
+        () => services?.preferences.saveLastConfig(spec.kind, spec.config),
+      );
       runtime = createTrainingRuntime({
         audio: services.audio,
         repository,
@@ -127,7 +137,10 @@ Page({
       await runtime.controller.start();
       refresh(this);
     } catch {
-      this.setData({ error: "无法开始训练，请检查音频和本地存储后重试。" });
+      this.setData({
+        error: "无法开始训练，请检查音频和本地存储后重试。",
+        ...buildStartFailureView(Boolean(runtime), runtime?.controller.getState().phase ?? "preparing"),
+      });
     }
   },
   onUnload() {
@@ -164,6 +177,19 @@ Page({
   },
   exit(this: PageInstance<TrainingData>) {
     if (runtime) void run(this, () => runtime!.controller.exit());
+    else wx.navigateBack();
+  },
+  retryStart(this: PageInstance<TrainingData>) {
+    if (!runtime) return;
+    this.setData({ showStartRetry: false, showInitializationBack: false });
+    void run(this, () => runtime!.controller.start()).then(() => {
+      if (!runtime) return;
+      const state = runtime.controller.getState();
+      this.setData(buildStartFailureView(true, state.phase));
+    });
+  },
+  goBack() {
+    wx.navigateBack();
   },
   goHome() {
     wx.switchTab({ url: "/pages/home/home" });

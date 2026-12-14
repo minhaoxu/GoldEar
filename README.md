@@ -33,7 +33,7 @@ PWA 构建输出位于 `apps/pwa/dist/`。现有 CloudBase 线上版本没有在
 
 1. 运行 `npm run build:wechat`，生成 Git 忽略的 `apps/wechat-mini/miniprogram/shared-generated/`；
 2. 在微信开发者工具导入 `apps/wechat-mini/`；
-3. 默认提交配置使用 `touristappid`；
+3. 默认提交配置使用 `touristappid` 并仅在本地开发时关闭合法域名校验；
 4. 真机验收时，把 `project.private.config.json.example` 复制为 Git 忽略的 `project.private.config.json` 并填入已注册 AppID；
 5. 在微信后台把音频 HTTPS host 配置为合法 download 域名；
 6. 按 `docs/verification/wechat-mini-program.md` 执行真机清单。

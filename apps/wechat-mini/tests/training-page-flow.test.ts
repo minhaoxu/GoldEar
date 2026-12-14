@@ -7,7 +7,10 @@ import {
   type TrainingExercise,
 } from "@goldear/core";
 
-import { buildTrainingView } from "../miniprogram/view-models/training";
+import {
+  buildStartFailureView,
+  buildTrainingView,
+} from "../miniprogram/view-models/training";
 
 const session = {
   schemaVersion: 1,
@@ -56,6 +59,17 @@ const exercise: TrainingExercise = {
 };
 
 describe("native training page flow", () => {
+  it("offers retry for a prepared runtime and back navigation for initialization failure", () => {
+    expect(buildStartFailureView(true, "preparing")).toEqual({
+      showStartRetry: true,
+      showInitializationBack: false,
+    });
+    expect(buildStartFailureView(false, "preparing")).toEqual({
+      showStartRetry: false,
+      showInitializationBack: true,
+    });
+  });
+
   it("maps persistence failure, retry, feedback, and completion states without enabling next early", () => {
     let state = createTrainingState(session, 10);
     state = trainingReducer(state, { type: "QUESTION_READY", question });

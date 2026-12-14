@@ -4,6 +4,16 @@ import type {
   TrainingState,
 } from "../shared-generated/index.js";
 
+export function buildStartFailureView(
+  hasRuntime: boolean,
+  phase: TrainingState["phase"],
+) {
+  return {
+    showStartRetry: hasRuntime && phase === "preparing",
+    showInitializationBack: !hasRuntime,
+  };
+}
+
 const FEEDBACK_LABELS: Readonly<Record<FeedbackPlanV1["kind"], string>> = {
   "selected-answer": "播放你的答案",
   "correct-answer": "播放正确答案",
