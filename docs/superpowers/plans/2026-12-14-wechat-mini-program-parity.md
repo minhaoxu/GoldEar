@@ -801,11 +801,11 @@ git commit -m "test: verify PWA and WeChat parity"
 - Consumes: every prior task commit and external-gate state.
 - Produces: reviewer-ready isolated branch with fresh evidence and no unsupported completion claims.
 
-- [ ] **Step 1: Perform a requirement-by-requirement audit**
+- [x] **Step 1: Perform a requirement-by-requirement audit**
 
 Map every design section 1–14 and every Task 1–9 artifact to a current file or fresh command. Record `PASS`, `FAIL`, or `PENDING EXTERNAL` in `.superpowers/sdd/wechat-mini-final-review.md`; no requirement may be omitted.
 
-- [ ] **Step 2: Inspect repository and secret boundaries**
+- [x] **Step 2: Inspect repository and secret boundaries**
 
 Run:
 
@@ -818,7 +818,7 @@ git diff --check
 
 Expected: no tracked resource/private/secret match, no packaged WAV, clean diff check; status contains only intended final-review files before commit.
 
-- [ ] **Step 3: Run fresh final verification**
+- [x] **Step 3: Run fresh final verification**
 
 Run in this order without relying on prior output:
 
@@ -833,17 +833,17 @@ git diff --check
 
 Expected: dependency install succeeds; all automated gates pass; PWA E2E remains 13 passed / 1 skipped; workspace and package audits pass.
 
-- [ ] **Step 4: Record exact fresh evidence and external gates**
+- [x] **Step 4: Record exact fresh evidence and external gates**
 
 Update the verification ledger with command time, exact test counts, package bytes, branch HEAD, and any registered AppID/domain/iPhone items still `PENDING`. Do not describe the full goal as complete while a required external Gate is pending.
 
-- [ ] **Step 5: Commit the final review record**
+- [x] **Step 5: Commit the final review record**
 
 ```bash
 git add docs/verification/wechat-mini-program.md docs/superpowers/specs/2026-12-14-wechat-mini-program-parity-design.md docs/superpowers/plans/2026-12-14-wechat-mini-program-parity.md .superpowers/sdd/wechat-mini-final-review.md
 git commit -m "docs: record WeChat parity verification"
 ```
 
-- [ ] **Step 6: Hand off for post-review without merging**
+- [x] **Step 6: Hand off for post-review without merging**
 
 Report the worktree path, branch, commit list, automated evidence, exact external PENDING gates, and review entry points. Keep the worktree and branch intact. Do not call `exit_worktree`, merge, push, upload, deploy, or publish unless the user explicitly requests it.

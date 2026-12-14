@@ -24,6 +24,8 @@
 | `e108105` | 共享音频 manifest、微信缓存和 WebAudio engine |
 | `7fa5e68` | App hide/show、更新协调和训练 runtime |
 | `24c4482` | 六个原生页面、view-model、服务装配和完整流程 |
+| `b274d24` | compiler plugin、tourist 域名、失败恢复、偏好可靠性和统计竞态 review 修复 |
+| `0fecbe7` | 缓存状态、lint、触控目标、十题 native runtime 和剩余 review 修复 |
 
 ## 功能等价矩阵
 
@@ -49,16 +51,16 @@
 
 2026-12-14 在隔离 worktree 新鲜运行，结果 PASS：
 
-- shared core：`16` 个测试文件、`113` 项测试通过；
+- shared core：`16` 个测试文件、`113` 项测试通过，ESLint 与 TypeScript 通过；
 - React PWA：`17` 个测试文件、`236` 项测试通过；
-- 原生微信小程序：`12` 个测试文件、`27` 项测试通过；
+- 原生微信小程序：`12` 个测试文件、`34` 项测试通过，ESLint 与 TypeScript 通过；
 - cross-platform parity：`9` 个测试文件、`15` 项测试通过；
-- 总计：`54` 个测试文件、`391` 项测试通过；
+- 总计：`54` 个测试文件、`398` 项测试通过；
 - PWA TypeScript、Vite 与 PWA `generateSW` 构建通过；
 - PWA precache：`14 entries (297.05 KiB)`；
 - 微信 TypeScript、共享生成和包体审计通过；
 - 微信共享生成：`24` 个 JavaScript 模块及对应 declarations；
-- 微信主包审计：`164650` bytes，小于 `2097152` bytes；
+- 微信主包审计：`169307` bytes，小于 `2097152` bytes；
 - 微信小程序包内 WAV：`0`。
 
 ### `npm run e2e`
@@ -73,6 +75,28 @@
 - IndexedDB 与微信 generation storage 通过同一 `TrainingRepository` 合同；
 - `shared-generated/manifest.json` 中每个 JavaScript 模块均完成 SHA-256 字节校验；
 - 应用目录不含 `resource/`、真实 private config、私钥或 WAV。
+- native runtime 集成完成 10 次播放/作答/持久化/NEXT，验证 `endedAt`、10 个 attempts 和一个完整趋势点；
+- Settings 只把 hash 有效的缓存根音计为离线可用，并显示 asset version、根音数量和字节数；
+- `npm audit --omit=dev --json`：生产依赖漏洞 `0`；
+- 完整 `npm audit --json`：`13 moderate + 1 critical`，均在开发工具依赖链；本分支 lockfile 只增加 workspace links，没有升级或新增第三方版本。
+
+## 独立代码审查
+
+独立 reviewer 只读检查 `8310860..969df34`，随后复查修复范围。发现并验证的项目均已关闭：
+
+- 启用官方 `setting.useCompilerPlugins: ["typescript"]`；
+- tourist 配置 `urlCheck: false`，真实 AppID private 示例保持 `true`；
+- 增加会话创建失败的“重试开始”和初始化失败返回路径；
+- durable session 创建后，偏好保存改为 best-effort；
+- 统计 load/reset 使用单调 request token，过期成功和失败都不得发布；
+- Settings 增加 hash 有效的音频缓存状态；
+- core 与微信源码加入 ESLint Gate；
+- 关键按钮恢复至少 `88rpx` 并增加 active/focus 状态；
+- 增加完整 10 题 native runtime/storage/statistics 集成；
+- 修正两个 PWA 文案 parity 差异和当前 CloudBase build/deploy 路径说明；
+- 完整提交范围 `git diff --check 8310860..0fecbe7` 通过。
+
+reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0fecbe7` 关闭，并由本节记录的新鲜全仓 Gate 覆盖。
 
 ## 七个音频文件
 
