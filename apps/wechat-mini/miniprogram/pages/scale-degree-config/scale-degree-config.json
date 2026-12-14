@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "配置调内音级",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

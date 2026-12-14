@@ -1,0 +1,4 @@
+<view wx:if="{{available}}" class="update-prompt">
+  <text>{{requested ? '正在更新，请稍候…' : '有新版本可用'}}</text>
+  <button disabled="{{disabled || requested}}" bindtap="applyUpdate">刷新以更新</button>
+</view>

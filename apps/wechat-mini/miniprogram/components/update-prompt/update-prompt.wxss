@@ -1,0 +1,2 @@
+.update-prompt { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx solid #dfdacf; }
+.update-prompt button { margin: 0; font-size: 26rpx; }

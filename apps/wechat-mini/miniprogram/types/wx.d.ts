@@ -1,9 +1,36 @@
 declare function App(options: Record<string, unknown>): void;
+declare function Page(options: Record<string, unknown>): void;
+declare function Component(options: Record<string, unknown>): void;
 
 declare const wx: {
+  env: {
+    USER_DATA_PATH: string;
+  };
   getSystemInfoSync(): {
     SDKVersion: string;
   };
+  getStorage(options: unknown): void;
+  setStorage(options: unknown): void;
+  removeStorage(options: unknown): void;
+  getStorageInfo(options: unknown): void;
+  getStorageSync(key: string): unknown;
+  setStorageSync(key: string, data: unknown): void;
+  getStorageInfoSync(): { currentSize: number; limitSize: number; keys: string[] };
+  getFileSystemManager(): unknown;
+  downloadFile(options: unknown): void;
+  createWebAudioContext(): unknown;
+  navigateTo(options: { url: string; fail?(error: unknown): void }): void;
+  navigateBack(options?: { delta?: number }): void;
+  switchTab(options: { url: string }): void;
+  showModal(options: {
+    title: string;
+    content: string;
+    confirmText?: string;
+    confirmColor?: string;
+    success(result: { confirm: boolean; cancel: boolean }): void;
+    fail?(error: unknown): void;
+  }): void;
+  showToast(options: { title: string; icon: "none" | "success"; duration?: number }): void;
   getUpdateManager(): {
     onCheckForUpdate(listener: (result: { hasUpdate: boolean }) => void): void;
     onUpdateReady(listener: () => void): void;

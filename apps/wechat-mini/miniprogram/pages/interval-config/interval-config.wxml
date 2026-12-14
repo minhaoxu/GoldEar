@@ -1,0 +1,11 @@
+<view class="page-shell">
+  <brand />
+  <text class="eyebrow">音程 · 钢琴</text>
+  <view class="title">配置音程训练</view>
+  <view class="field"><text class="field-title">候选音程</text><text class="muted">至少选择两个</text><checkbox-group class="choice-grid" bindchange="changeIntervals"><label wx:for="{{intervalOptions}}" wx:key="value" class="choice"><checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}</label></checkbox-group></view>
+  <view class="field"><text class="field-title">播放形式</text><checkbox-group class="choice-grid" bindchange="changeForms"><label wx:for="{{formOptions}}" wx:key="value" class="choice"><checkbox value="{{item.value}}" checked="{{item.checked}}" />{{item.label}}</label></checkbox-group></view>
+  <view class="field choice-grid"><view><text class="field-title">最低音</text><picker range="{{midiOptions}}" range-key="label" value="{{minMidiIndex}}" bindchange="changeMinMidi"><view class="picker">{{midiOptions[minMidiIndex].label}}</view></picker></view><view><text class="field-title">最高音</text><picker range="{{midiOptions}}" range-key="label" value="{{maxMidiIndex}}" bindchange="changeMaxMidi"><view class="picker">{{midiOptions[maxMidiIndex].label}}</view></picker></view></view>
+  <view class="field"><text class="field-title">训练题数</text><radio-group class="choice-grid" bindchange="changeQuestionCount"><label wx:for="{{questionCounts}}" wx:key="*this" class="choice"><radio value="{{item}}" checked="{{config.questionCount === item}}" />{{item}}题</label></radio-group></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view class="actions"><button bindtap="goBack" disabled="{{busy}}">← 返回</button><button class="primary" bindtap="startTraining" disabled="{{busy}}">{{busy ? '正在准备…' : '开始训练'}}</button></view>
+</view>

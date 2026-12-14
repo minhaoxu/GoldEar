@@ -3,7 +3,7 @@ import {
   sha256Hex,
   type ResolvedSampleV1,
   type SampleManifestV1,
-} from "@goldear/core";
+} from "../../shared-generated/index.js";
 
 export type CachedSample = Readonly<{
   data: ArrayBuffer;
@@ -28,7 +28,7 @@ type SampleCacheDependencies = Readonly<{
 
 type WxFailure = Readonly<{ errMsg: string }>;
 
-type WechatAudioAssetApi = Readonly<{
+export type WechatAudioAssetApi = Readonly<{
   env: Readonly<{ USER_DATA_PATH: string }>;
   getFileSystemManager(): {
     readFile(options: {

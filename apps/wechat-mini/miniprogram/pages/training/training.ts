@@ -1,0 +1,171 @@
+import {
+  PIANO_DEMO_MANIFEST,
+  createIntervalExercise,
+  createScaleDegreeExercise,
+  fingerprintConfig,
+  type TrainingExercise,
+  type TrainingRepository,
+} from "../../shared-generated/index.js";
+import { buildTrainingView } from "../../view-models/training";
+import {
+  consumePendingTraining,
+  getWechatServices,
+  type PendingTraining,
+  type WechatServices,
+} from "../../runtime/services";
+import { createTrainingRuntime, type TrainingRuntime } from "../../runtime/training-runtime";
+import type { DatasetEvent, PageInstance } from "../../types/page";
+
+type TrainingData = ReturnType<typeof buildTrainingView> & {
+  busy: boolean;
+  error: string;
+};
+
+let runtime: TrainingRuntime | null = null;
+let services: WechatServices | null = null;
+let exercise: TrainingExercise | null = null;
+let unsubscribe: (() => void) | null = null;
+
+function emptyData(): TrainingData {
+  return {
+    phase: "preparing",
+    title: "训练",
+    status: "正在准备训练…",
+    includedCount: 0,
+    questionCount: 10,
+    answers: [],
+    showListening: false,
+    showReplay: false,
+    showAudioRecovery: false,
+    showPersistenceRetry: false,
+    showNext: false,
+    nextLabel: "下一题",
+    promptReplayLabel: "重播原题",
+    cueReplayVisible: false,
+    result: "",
+    selectedAnswer: "",
+    correctAnswer: "",
+    feedback: [],
+    busy: false,
+    error: "",
+  };
+}
+
+function refresh(page: PageInstance<TrainingData>): void {
+  if (!runtime || !exercise) return;
+  page.setData(buildTrainingView(runtime.controller.getState(), exercise));
+}
+
+async function run(
+  page: PageInstance<TrainingData>,
+  operation: () => Promise<unknown>,
+): Promise<void> {
+  if (page.data.busy) return;
+  page.setData({ busy: true, error: "" });
+  services?.appStore.setOperationBusy(true);
+  try {
+    await operation();
+    refresh(page);
+  } catch {
+    page.setData({ error: "操作未完成，请重试；未保存的答案不会计入统计。" });
+  } finally {
+    services?.appStore.setOperationBusy(false);
+    page.setData({ busy: false });
+  }
+}
+
+function exerciseFor(spec: PendingTraining, randomUUID: () => string): TrainingExercise {
+  return spec.kind === "scale-degree"
+    ? createScaleDegreeExercise(spec.config, PIANO_DEMO_MANIFEST.playableRange, Math.random, randomUUID)
+    : createIntervalExercise(spec.config, PIANO_DEMO_MANIFEST.playableRange, Math.random, randomUUID);
+}
+
+Page({
+  data: emptyData(),
+  async onLoad(this: PageInstance<TrainingData>) {
+    const spec = consumePendingTraining();
+    if (!spec) {
+      this.setData({ error: "训练配置已失效，请返回重新配置。" });
+      return;
+    }
+    try {
+      services = await getWechatServices();
+      exercise = exerciseFor(spec, services.randomUUID);
+      const fingerprint = await fingerprintConfig(spec.kind === "scale-degree"
+        ? { ...spec.config, exerciseKind: "scale-degree", generatorVersion: "scale-degree-v1", scoringVersion: "scoring-v1" }
+        : { ...spec.config, exerciseKind: "interval" });
+      const session = {
+        schemaVersion: 1 as const,
+        id: services.randomUUID(),
+        exerciseKind: spec.kind,
+        normalizedConfig: fingerprint.payload,
+        configFingerprint: fingerprint.hash,
+        questionCount: spec.config.questionCount,
+        startedAt: Date.now(),
+        endedAt: null,
+      };
+      const baseRepository = services.repository;
+      const repository: TrainingRepository = {
+        ...baseRepository,
+        async createSession(value) {
+          await baseRepository.createSession(value);
+          services?.preferences.saveLastConfig(spec.kind, spec.config);
+        },
+      };
+      runtime = createTrainingRuntime({
+        audio: services.audio,
+        repository,
+        lifecycle: services.appStore.lifecycle,
+        exercise,
+        now: () => Date.now(),
+        session,
+        questionCount: spec.config.questionCount,
+        onActiveChange: (active) => services?.appStore.setActiveTraining(active),
+      });
+      unsubscribe = runtime.controller.subscribe(() => refresh(this));
+      refresh(this);
+      await runtime.controller.start();
+      refresh(this);
+    } catch {
+      this.setData({ error: "无法开始训练，请检查音频和本地存储后重试。" });
+    }
+  },
+  onUnload() {
+    unsubscribe?.();
+    unsubscribe = null;
+    runtime?.dispose();
+    runtime = null;
+    exercise = null;
+    services = null;
+  },
+  answer(this: PageInstance<TrainingData>, event: DatasetEvent) {
+    const value = event.currentTarget.dataset.value;
+    if (typeof value === "string" && runtime) void run(this, () => runtime!.controller.answer(value));
+  },
+  replayCue(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.replayCue());
+  },
+  replayPrompt(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.replayPrompt());
+  },
+  retryPersistence(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.retryPersistence());
+  },
+  recoverAudio(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.resumeAudioFromUserGesture());
+  },
+  next(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.next());
+  },
+  playFeedback(this: PageInstance<TrainingData>, event: DatasetEvent) {
+    const index = Number(event.currentTarget.dataset.index);
+    const plan = runtime?.controller.getState().pendingAttempt?.feedbackPlans[index];
+    if (plan && services) void run(this, () => services!.audio.play(plan.plan));
+  },
+  exit(this: PageInstance<TrainingData>) {
+    if (runtime) void run(this, () => runtime!.controller.exit());
+  },
+  goHome() {
+    wx.switchTab({ url: "/pages/home/home" });
+  },
+});

@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "设置",
+  "usingComponents": {
+    "brand": "/components/brand/brand",
+    "update-prompt": "/components/update-prompt/update-prompt"
+  }
+}

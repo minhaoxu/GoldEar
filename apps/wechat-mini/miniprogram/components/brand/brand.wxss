@@ -1,0 +1,2 @@
+.brand { display: flex; align-items: center; gap: 16rpx; margin-bottom: 40rpx; font-size: 34rpx; font-weight: 700; }
+.brand-mark { display: grid; place-items: center; width: 64rpx; height: 64rpx; color: #fff; background: #282b37; border-radius: 50%; }

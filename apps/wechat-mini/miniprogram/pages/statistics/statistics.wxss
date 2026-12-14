@@ -1,0 +1,6 @@
+.pill-row { margin-top: 32rpx; }
+.statistics-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
+.statistics-header button { min-height: 68rpx; margin: 0; font-size: 24rpx; }
+.point { display: grid; gap: 10rpx; }
+.point-copy { display: flex; justify-content: space-between; gap: 16rpx; font-size: 26rpx; }
+.empty { padding: 50rpx 0; text-align: center; }

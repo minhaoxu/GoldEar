@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from "vitest";
+import type { AttemptV1, SessionV1, TrainingRepository } from "@goldear/core";
+
+import {
+  loadStatisticsPage,
+  resetStatisticsPage,
+  selectStatisticsKind,
+} from "../miniprogram/view-models/statistics";
+
+function repository(): TrainingRepository {
+  const sessions: SessionV1[] = [
+    {
+      schemaVersion: 1,
+      id: "scale-complete",
+      exerciseKind: "scale-degree",
+      normalizedConfig: {
+        version: 1,
+        exerciseKind: "scale-degree",
+        candidateSet: ["1", "3"],
+        tonicPitchClass: 0,
+        hintKind: "tonic",
+        intervalForms: [],
+        questionRange: { minMidi: 48, maxMidi: 84 },
+        instrumentId: "piano",
+        assetVersion: "piano-demo-v1",
+        generatorVersion: "scale-degree-v1",
+        scoringVersion: "scoring-v1",
+      },
+      configFingerprint: "hash",
+      questionCount: 10,
+      startedAt: 10,
+      endedAt: 20,
+    },
+  ];
+  const attempts = Array.from({ length: 10 }, (_, index): AttemptV1 => ({
+    schemaVersion: 1,
+    id: `attempt-${index}`,
+    sessionId: "scale-complete",
+    configFingerprint: "hash",
+    question: {
+      schemaVersion: 1,
+      id: `question-${index}`,
+      exerciseKind: "scale-degree",
+      generatorVersion: "scale-degree-v1",
+      configFingerprintPayload: sessions[0]!.normalizedConfig,
+      cuePlan: null,
+      promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [] },
+      correctAnswer: "1",
+      musicMetadata: {},
+    },
+    inclusion: "included",
+    excludedReason: null,
+    userAnswer: index < 7 ? "1" : "3",
+    isCorrect: index < 7,
+    responseMs: 250,
+    cueReplayCount: 0,
+    promptReplayCount: 0,
+    answeredAt: 11 + index,
+    feedbackPlans: [],
+  }));
+  return {
+    createSession: vi.fn(),
+    saveAttempt: vi.fn(),
+    finishSession: vi.fn(),
+    getSession: vi.fn(),
+    listSessions: vi.fn(async () => sessions),
+    listAttempts: vi.fn(async () => attempts),
+    resetTrainingData: vi.fn(async () => {
+      sessions.splice(0);
+      attempts.splice(0);
+    }),
+    close: vi.fn(),
+  };
+}
+
+describe("native statistics page flow", () => {
+  it("isolates training kinds and resets raw data through the repository only", async () => {
+    const current = repository();
+    const loaded = await loadStatisticsPage(current);
+    expect(selectStatisticsKind(loaded, "scale-degree")).toMatchObject({
+      selectedKind: "scale-degree",
+      savedAttemptCount: 10,
+      points: [{ scoreLabel: "7/10 · 70%" }],
+    });
+    expect(selectStatisticsKind(loaded, "interval")).toMatchObject({
+      selectedKind: "interval",
+      savedAttemptCount: 0,
+      points: [],
+    });
+
+    const reset = await resetStatisticsPage(current);
+    expect(current.resetTrainingData).toHaveBeenCalledOnce();
+    expect(selectStatisticsKind(reset, "scale-degree").points).toEqual([]);
+  });
+});

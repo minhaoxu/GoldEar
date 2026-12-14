@@ -43,7 +43,9 @@ class FakeContext {
   readonly gains: FakeGain[] = [];
   resume = vi.fn(async () => { this.state = "running"; });
   close = vi.fn(async () => { this.state = "closed"; });
-  decodeAudioData = vi.fn(async () => ({ decoded: true }));
+  decodeAudioData = vi.fn((_data: ArrayBuffer, success: (buffer: unknown) => void) => {
+    success({ decoded: true });
+  });
   createBufferSource() {
     const source = new FakeSource();
     this.sources.push(source);
@@ -85,6 +87,7 @@ describe("createWechatAudioEngine", () => {
     const playback = engine.play(harmonicPlan);
     await vi.waitFor(() => expect(context.sources).toHaveLength(2));
 
+    expect(context.sources[0]?.buffer).toEqual({ decoded: true });
     expect(context.sources[1]?.playbackRate.value).toBeCloseTo(2 ** (4 / 12));
     const normalized = 0.8 / Math.sqrt(2);
     expect(context.gains[0]?.gain.events.some((event) => Math.abs(event.value - normalized) < 0.000001)).toBe(true);

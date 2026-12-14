@@ -683,33 +683,33 @@ git commit -m "feat: coordinate WeChat training lifecycle"
 - Consumes: shared configs/exercises/controller/stats and WeChat app runtime.
 - Produces: the full user-visible native Mini Program.
 
-- [ ] **Step 1: Add page-model RED tests**
+- [x] **Step 1: Add page-model RED tests**
 
 Assert exact PWA-equivalent Chinese headings, candidate order, default configs, validation errors, disabled states, hidden answers while playing, replay controls, feedback labels, ten-question completion, stats kind isolation, reset confirmation, retained preferences, diagnostic audio, storage/cache status, and update prompt blocking.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run apps/wechat-mini/tests/page-models.test.ts apps/wechat-mini/tests/training-page-flow.test.ts apps/wechat-mini/tests/statistics-page-flow.test.ts`
 
 Expected: FAIL because the page modules are missing.
 
-- [ ] **Step 3: Implement shared visual tokens and simple components**
+- [x] **Step 3: Implement shared visual tokens and simple components**
 
 Define the PWA colors `#f7f3ea`, `#282b37`, `#a47a29`, `#ece2cb`, `#9b3024`, touch targets at least 44 CSS pixels, safe-area bottom padding, visible focus/pressed states, and the exact brand/update copy. Components accept data and emit events only.
 
-- [ ] **Step 4: Implement home and configuration pages**
+- [x] **Step 4: Implement home and configuration pages**
 
 Bind all candidates and controls to shared validators. Use exact option labels from the PWA. Save preferences only after session creation succeeds. Navigation uses `wx.navigateTo` for config/training and native tabBar for home/statistics/settings.
 
-- [ ] **Step 5: Implement training page**
+- [x] **Step 5: Implement training page**
 
 Subscribe to controller state. Render no answer buttons in `preparing` or `playing`; render answer/replay only in `awaiting-answer`; render persistence retry without an enabled next button; render feedback plans and final completion exactly once. Exit awaits controller reconciliation before navigating.
 
-- [ ] **Step 6: Implement statistics and settings pages**
+- [x] **Step 6: Implement statistics and settings pages**
 
 Statistics renders the shared ordered points plus a text list, native reset confirmation, retry, and both training selectors. Settings plays the diagnostic plan, reports WebAudio state, reports storage/cache usage, and hosts safe update application.
 
-- [ ] **Step 7: Verify page flows GREEN**
+- [x] **Step 7: Verify page flows GREEN**
 
 Run:
 
@@ -721,7 +721,7 @@ node scripts/audit-wechat-package.mjs
 
 Expected: all view-model flows pass, typecheck passes, no WAV is packaged, and the main package remains below 2 MiB.
 
-- [ ] **Step 8: Commit native UI parity**
+- [x] **Step 8: Commit native UI parity**
 
 ```bash
 git add apps/wechat-mini/miniprogram/components apps/wechat-mini/miniprogram/pages apps/wechat-mini/miniprogram/app.json apps/wechat-mini/miniprogram/app.wxss apps/wechat-mini/tests/page-models.test.ts apps/wechat-mini/tests/training-page-flow.test.ts apps/wechat-mini/tests/statistics-page-flow.test.ts

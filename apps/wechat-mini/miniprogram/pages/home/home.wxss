@@ -1,0 +1,5 @@
+.module-list { display: grid; gap: 24rpx; margin-top: 36rpx; }
+.module-card { display: grid; gap: 12rpx; padding: 30rpx; text-align: left; }
+.module-number { color: #a47a29; font-size: 24rpx; font-weight: 700; }
+.module-title { font-size: 40rpx; font-weight: 750; }
+.module-action { margin-top: 12rpx; color: #6c4b0f; font-weight: 700; }

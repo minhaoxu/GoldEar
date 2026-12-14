@@ -1,0 +1,4 @@
+<view class="brand" aria-label="金耳朵">
+  <view class="brand-mark">♪</view>
+  <text>金耳朵</text>
+</view>

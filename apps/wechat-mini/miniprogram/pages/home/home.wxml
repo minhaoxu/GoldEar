@@ -1,0 +1,15 @@
+<view class="page-shell">
+  <brand />
+  <text class="eyebrow">每天，听得更清楚一点</text>
+  <view class="title">开始倾听</view>
+  <text class="muted">选择一种练习，专注于每一个音。</text>
+  <view class="module-list">
+    <button wx:for="{{modules}}" wx:key="kind" class="module-card" data-kind="{{item.kind}}" bindtap="openModule">
+      <text class="module-number">{{item.number}}</text>
+      <text class="module-title">{{item.title}}</text>
+      <text class="muted">{{item.description}}</text>
+      <text class="module-action">{{item.action}}</text>
+    </button>
+  </view>
+  <update-prompt available="{{updateAvailable}}" requested="{{updateRequested}}" bindapply="applyUpdate" />
+</view>

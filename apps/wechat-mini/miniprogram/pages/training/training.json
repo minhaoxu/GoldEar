@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "训练",
+  "disableScroll": false,
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

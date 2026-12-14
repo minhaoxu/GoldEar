@@ -24,14 +24,18 @@ type GainLike = {
   disconnect(): unknown;
 };
 
-type WechatWebAudioContext = {
+export type WechatWebAudioContext = {
   state: string;
   currentTime: number;
   destination: unknown;
   onstatechange: (() => void) | null;
   createBufferSource(): BufferSourceLike;
   createGain(): GainLike;
-  decodeAudioData(data: ArrayBuffer): Promise<unknown>;
+  decodeAudioData(
+    data: ArrayBuffer,
+    success: (buffer: unknown) => void,
+    failure: (error: unknown) => void,
+  ): void;
   resume(): Promise<void>;
   close(): Promise<void>;
 };
@@ -104,6 +108,12 @@ export function createWechatAudioEngine(dependencies: {
     finish(playback, "cancelled");
   }
 
+  function decode(data: ArrayBuffer): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      context.decodeAudioData(data, resolve, reject);
+    });
+  }
+
   async function run(playback: ActivePlayback, plan: AudioPlanV1): Promise<void> {
     try {
       if (context.state !== "running") throw new Error("audio-context-blocked");
@@ -113,7 +123,7 @@ export function createWechatAudioEngine(dependencies: {
       }
       const loaded = await Promise.all(plan.events.map(async (event) => {
         const sample = await dependencies.sampleCache.load(event.midi);
-        const decoded = await context.decodeAudioData(sample.data);
+        const decoded = await decode(sample.data);
         return { event, sample, decoded, groupSize: groupSizes.get(event.startMs) ?? 1 };
       }));
       if (obsolete(playback)) {

@@ -7,7 +7,7 @@ import {
   type TrainingExercise,
   type TrainingRepository,
   type TrainingSessionController,
-} from "@goldear/core";
+} from "../shared-generated/index.js";
 
 export type TrainingRuntime = Readonly<{
   controller: TrainingSessionController;

@@ -1,0 +1,97 @@
+import {
+  PIANO_DEMO_MANIFEST,
+  type AudioPort,
+  type IntervalConfig,
+  type ScaleDegreeConfig,
+  type TrainingRepository,
+} from "../shared-generated/index.js";
+import {
+  MINI_PROGRAM_BASE_LIBRARY,
+  PIANO_DEMO_BASE_URL,
+} from "../config/runtime";
+import { assertWebAudioCompatibility } from "../platform/audio/compatibility";
+import {
+  createWechatAudioAssetIO,
+  createWechatSampleCache,
+  type WechatAudioAssetApi,
+} from "../platform/audio/sample-cache";
+import {
+  createWechatAudioEngine,
+  type WechatWebAudioContext,
+} from "../platform/audio/web-audio-engine";
+import { createWechatPreferences } from "../platform/storage/preferences";
+import { openWechatTrainingRepository } from "../platform/storage/training-repository";
+import type { WxStorageApi } from "../platform/storage/wx-promises";
+import { getAppStore, type AppStore } from "./app-store";
+
+export type PendingTraining =
+  | Readonly<{ kind: "scale-degree"; config: ScaleDegreeConfig }>
+  | Readonly<{ kind: "interval"; config: IntervalConfig }>;
+
+export type WechatServices = Readonly<{
+  appStore: AppStore;
+  audio: AudioPort;
+  preferences: ReturnType<typeof createWechatPreferences>;
+  repository: TrainingRepository;
+  randomUUID(): string;
+}>;
+
+let servicesPromise: Promise<WechatServices> | null = null;
+let readyServices: WechatServices | null = null;
+let pendingTraining: PendingTraining | null = null;
+let sequence = 0;
+
+function randomUUID(): string {
+  sequence += 1;
+  return `${Date.now().toString(36)}-${Math.floor(Math.random() * 0x1_0000_0000).toString(36)}-${sequence.toString(36)}`;
+}
+
+async function createServices(): Promise<WechatServices> {
+  const system = wx.getSystemInfoSync();
+  assertWebAudioCompatibility(system.SDKVersion || MINI_PROGRAM_BASE_LIBRARY);
+  const appStore = getAppStore();
+  const preferences = createWechatPreferences(wx as unknown as WxStorageApi);
+  const repository = await openWechatTrainingRepository(wx as unknown as WxStorageApi, randomUUID);
+  const io = createWechatAudioAssetIO(wx as unknown as WechatAudioAssetApi);
+  const sampleCache = createWechatSampleCache({
+    manifest: PIANO_DEMO_MANIFEST,
+    baseUrl: PIANO_DEMO_BASE_URL,
+    ...io,
+  });
+  const audio = createWechatAudioEngine({
+    createContext: () => wx.createWebAudioContext() as unknown as WechatWebAudioContext,
+    sampleCache,
+  });
+  return { appStore, audio, preferences, repository, randomUUID };
+}
+
+export function initializeWechatServices(): Promise<WechatServices> {
+  if (!servicesPromise) {
+    servicesPromise = createServices().then((services) => {
+      readyServices = services;
+      return services;
+    }).catch((error) => {
+      servicesPromise = null;
+      throw error;
+    });
+  }
+  return servicesPromise;
+}
+
+export function getWechatServices(): Promise<WechatServices> {
+  return initializeWechatServices();
+}
+
+export function getReadyWechatServices(): WechatServices | null {
+  return readyServices;
+}
+
+export function setPendingTraining(value: PendingTraining): void {
+  pendingTraining = value;
+}
+
+export function consumePendingTraining(): PendingTraining | null {
+  const value = pendingTraining;
+  pendingTraining = null;
+  return value;
+}
