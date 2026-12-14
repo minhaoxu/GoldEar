@@ -1,0 +1,41 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const projectRoot = resolve(import.meta.dirname, "..");
+
+async function readJson(path: string): Promise<Record<string, unknown>> {
+  return JSON.parse(await readFile(resolve(projectRoot, path), "utf8")) as Record<string, unknown>;
+}
+
+describe("native Mini Program project", () => {
+  it("uses a safe tourist project and the supported WebAudio base library", async () => {
+    const project = await readJson("project.config.json");
+    expect(project).toMatchObject({
+      appid: "touristappid",
+      compileType: "miniprogram",
+      libVersion: "2.19.0",
+      miniprogramRoot: "miniprogram/",
+    });
+    expect(JSON.stringify(project)).not.toMatch(/(?:secret|credential|privateKey)/i);
+  });
+
+  it("registers the six exact pages and three PWA-equivalent tabs", async () => {
+    const app = await readJson("miniprogram/app.json");
+    expect(app.pages).toEqual([
+      "pages/home/home",
+      "pages/scale-degree-config/scale-degree-config",
+      "pages/interval-config/interval-config",
+      "pages/training/training",
+      "pages/statistics/statistics",
+      "pages/settings/settings",
+    ]);
+    expect(app.tabBar).toMatchObject({
+      list: [
+        { pagePath: "pages/home/home", text: "训练" },
+        { pagePath: "pages/statistics/statistics", text: "统计" },
+        { pagePath: "pages/settings/settings", text: "设置" },
+      ],
+    });
+  });
+});

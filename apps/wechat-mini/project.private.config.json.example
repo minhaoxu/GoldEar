@@ -1,0 +1,7 @@
+{
+  "appid": "replace-with-registered-appid",
+  "projectname": "goldear-wechat-mini-private",
+  "setting": {
+    "urlCheck": true
+  }
+}

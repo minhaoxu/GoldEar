@@ -5,3 +5,5 @@ coverage/
 playwright-report/
 test-results/
 .DS_Store
+apps/wechat-mini/miniprogram/shared-generated/
+apps/wechat-mini/project.private.config.json

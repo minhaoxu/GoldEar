@@ -1,0 +1,4 @@
+{
+  "desc": "GoldEar native Mini Program sitemap",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

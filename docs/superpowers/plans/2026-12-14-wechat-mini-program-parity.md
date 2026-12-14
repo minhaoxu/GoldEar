@@ -412,17 +412,17 @@ git commit -m "refactor: share training session controller"
 - Consumes: `@goldear/core` source.
 - Produces: generated CommonJS modules under `apps/wechat-mini/miniprogram/shared-generated`, a valid tourist Mini Program project, and a package-size audit.
 
-- [ ] **Step 1: Add project configuration tests**
+- [x] **Step 1: Add project configuration tests**
 
 Create `apps/wechat-mini/tests/project-config.test.ts` asserting `appid === "touristappid"`, `miniprogramRoot === "miniprogram/"`, `libVersion === "2.19.0"`, six exact pages, tabBar labels `训练` / `统计` / `设置`, and absence of credential-shaped fields.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run apps/wechat-mini/tests/project-config.test.ts`
 
 Expected: FAIL because the project files do not exist.
 
-- [ ] **Step 3: Create project and type boundaries**
+- [x] **Step 3: Create project and type boundaries**
 
 Commit `touristappid`, the six page routes from the design, navigation colors matching the PWA, and a narrow `wx.d.ts` containing only used APIs. `runtime.ts` exports:
 
@@ -432,13 +432,13 @@ export const PIANO_DEMO_BASE_URL = "https://goldear-training-d8elsk5186b9767-125
 export const PIANO_DEMO_ASSET_VERSION = "piano-demo-v1";
 ```
 
-- [ ] **Step 4: Implement generated-core build and audit scripts**
+- [x] **Step 4: Implement generated-core build and audit scripts**
 
 `build-wechat-core.mjs` removes only `apps/wechat-mini/miniprogram/shared-generated`, runs `tsc -p apps/wechat-mini/tsconfig.shared.json`, and writes a manifest of generated relative paths and SHA-256 bytes. `audit-wechat-package.mjs` excludes private config, tests, source maps, and local caches; it fails when the main package is at least `2 * 1024 * 1024` bytes or when any WAV appears under `miniprogram`.
 
 Add root scripts `build:wechat`, `check:wechat`, and update root `check` to run `check:core`, `check:pwa`, `check:wechat`, then `test:parity` in that order.
 
-- [ ] **Step 5: Verify GREEN**
+- [x] **Step 5: Verify GREEN**
 
 Run:
 
@@ -450,7 +450,7 @@ node scripts/audit-wechat-package.mjs
 
 Expected: project-config tests pass, TypeScript passes, generated manifest exists, main package is below 2 MiB, and zero WAV files are packaged.
 
-- [ ] **Step 6: Commit the native project skeleton**
+- [x] **Step 6: Commit the native project skeleton**
 
 ```bash
 git add .gitignore package.json package-lock.json scripts/build-wechat-core.mjs scripts/audit-wechat-package.mjs apps/wechat-mini

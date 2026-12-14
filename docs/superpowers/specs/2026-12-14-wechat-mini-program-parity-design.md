@@ -46,6 +46,7 @@
 | D010 | 微信端复刻当前 PWA 的中文文案、信息层级和关键状态，不追求跨渲染引擎像素级一致 | 功能和可用性等价比 DOM/WXML 像素一致更可靠 |
 | D011 | 只在隔离 worktree 分支实施，完成验证后再由用户事后 review | 保护当前 `master` 和现有 PWA 工作区 |
 | D012 | 遇到外部 Gate 时继续推进所有不依赖该 Gate 的任务 | AppID、合法下载域名和真机人工听感不会阻塞代码、自动化及文档完成 |
+| D013 | 微信生成目标在锁定的 TypeScript 6.0.3 下使用 CommonJS 与 Node resolution，并仅忽略 6.0 的该项弃用提示 | 微信运行时需要 CommonJS；升级 TypeScript 或改 ESM 留待独立兼容性变更 |
 
 ## 4. 当前 PWA 功能基线
 

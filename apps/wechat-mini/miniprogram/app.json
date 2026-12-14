@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/scale-degree-config/scale-degree-config",
+    "pages/interval-config/interval-config",
+    "pages/training/training",
+    "pages/statistics/statistics",
+    "pages/settings/settings"
+  ],
+  "window": {
+    "backgroundColor": "#f7f3ea",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#282b37",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "金耳朵"
+  },
+  "tabBar": {
+    "backgroundColor": "#fcfbf7",
+    "borderStyle": "black",
+    "color": "#696b70",
+    "selectedColor": "#a47a29",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "训练" },
+      { "pagePath": "pages/statistics/statistics", "text": "统计" },
+      { "pagePath": "pages/settings/settings", "text": "设置" }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}
