@@ -4,6 +4,10 @@
     "module": "CommonJS",
     "moduleResolution": "Node",
     "ignoreDeprecations": "6.0",
+    "baseUrl": ".",
+    "paths": {
+      "@goldear/core": ["../../packages/core/src/index.ts"]
+    },
     "lib": ["ES2020"],
     "strict": true,
     "noEmit": true,

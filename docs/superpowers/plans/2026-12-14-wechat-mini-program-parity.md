@@ -475,17 +475,17 @@ git commit -m "feat: scaffold native WeChat mini program"
 - Consumes: `PreferencesPort`, `TrainingRepository`, `SessionV1`, `AttemptV1`, and `ExerciseKind`.
 - Produces: `createWechatPreferences(wxApi)` and `openWechatTrainingRepository(wxApi, randomUUID)`.
 
-- [ ] **Step 1: Write storage RED tests**
+- [x] **Step 1: Write storage RED tests**
 
 Tests must prove exact keys, default generation creation, duplicate session/attempt rejection, `finishSession` missing-session rejection, filters, stable ordering, one injected failed save, retry without duplicate data, 1 MiB serialized-value rejection, atomic generation switch, preserved preferences, and cleanup continuation after one injected remove failure.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run apps/wechat-mini/tests/preferences.test.ts apps/wechat-mini/tests/training-repository.test.ts`
 
 Expected: FAIL because the adapters are missing.
 
-- [ ] **Step 3: Implement promise wrappers and exact keys**
+- [x] **Step 3: Implement promise wrappers and exact keys**
 
 Use these constants:
 
@@ -498,11 +498,11 @@ export const MAX_STORAGE_VALUE_BYTES = 1024 * 1024;
 
 Wrap callback and Promise-style `wx` APIs behind a testable object; use UTF-8 byte length, not JavaScript string length.
 
-- [ ] **Step 4: Implement the repository**
+- [x] **Step 4: Implement the repository**
 
 All entity keys include the current generation. List operations enumerate storage keys and parse only the active prefix. `resetTrainingData()` writes a new generation before cleanup; old cleanup errors are remembered and retried on the next open without making reset appear half-complete. Preferences never include a generation.
 
-- [ ] **Step 5: Verify focused and shared contracts**
+- [x] **Step 5: Verify focused and shared contracts**
 
 Run:
 
@@ -514,7 +514,7 @@ npm run check:wechat
 
 Expected: all storage tests pass and shared repository contract fixtures pass for both IndexedDB and WeChat adapters.
 
-- [ ] **Step 6: Commit storage adapters**
+- [x] **Step 6: Commit storage adapters**
 
 ```bash
 git add apps/wechat-mini/miniprogram/platform/storage apps/wechat-mini/tests/preferences.test.ts apps/wechat-mini/tests/training-repository.test.ts apps/wechat-mini/tests/wx-storage-fixture.ts packages/parity-tests

@@ -24,6 +24,29 @@ function rotateRight(value: number, count: number): number {
   return (value >>> count) | (value << (32 - count));
 }
 
+function utf8Bytes(text: string): Uint8Array {
+  const bytes: number[] = [];
+  for (const character of text) {
+    const codePoint = character.codePointAt(0) as number;
+    if (codePoint <= 0x7f) {
+      bytes.push(codePoint);
+    } else if (codePoint <= 0x7ff) {
+      bytes.push(0xc0 | (codePoint >>> 6));
+      bytes.push(0x80 | (codePoint & 0x3f));
+    } else if (codePoint <= 0xffff) {
+      bytes.push(0xe0 | (codePoint >>> 12));
+      bytes.push(0x80 | ((codePoint >>> 6) & 0x3f));
+      bytes.push(0x80 | (codePoint & 0x3f));
+    } else {
+      bytes.push(0xf0 | (codePoint >>> 18));
+      bytes.push(0x80 | ((codePoint >>> 12) & 0x3f));
+      bytes.push(0x80 | ((codePoint >>> 6) & 0x3f));
+      bytes.push(0x80 | (codePoint & 0x3f));
+    }
+  }
+  return Uint8Array.from(bytes);
+}
+
 function padded(input: Uint8Array): Uint8Array {
   const byteLength = input.length;
   const paddingLength = (64 - ((byteLength + 9) % 64)) % 64;
@@ -40,7 +63,7 @@ function padded(input: Uint8Array): Uint8Array {
 }
 
 export function sha256Hex(input: string | Uint8Array): string {
-  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  const bytes = typeof input === "string" ? utf8Bytes(input) : input;
   const message = padded(bytes);
   const hash = new Uint32Array(INITIAL_HASH);
   const words = new Uint32Array(64);
