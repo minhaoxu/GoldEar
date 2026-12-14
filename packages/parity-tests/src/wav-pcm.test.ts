@@ -8,6 +8,7 @@ import {
 // @ts-expect-error The Node-only DSP analysis module is plain ESM JavaScript.
 import {
   applyGainToPcm16,
+  applyGainWithLookaheadPeakLimiterToPcm16,
   estimateFundamentalHz,
   measurePcm16,
   normalizationGain,
@@ -89,5 +90,21 @@ describe("audio analysis", () => {
     const after = measurePcm16(normalized, 0, normalized.length);
     expect(after.rmsDbfs).toBeCloseTo(-20, 2);
     expect(after.peakDbfs).toBeLessThanOrEqual(-1);
+  });
+
+  it("limits full-file transients without changing samples outside the look-ahead and release envelope", () => {
+    const sampleRate = 1000;
+    const samples = Int16Array.from({ length: 400 }, (_, index) =>
+      index === 100 ? 30000 : 1000);
+
+    const limited = applyGainWithLookaheadPeakLimiterToPcm16(samples, 2, sampleRate, -1, {
+      lookAheadSeconds: 0.01,
+      releaseSeconds: 0.05,
+    });
+
+    expect(measurePcm16(limited).peakDbfs).toBeLessThanOrEqual(-1);
+    expect(Array.from(limited).filter((sample) => sample === -32768 || sample === 32767)).toHaveLength(0);
+    expect(limited[0]).toBe(2000);
+    expect(limited[250]).toBe(2000);
   });
 });

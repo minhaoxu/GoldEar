@@ -28,7 +28,7 @@ export const PIANO_DEMO_MANIFEST: SampleManifestV1 = {
     {
       "rootMidi": 60,
       "path": "/audio/piano-demo-v2/tone-40.wav",
-      "sha256": "dc3844b09d6cf9b8b36cffc7bd92dd8131a87210cc47bb08fd12a15bc01794b1",
+      "sha256": "1fb470cc5e20ea3c83c517b2949466a7308e1336d521b3236b66c8ebcb7cd530",
       "tuningCents": 6.02616
     },
     {
@@ -46,13 +46,13 @@ export const PIANO_DEMO_MANIFEST: SampleManifestV1 = {
     {
       "rootMidi": 78,
       "path": "/audio/piano-demo-v2/tone-58.wav",
-      "sha256": "b142269ca59cf9c8c296aeddcdc72b53a08fe4b4f970dc4b70fe950277ebb5d7",
+      "sha256": "e2966ec0179db5aee740f7586cee1c9532e7fd407f5aa6b60bacb46178db750d",
       "tuningCents": 2.306047
     },
     {
       "rootMidi": 84,
       "path": "/audio/piano-demo-v2/tone-64.wav",
-      "sha256": "2eda53404e16d371877e1ffa3474a4791955f09433a17a5de5acb15291ff96f1",
+      "sha256": "9d2ff88415b814f44e873e2acf36e9a78d5ec59712e798da1252c299ee418667",
       "tuningCents": 6.604668
     }
   ],

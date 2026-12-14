@@ -22,7 +22,7 @@ async function refresh(page: PageInstance<SettingsData>): Promise<void> {
   const cache = await services.audioCache.status();
   page.setData({
     audioState: services.audio.currentState(),
-    audioCacheState: `音频离线缓存：${cache.cachedRootCount} / ${cache.totalRootCount} 个根音 · ${Math.round(cache.cachedBytes / 1024)} KB · ${cache.assetVersion}`,
+    audioCacheState: `音频离线缓存：${cache.cachedRootCount} / ${cache.totalRootCount} 个根音 · ${Math.round(cache.cachedBytes / 1024)} KiB · ${cache.assetVersion}`,
     storageState: `微信本地存储：${storage.currentSize} KB / ${storage.limitSize} KB`,
     updateAvailable: update.available,
     updateRequested: update.requested,

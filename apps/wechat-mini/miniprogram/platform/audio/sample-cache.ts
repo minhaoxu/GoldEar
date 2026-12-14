@@ -176,15 +176,6 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
     if (!sample) throw new Error("sample-manifest-root-missing");
     const localPath = localPathFor(sample.path);
 
-    try {
-      const cached = await dependencies.readFile(localPath);
-      if (validHash(cached, sample.sha256)) {
-        return { data: cached, rootMidi: selection.rootMidi, shift: selection.shift, tuningCents: selection.tuningCents, localPath };
-      }
-    } catch {
-      // A missing or unreadable cache is a normal first-use path.
-    }
-
     if (bundledBasePath) {
       const bundledPath = bundledPathFor(sample.path);
       let bundled: ArrayBuffer;
@@ -201,6 +192,15 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
         tuningCents: selection.tuningCents,
         localPath: bundledPath,
       };
+    }
+
+    try {
+      const cached = await dependencies.readFile(localPath);
+      if (validHash(cached, sample.sha256)) {
+        return { data: cached, rootMidi: selection.rootMidi, shift: selection.shift, tuningCents: selection.tuningCents, localPath };
+      }
+    } catch {
+      // A missing or unreadable cache is a normal first-use path.
     }
 
     const downloaded = await dependencies.download(`${baseUrl}${sample.path}`);
@@ -224,16 +224,10 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
       let cachedBytes = 0;
       for (const sample of dependencies.manifest.samples) {
         try {
-          let data: ArrayBuffer;
-          try {
-            data = await dependencies.readFile(localPathFor(sample.path));
-            if (!validHash(data, sample.sha256) && bundledBasePath) {
-              data = await dependencies.readFile(bundledPathFor(sample.path));
-            }
-          } catch (error) {
-            if (!bundledBasePath) throw error;
-            data = await dependencies.readFile(bundledPathFor(sample.path));
-          }
+          const path = bundledBasePath
+            ? bundledPathFor(sample.path)
+            : localPathFor(sample.path);
+          const data = await dependencies.readFile(path);
           if (!validHash(data, sample.sha256)) continue;
           cachedRoots.push(sample.rootMidi);
           cachedBytes += data.byteLength;

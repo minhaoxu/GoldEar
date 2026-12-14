@@ -15,11 +15,11 @@ const wechatRoot = resolve(root, "apps/wechat-mini/miniprogram/assets/audio/pian
 const assets = [
   { name: "tone-28.wav", rootMidi: 48, sha256: "e012d4e4db34d8b616afde8d4ce11813b69d55eaa6b59835d8a40ec6b85858dc", tuningCents: 7.735026 },
   { name: "tone-34.wav", rootMidi: 54, sha256: "283ff09066ff6fa14d526259c410e08c24bcd078267fa5d92acba5233dfab811", tuningCents: 7.134672 },
-  { name: "tone-40.wav", rootMidi: 60, sha256: "dc3844b09d6cf9b8b36cffc7bd92dd8131a87210cc47bb08fd12a15bc01794b1", tuningCents: 6.02616 },
+  { name: "tone-40.wav", rootMidi: 60, sha256: "1fb470cc5e20ea3c83c517b2949466a7308e1336d521b3236b66c8ebcb7cd530", tuningCents: 6.02616 },
   { name: "tone-46.wav", rootMidi: 66, sha256: "25cbc80d92834a0fcac304119c3669ce316199f31391eccd80de00cd1f7eacd8", tuningCents: 3.734534 },
   { name: "tone-52.wav", rootMidi: 72, sha256: "86dc623823b33cd91cbab8afe3d969ac06b9f43cc98685f9734966a286a0362d", tuningCents: 4.862749 },
-  { name: "tone-58.wav", rootMidi: 78, sha256: "b142269ca59cf9c8c296aeddcdc72b53a08fe4b4f970dc4b70fe950277ebb5d7", tuningCents: 2.306047 },
-  { name: "tone-64.wav", rootMidi: 84, sha256: "2eda53404e16d371877e1ffa3474a4791955f09433a17a5de5acb15291ff96f1", tuningCents: 6.604668 },
+  { name: "tone-58.wav", rootMidi: 78, sha256: "e2966ec0179db5aee740f7586cee1c9532e7fd407f5aa6b60bacb46178db750d", tuningCents: 2.306047 },
+  { name: "tone-64.wav", rootMidi: 84, sha256: "9d2ff88415b814f44e873e2acf36e9a78d5ec59712e798da1252c299ee418667", tuningCents: 6.604668 },
 ] as const;
 
 function midiFrequency(midi: number): number {
@@ -54,6 +54,10 @@ describe("canonical bundled piano-demo-v2", () => {
       const start = Math.round(0.2 * info.sampleRate);
       const end = Math.round(1.2 * info.sampleRate);
       const measurement = measurePcm16(info.samples, start, end);
+      const fullFileMeasurement = measurePcm16(info.samples);
+      const saturatedSamples = Array.from(info.samples).filter(
+        (sample) => sample === -32768 || sample === 32767,
+      );
       const frequency = estimateFundamentalHz(info.samples, info.sampleRate, {
         startFrame: start,
         endFrame: end,
@@ -66,7 +70,8 @@ describe("canonical bundled piano-demo-v2", () => {
       expect(Math.abs(rawCents), asset.name).toBeLessThanOrEqual(10);
       expect(Math.abs(correctedCents), asset.name).toBeLessThanOrEqual(0.0001);
       expect(measurement.rmsDbfs, asset.name).toBeCloseTo(-20, 2);
-      expect(measurement.peakDbfs, asset.name).toBeLessThanOrEqual(-1);
+      expect(fullFileMeasurement.peakDbfs, asset.name).toBeLessThanOrEqual(-1);
+      expect(saturatedSamples, asset.name).toHaveLength(0);
     }
   });
 

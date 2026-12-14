@@ -66,6 +66,9 @@ describe("createWechatSampleCache", () => {
     });
     expect(deps.download).not.toHaveBeenCalled();
     expect(deps.writeFile).not.toHaveBeenCalled();
+    expect(deps.readFile).toHaveBeenCalledTimes(2);
+    expect(deps.readFile).toHaveBeenNthCalledWith(1, "assets/audio/piano-demo-v2/tone-40.wav");
+    expect(deps.readFile).toHaveBeenNthCalledWith(2, "assets/audio/piano-demo-v2/tone-40.wav");
   });
 
   it("rejects corrupt bundled bytes without network fallback", async () => {

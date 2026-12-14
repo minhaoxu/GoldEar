@@ -37,6 +37,65 @@ export function applyGainToPcm16(samples, gain) {
     Math.max(-32768, Math.min(32767, Math.round(sample * gain))));
 }
 
+export function applyGainWithLookaheadPeakLimiterToPcm16(
+  samples,
+  gain,
+  sampleRate,
+  peakCeilingDbfs,
+  options = {},
+) {
+  const lookAheadSeconds = options.lookAheadSeconds ?? 0.005;
+  const releaseSeconds = options.releaseSeconds ?? 0.05;
+  if (!Number.isFinite(gain) || gain < 0) throw new Error("audio-gain-invalid");
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new Error("audio-sample-rate-invalid");
+  if (!Number.isFinite(peakCeilingDbfs) || peakCeilingDbfs > 0) {
+    throw new Error("audio-peak-ceiling-invalid");
+  }
+  if (!Number.isFinite(lookAheadSeconds) || lookAheadSeconds < 0
+    || !Number.isFinite(releaseSeconds) || releaseSeconds <= 0) {
+    throw new Error("audio-limiter-timing-invalid");
+  }
+
+  const ceiling = Math.min(32767, Math.floor(32768 * 10 ** (peakCeilingDbfs / 20)));
+  const scaled = Float64Array.from(samples, (sample) => sample * gain);
+  const requiredGain = Float64Array.from(scaled, (sample) => {
+    const magnitude = Math.abs(sample);
+    return magnitude <= ceiling || magnitude === 0 ? 1 : ceiling / magnitude;
+  });
+  const lookAheadFrames = Math.round(lookAheadSeconds * sampleRate);
+  const futureMinimum = new Float64Array(samples.length);
+  const queue = new Int32Array(samples.length);
+  let queueStart = 0;
+  let queueEnd = 0;
+
+  function addToMinimumQueue(index) {
+    while (queueEnd > queueStart && requiredGain[queue[queueEnd - 1]] >= requiredGain[index]) {
+      queueEnd -= 1;
+    }
+    queue[queueEnd] = index;
+    queueEnd += 1;
+  }
+
+  for (let index = 0; index < Math.min(samples.length, lookAheadFrames + 1); index += 1) {
+    addToMinimumQueue(index);
+  }
+  for (let index = 0; index < samples.length; index += 1) {
+    futureMinimum[index] = requiredGain[queue[queueStart]];
+    if (queue[queueStart] === index) queueStart += 1;
+    const next = index + lookAheadFrames + 1;
+    if (next < samples.length) addToMinimumQueue(next);
+  }
+
+  const releaseFrames = Math.max(1, Math.round(releaseSeconds * sampleRate));
+  const releaseStep = 1 / releaseFrames;
+  let envelope = 1;
+  return Int16Array.from(scaled, (sample, index) => {
+    const target = futureMinimum[index];
+    envelope = target < envelope ? target : Math.min(target, envelope + releaseStep);
+    return Math.max(-ceiling, Math.min(ceiling, Math.round(sample * envelope)));
+  });
+}
+
 export function estimateFundamentalHz(samples, sampleRate, options = {}) {
   const start = clampFrame(options.startFrame ?? 0, samples.length);
   const end = clampFrame(options.endFrame ?? samples.length, samples.length);

@@ -14,14 +14,14 @@
 - Treat `62dfa0e55297de80dd21b72ebd653997f8283e33` as the approved pre-v2 implementation head.
 - Keep exactly seven independent roots at MIDI `48, 54, 60, 66, 72, 78, 84`; playable range remains 48–84 and max shift remains ±3 semitones.
 - V2 output is exactly 1.500 seconds, 66,150 frames, mono, 44.1 kHz, 16-bit signed PCM WAV.
-- Downmix is exactly `round((left + right) / 2)` with int16 clamping; normalize the 0.200–1.200 second stable window to -20 dBFS with a -1 dBFS peak ceiling; no resampling, lossy encoding, or sprite packing.
+- Downmix is exactly `round((left + right) / 2)` with int16 clamping; normalize the 0.200–1.200 second stable window to -20 dBFS, then apply a deterministic 5 ms look-ahead / 50 ms linear-release limiter with a full-file -1 dBFS ceiling; no resampling, lossy encoding, or sprite packing.
 - Canonical assets are the only tracked v2 binary copies. Generated PWA and WeChat copies are ignored and byte-identical.
 - Normal builds never read `/Users/simon/playground/GoldEar/resource/`; conversion authoring may read approved v1 bytes only from explicit source paths.
 - Delete the seven tracked v1 PWA public files only after canonical v2 and generated-copy verification pass.
 - PWA and WeChat switch to `piano-demo-v2` together; raw v1 training history remains readable.
 - Default WeChat runtime must not require HTTPS, `wx.downloadFile`, a legal download domain, or online warm-up.
 - Final canonical audio total must be below 950,000 bytes; final WeChat main package must be below 1,250,000 bytes.
-- Raw root pitch must be within ±10 cents; manifest tuning correction must leave every target MIDI 48–84 within 0.5 cents; stable RMS must be -20 dBFS ±0.25 dB and peak ≤ -1 dBFS.
+- Raw root pitch must be within ±10 cents; manifest tuning correction must leave every target MIDI 48–84 within 0.5 cents; stable RMS must be -20 dBFS ±0.25 dB, full-file peak ≤ -1 dBFS, and saturated sample count must be zero.
 - Do not deploy PWA, upload a Mini Program, merge, push, or alter `master`.
 - Keep audio-quality/device acceptance PENDING without real listening evidence.
 - Every behavior change follows RED, observed failure, GREEN, focused verification, relevant full verification, and commit.
@@ -46,7 +46,7 @@
 
 **Interfaces:**
 - Consumes: seven approved v1 stereo PCM files and their locked SHA-256 values.
-- Produces: `readPcm16Wav(bytes)`, `convertStereoPcm16ToMonoWav(bytes, frameCount)`, `estimateFundamentalHz(samples, sampleRate)`, deterministic normalization metrics, and seven canonical deterministic v2 files.
+- Produces: `readPcm16Wav(bytes)`, `convertStereoPcm16ToMonoWav(bytes, frameCount)`, `estimateFundamentalHz(samples, sampleRate)`, deterministic normalization/limiter metrics, and seven canonical deterministic v2 files.
 
 - [x] **Step 1: Write the failing PCM conversion test**
 
@@ -67,11 +67,11 @@ Expected: FAIL because `scripts/lib/wav-pcm.mjs` does not exist.
 
 - [x] **Step 3: Implement strict WAV parsing and conversion**
 
-Implement RIFF/WAVE chunk scanning rather than assuming the data chunk always begins at byte 44. Accept only PCM format 1, stereo, 44.1 kHz, 16-bit source. Add deterministic RMS/peak measurement, gain application and YIN/CMND pitch estimation; write a standard mono PCM header and exactly `frameCount` samples.
+Implement RIFF/WAVE chunk scanning rather than assuming the data chunk always begins at byte 44. Accept only PCM format 1, stereo, 44.1 kHz, 16-bit source. Add deterministic RMS/peak measurement, gain application, look-ahead peak limiting and YIN/CMND pitch estimation; write a standard mono PCM header and exactly `frameCount` samples.
 
 - [x] **Step 4: Implement the v1-to-v2 authoring script**
 
-The script accepts `--source-dir` and `--output-dir`, verifies the seven v1 hashes, converts exactly 66,150 frames, normalizes to the locked RMS/peak targets, measures root `tuningCents`, writes the seven exact filenames, and logs source/v2 hashes, format, frequency, cents, RMS, peak and gain.
+The script accepts `--source-dir` and `--output-dir`, verifies the seven v1 hashes, converts exactly 66,150 frames, normalizes the stable window, applies the locked full-file limiter, measures root `tuningCents`, writes the seven exact filenames, and logs source/v2 hashes, format, frequency, cents, RMS, full-file peak, gain and saturated sample count.
 
 - [x] **Step 5: Generate canonical assets and write asset assertions**
 

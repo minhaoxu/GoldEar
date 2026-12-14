@@ -52,7 +52,7 @@
 | A002 | 每个文件裁剪为 1.500 秒 | 覆盖最长事件、release 和 +3 半音移调所需源数据 |
 | A003 | 保持 44.1 kHz、16-bit PCM WAV | 不引入 MP3/AAC 解码差异、编码延迟或有损伪影 |
 | A004 | 双声道以 `(L + R) / 2` 算术平均转单声道，四舍五入并夹紧到 int16 | 标准、确定、可由 Node 内置能力重复生成；声道改变由人工听感 Gate 管理 |
-| A005 | 对 0.200–1.200 秒稳定段做确定性 RMS 归一到 -20 dBFS，并以 -1 dBFS peak ceiling 限制增益 | 原始根音稳定段响度差超过 16 dB；归一后避免响度成为八度/根音答案线索 |
+| A005 | 对 0.200–1.200 秒稳定段做确定性 RMS 归一到 -20 dBFS；随后用 5 ms look-ahead、50 ms 线性 release 的离线 limiter 把全文件限制在 -1 dBFS | 单一线性增益无法同时满足稳定段响度与 attack 峰值；look-ahead limiter 只约束瞬态，避免 int16 饱和并保持稳定段响度 |
 | A006 | 不合并 audio sprite | PCM 合并只节省不到 1 KiB header；会增加 segment offset、整体解码和单点失败复杂度 |
 | A007 | 不使用有损编码 | 裁剪+mono 已达到约 0.88 MiB，无需用听感风险换取额外几百 KiB |
 | A008 | canonical assets 存放在 `packages/audio-assets/piano-demo-v2/` | 单一提交源；PWA public 与微信 package 文件由构建脚本生成，避免提交两份二进制 |
@@ -62,6 +62,7 @@
 | A012 | PWA 与微信同时切换 v2 | 保持双端音频字节、manifest、fingerprint 和验收一致 |
 | A013 | manifest 为每根音记录 `tuningCents`，engine 使用 `2 ** ((shift * 100 - tuningCents) / 1200)` | 原始根音实测偏高约 +2.31 至 +7.81 cents；整数半音移调本身不能消除源采样调音误差 |
 | A014 | 自动 DSP 证明频点、peak 和 RMS；真机 Gate 证明主观音色、瞬态与 mono 听感 | 数学频率准确可以量化，听感正常不能由公式或单一指标替代 |
+| A015 | limiter 输出必须全文件 peak ≤ -1 dBFS 且饱和样本数为 0 | 初版只测稳定窗，导致 `tone-58` 52 个、`tone-64` 3,323 个饱和样本；全文件门槛防止确定性失真回归 |
 
 ## 4. 大小预算
 
@@ -81,7 +82,7 @@
 - 每个根音原始稳定段必须在目标 MIDI ±10 cents 内；
 - manifest 校正后 48–84 每个目标频率残差必须 ≤0.5 cents；
 - v2 稳定段 RMS 为 -20 dBFS ±0.25 dB，跨根音差 ≤0.5 dB；
-- v2 peak 必须 ≤ -1 dBFS。
+- v2 全文件 peak 必须 ≤ -1 dBFS，`-32768`/`32767` 饱和样本数必须为 0。
 
 ## 5. 目录与构建
 
@@ -121,7 +122,8 @@ apps/wechat-mini/miniprogram/assets/audio/piano-demo-v2/ generated, ignored
 - 验证 v1 的七个已知 SHA-256；
 - 只读取前 66,150 frames；
 - 每帧输出 `round((left + right) / 2)`，夹紧为 int16；
-- 用 0.200–1.200 秒窗口估计 RMS 和 peak，应用目标 -20 dBFS 且 peak 不超过 -1 dBFS 的单一线性增益；
+- 用 0.200–1.200 秒窗口估计 RMS，应用目标 -20 dBFS 的线性增益；
+- 在量化回 int16 前应用 5 ms look-ahead、50 ms 线性 release 的离线 limiter，并以全文件 -1 dBFS ceiling 约束输出；
 - 用确定性 YIN/CMND 稳定段估计根音基频并计算 `tuningCents`；
 - 写标准 44-byte PCM WAV header；
 - 输出到明确的临时或 canonical 目录；
@@ -171,7 +173,7 @@ PWA 从生成的 `/audio/piano-demo-v2/*.wav` 加载。Service Worker 与 browse
 - canonical 总字节 < 950,000；
 - manifest 七个 hash 与 canonical bytes 相同；
 - 七根音 raw pitch 偏差在 ±10 cents，校正后的 48–84 目标矩阵残差 ≤0.5 cents；
-- 稳定段 RMS/peak 满足本设计阈值；
+- 稳定段 RMS、全文件 peak 和零饱和样本满足本设计阈值；
 - prepare 后 PWA/微信生成副本逐字节相同；
 - PWA sample selection、audio engine、344 基线行为继续通过；
 - 微信 bundled cache 在无 network dependency 时读取、hash 校验和 decode；
@@ -187,7 +189,7 @@ PWA 从生成的 `/audio/piano-demo-v2/*.wav` 加载。Service Worker 与 browse
 2. 1 秒播放无提前截断；
 3. +3/-3 半音移调无尾部断裂；
 4. 旋律音程与和声音程可清晰辨认；
-5. mono 没有明显相位抵消、空洞或异常响度；
+5. mono 没有明显相位抵消、空洞、limiter pumping、attack 变钝或异常响度；
 6. 两种训练完整 10 题并保存趋势。
 
 没有真机听感证据时，音质 Gate 保持 PENDING；自动化只能证明格式、字节、范围和行为契约。

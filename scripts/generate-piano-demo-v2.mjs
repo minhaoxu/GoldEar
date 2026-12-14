@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import {
-  applyGainToPcm16,
+  applyGainWithLookaheadPeakLimiterToPcm16,
   estimateFundamentalHz,
   measurePcm16,
   normalizationGain,
@@ -20,6 +20,8 @@ const ANALYSIS_START = Math.round(0.2 * SAMPLE_RATE);
 const ANALYSIS_END = Math.round(1.2 * SAMPLE_RATE);
 const TARGET_RMS_DBFS = -20;
 const PEAK_CEILING_DBFS = -1;
+const LIMITER_LOOK_AHEAD_SECONDS = 0.005;
+const LIMITER_RELEASE_SECONDS = 0.05;
 
 const assets = [
   { rootMidi: 48, name: "tone-28.wav", v1Sha256: "2860ed35618ee617fe8be838bc7057199a93853784bcabb02ef305fbcfdb9538" },
@@ -60,10 +62,23 @@ for (const asset of assets) {
   const rawInfo = readPcm16Wav(downmixed);
   const rawMeasurement = measurePcm16(rawInfo.samples, ANALYSIS_START, ANALYSIS_END);
   const gain = normalizationGain(rawMeasurement, TARGET_RMS_DBFS, PEAK_CEILING_DBFS);
-  const normalizedSamples = applyGainToPcm16(rawInfo.samples, gain);
+  const normalizedSamples = applyGainWithLookaheadPeakLimiterToPcm16(
+    rawInfo.samples,
+    gain,
+    SAMPLE_RATE,
+    PEAK_CEILING_DBFS,
+    {
+      lookAheadSeconds: LIMITER_LOOK_AHEAD_SECONDS,
+      releaseSeconds: LIMITER_RELEASE_SECONDS,
+    },
+  );
   const output = writeMonoPcm16Wav(normalizedSamples, SAMPLE_RATE);
   const outputInfo = readPcm16Wav(output);
   const measurement = measurePcm16(outputInfo.samples, ANALYSIS_START, ANALYSIS_END);
+  const fullFileMeasurement = measurePcm16(outputInfo.samples);
+  const saturatedSampleCount = Array.from(outputInfo.samples).filter(
+    (sample) => sample === -32768 || sample === 32767,
+  ).length;
   const frequency = estimateFundamentalHz(outputInfo.samples, SAMPLE_RATE, {
     startFrame: ANALYSIS_START,
     endFrame: ANALYSIS_END,
@@ -76,8 +91,11 @@ for (const asset of assets) {
   if (Math.abs(measurement.rmsDbfs - TARGET_RMS_DBFS) > 0.25) {
     throw new Error(`root-rms-out-of-range:${asset.name}:${measurement.rmsDbfs}`);
   }
-  if (measurement.peakDbfs > PEAK_CEILING_DBFS + 0.01) {
-    throw new Error(`root-peak-out-of-range:${asset.name}:${measurement.peakDbfs}`);
+  if (fullFileMeasurement.peakDbfs > PEAK_CEILING_DBFS) {
+    throw new Error(`root-peak-out-of-range:${asset.name}:${fullFileMeasurement.peakDbfs}`);
+  }
+  if (saturatedSampleCount !== 0) {
+    throw new Error(`root-saturated-samples:${asset.name}:${saturatedSampleCount}`);
   }
   const outputPath = resolve(outputDir, asset.name);
   await writeFile(outputPath, output);
@@ -97,7 +115,10 @@ for (const asset of assets) {
     frequencyHz: Number(frequency.toFixed(6)),
     tuningCents: Number(tuningCents.toFixed(6)),
     rmsDbfs: Number(measurement.rmsDbfs.toFixed(6)),
-    peakDbfs: Number(measurement.peakDbfs.toFixed(6)),
+    peakDbfs: Number(fullFileMeasurement.peakDbfs.toFixed(6)),
     gain: Number(gain.toFixed(9)),
+    limiterLookAheadSeconds: LIMITER_LOOK_AHEAD_SECONDS,
+    limiterReleaseSeconds: LIMITER_RELEASE_SECONDS,
+    saturatedSampleCount,
   }));
 }
