@@ -1,12 +1,12 @@
-import { validateScaleDegreeConfig, type ScaleDegreeConfig } from "../features/scale-degree/model";
+import { validateScaleDegreeConfig, type ScaleDegreeConfig } from "@goldear/core";
 import {
   INTERVAL_IDS,
   validateIntervalConfig,
   type IntervalConfig,
   type IntervalForm,
-} from "../features/interval/model";
-import type { QuestionCount } from "../session/types";
-import type { ExerciseKind } from "../session/types";
+} from "@goldear/core";
+import type { QuestionCount } from "@goldear/core";
+import type { ExerciseKind } from "@goldear/core";
 
 type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
 const key = (kind: ExerciseKind) => `golden-ear:last-config:${kind}`;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AudioPlanV1 } from "./types";
+import type { AudioPlanV1 } from "@goldear/core";
 import { AudioEngine } from "./audio-engine";
 import { PIANO_DEMO_MANIFEST, createSampleLoader, createSampleProvider } from "./sample-loader";
 

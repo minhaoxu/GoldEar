@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { SampleManifestV1 } from "./types";
+import type { SampleManifestV1 } from "@goldear/core";
 import { PIANO_DEMO_MANIFEST, createSampleLoader, createSampleProvider, selectSample } from "./sample-loader";
 
 function responseWithArrayBuffer(bytes: Uint8Array): Pick<Response, "arrayBuffer"> {

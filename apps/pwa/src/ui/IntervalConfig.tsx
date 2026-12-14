@@ -7,7 +7,7 @@ import {
   type IntervalConfig as Config,
   type IntervalForm,
   type IntervalId,
-} from "../features/interval/model";
+} from "@goldear/core";
 
 const notes = Array.from({ length: 37 }, (_, i) => i + 48);
 const PITCH_NAMES = ["C", "C♯/D♭", "D", "D♯/E♭", "E", "F", "F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B"];

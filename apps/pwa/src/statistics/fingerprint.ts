@@ -1,7 +1,7 @@
-import type { MajorDegree, MidiRange, PitchClass } from "../domain/music";
-import type { IntervalConfig, IntervalForm, IntervalId } from "../features/interval/model";
-import type { HintKind } from "../features/scale-degree/model";
-import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "../session/types";
+import type { MajorDegree, MidiRange, PitchClass } from "@goldear/core";
+import type { IntervalConfig, IntervalForm, IntervalId } from "@goldear/core";
+import type { HintKind } from "@goldear/core";
+import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "@goldear/core";
 
 const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   1: 0,

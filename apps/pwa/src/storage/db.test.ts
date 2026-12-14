@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ConfigFingerprintPayloadV1, SessionV1, AttemptV1, QuestionV1 } from "../session/types";
+import type { ConfigFingerprintPayloadV1, SessionV1, AttemptV1, QuestionV1 } from "@goldear/core";
 
 import { PersistenceError, SessionNotFoundError, openGoldenEarDb } from "./db";
 

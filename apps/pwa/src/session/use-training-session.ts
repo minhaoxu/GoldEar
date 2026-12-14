@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { AudioPlanV1 } from "../audio/types";
+import type { AudioPlanV1 } from "@goldear/core";
 import type { AudioEngine } from "../audio/audio-engine";
-import type { TrainingExercise } from "./exercise";
+import type { TrainingExercise } from "@goldear/core";
 import type { GoldenEarDb } from "../storage/db";
-import { createTrainingState, trainingReducer, type TrainingAction } from "./reducer";
-import type { QuestionV1, SessionV1 } from "./types";
+import { createTrainingState, trainingReducer, type TrainingAction } from "@goldear/core";
+import type { QuestionV1, SessionV1 } from "@goldear/core";
 
 type Deps = { audio: AudioEngine; db: GoldenEarDb; exercise: TrainingExercise; now: () => number; session: SessionV1; questionCount: NonNullable<SessionV1["questionCount"]> };
 function combinedPlan(question: QuestionV1): AudioPlanV1 { return { ...question.promptPlan, events: [...(question.cuePlan?.events ?? []), ...question.promptPlan.events] }; }

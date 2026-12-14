@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import type { AudioPlanV1 } from "../audio/types";
+import type { AudioPlanV1 } from "@goldear/core";
 import { createE2EAppDeps, type GoldenEarE2EBridge } from "./e2e-bridge";
 import {
   sessionData,

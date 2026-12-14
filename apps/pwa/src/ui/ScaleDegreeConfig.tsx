@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { MajorDegree, PitchClass } from "../domain/music";
-import { validateScaleDegreeConfig, type ScaleDegreeConfig as Config } from "../features/scale-degree/model";
+import type { MajorDegree, PitchClass } from "@goldear/core";
+import { validateScaleDegreeConfig, type ScaleDegreeConfig as Config } from "@goldear/core";
 export const PITCH_NAMES = ["C", "C♯/D♭", "D", "D♯/E♭", "E", "F", "F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B"];
 const notes = Array.from({ length: 37 }, (_, i) => i + 48);
 export function ScaleDegreeConfig({ initialConfig, onStart, busy = false }: { initialConfig: Config; onStart: (config: Config) => void; busy?: boolean }) {

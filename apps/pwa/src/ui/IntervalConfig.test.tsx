@@ -7,7 +7,7 @@ import {
   INTERVAL_IDS,
   INTERVAL_LABELS,
   type IntervalConfig as IntervalConfigModel,
-} from "../features/interval/model";
+} from "@goldear/core";
 
 afterEach(cleanup);
 

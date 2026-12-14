@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import type { ExerciseKind } from "../session/types";
-import type { TrainingTypeStats } from "../statistics/recent-training";
+import type { ExerciseKind } from "@goldear/core";
+import type { TrainingTypeStats } from "@goldear/core";
 
 export type StatisticsScreenProps = Readonly<{
   statsByKind: Readonly<Record<ExerciseKind, TrainingTypeStats>> | null;

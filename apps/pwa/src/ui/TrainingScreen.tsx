@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { FeedbackPlanV1 } from "../audio/types";
-import type { TrainingExercise } from "../session/exercise";
+import type { FeedbackPlanV1 } from "@goldear/core";
+import type { TrainingExercise } from "@goldear/core";
 import type { useTrainingSession } from "../session/use-training-session";
 
 const labels: Record<FeedbackPlanV1["kind"], string> = {

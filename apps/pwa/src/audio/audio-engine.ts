@@ -1,4 +1,4 @@
-import type { AudioPlanV1 } from "./types";
+import type { AudioPlanV1 } from "@goldear/core";
 
 export type PlaybackResult = "completed" | "cancelled";
 export type ObservableAudioState = "running" | "suspended" | "interrupted" | "closed";

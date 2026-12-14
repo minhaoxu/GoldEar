@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { MajorDegree } from "../domain/music";
-import type { IntervalForm, IntervalId } from "../features/interval/model";
+import type { MajorDegree } from "@goldear/core";
+import type { IntervalForm, IntervalId } from "@goldear/core";
 
 import { fingerprintConfig, normalizeFingerprintPayload } from "./fingerprint";
 

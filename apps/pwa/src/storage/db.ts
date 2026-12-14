@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from "idb";
 
-import type { AttemptV1, ExerciseKind, SessionV1 } from "../session/types";
+import type { AttemptV1, ExerciseKind, SessionV1 } from "@goldear/core";
 
 type GoldenEarStores = "sessions" | "attempts";
 type PersistenceStore = GoldenEarStores | "sessions+attempts";

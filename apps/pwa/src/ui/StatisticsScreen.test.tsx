@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ExerciseKind } from "../session/types";
+import type { ExerciseKind } from "@goldear/core";
 import type { StatisticsScreenProps } from "./StatisticsScreen";
 import { StatisticsScreen } from "./StatisticsScreen";
 import { afterEach, expect, it, vi } from "vitest";

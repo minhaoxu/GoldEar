@@ -1,7 +1,7 @@
 import {render,screen,cleanup,act} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {afterEach,expect,it,vi} from "vitest";
-import {createIntervalExercise} from "../features/interval/exercise";
+import {createIntervalExercise} from "@goldear/core";
 import {TrainingScreen} from "./TrainingScreen";
 import {controlledSession, controlledIntervalSession, validIntervalConfig, scaleDegreeExerciseFixture} from "../test/ui-fixtures";
 afterEach(cleanup);

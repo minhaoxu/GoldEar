@@ -1,4 +1,4 @@
-import type { ResolvedSampleV1, SampleManifestV1 } from "./types";
+import type { ResolvedSampleV1, SampleManifestV1 } from "@goldear/core";
 
 export const PIANO_DEMO_MANIFEST: SampleManifestV1 = {
   schemaVersion: 1,

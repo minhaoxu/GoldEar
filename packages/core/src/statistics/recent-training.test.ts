@@ -1,9 +1,49 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttemptV1, ExerciseKind, SessionV1 } from "../session/types";
-import { question, sessionData } from "../test/ui-fixtures";
+import type { AttemptV1, ExerciseKind, QuestionV1, SessionV1 } from "../session/types";
 
 import { buildTrainingTypeStats } from "./recent-training";
+
+const normalizedConfig: SessionV1["normalizedConfig"] = {
+  version: 1,
+  exerciseKind: "scale-degree",
+  candidateSet: ["1", "2", "3", "4", "5", "6", "7"],
+  tonicPitchClass: 0,
+  hintKind: "tonic",
+  intervalForms: [],
+  questionRange: { minMidi: 48, maxMidi: 84 },
+  instrumentId: "piano",
+  assetVersion: "piano-demo-v1",
+  generatorVersion: "scale-degree-v1",
+  scoringVersion: "scoring-v1",
+};
+
+const sessionData: SessionV1 = {
+  schemaVersion: 1,
+  id: "s",
+  exerciseKind: "scale-degree",
+  normalizedConfig,
+  configFingerprint: "hash",
+  startedAt: 1,
+  endedAt: null,
+};
+
+const question: QuestionV1 = {
+  schemaVersion: 1,
+  id: "q",
+  exerciseKind: "scale-degree",
+  generatorVersion: "scale-degree-v1",
+  configFingerprintPayload: normalizedConfig,
+  cuePlan: null,
+  promptPlan: {
+    version: 1,
+    instrumentId: "piano",
+    assetVersion: "piano-demo-v1",
+    events: [],
+  },
+  correctAnswer: "1",
+  musicMetadata: {},
+};
 
 function completedSession(overrides: Partial<SessionV1> = {}): SessionV1 {
   return {

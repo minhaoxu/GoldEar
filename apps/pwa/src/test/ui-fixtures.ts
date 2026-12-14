@@ -1,10 +1,10 @@
 import { vi, type Mock } from "vitest";
-import type { FeedbackPlanV1 } from "../audio/types";
-import { INTERVAL_LABELS, type IntervalConfig } from "../features/interval/model";
-import type { ScaleDegreeConfig } from "../features/scale-degree/model";
-import type { TrainingExercise } from "../session/exercise";
-import { createTrainingState, trainingReducer, type TrainingState } from "../session/reducer";
-import type { AttemptV1, SessionV1, QuestionV1 } from "../session/types";
+import type { FeedbackPlanV1 } from "@goldear/core";
+import { INTERVAL_LABELS, type IntervalConfig } from "@goldear/core";
+import type { ScaleDegreeConfig } from "@goldear/core";
+import type { TrainingExercise } from "@goldear/core";
+import { createTrainingState, trainingReducer, type TrainingState } from "@goldear/core";
+import type { AttemptV1, SessionV1, QuestionV1 } from "@goldear/core";
 import { normalizeFingerprintPayload } from "../statistics/fingerprint";
 export const validConfig: ScaleDegreeConfig = { tonicPitchClass: 0, candidateSet: [1,2,3,4,5,6,7], hintKind: "tonic", questionRange: {minMidi:48,maxMidi:84}, instrumentId:"piano", assetVersion:"piano-demo-v1", questionCount:10 };
 export const sessionData: SessionV1 = { schemaVersion:1,id:"s",exerciseKind:"scale-degree",normalizedConfig:normalizeFingerprintPayload({...validConfig,exerciseKind:"scale-degree",generatorVersion:"scale-degree-v1",scoringVersion:"scoring-v1"}),configFingerprint:"hash",startedAt:1,endedAt:null };

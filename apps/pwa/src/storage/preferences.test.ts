@@ -1,7 +1,7 @@
 import {expect,it,beforeEach} from "vitest";
 import {loadLastConfig,saveLastConfig} from "./preferences";
 import {validConfig} from "../test/ui-fixtures";
-import type { IntervalConfig } from "../features/interval/model";
+import type { IntervalConfig } from "@goldear/core";
 beforeEach(()=>localStorage.clear());
 const validIntervalConfig: IntervalConfig = { candidateSet:["P1","m3","P5"], forms:["melodicAscending","harmonic"], questionRange:{minMidi:48,maxMidi:84}, instrumentId:"piano", assetVersion:"piano-demo-v1", questionCount:20 };
 it("loads the last valid config on the next visit",()=>{saveLastConfig(localStorage,"scale-degree",validConfig);expect(loadLastConfig(localStorage,"scale-degree")).toEqual(validConfig);});

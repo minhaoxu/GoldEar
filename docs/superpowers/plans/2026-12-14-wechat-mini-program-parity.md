@@ -211,14 +211,16 @@ git commit -m "refactor: organize GoldEar workspaces"
 - Consumes: existing domain and feature functions without behavior changes.
 - Produces: a single `@goldear/core` public API for both apps.
 
-- [ ] **Step 1: Add an import-boundary test**
+- [x] **Step 1: Add an import-boundary test**
 
 Create `packages/parity-tests/src/core-boundary.test.ts`:
 
 ```ts
-import { readFile, readdir } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+
+const coreRoot = resolve(process.cwd(), "../core/src");
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -229,8 +231,20 @@ async function sourceFiles(directory: string): Promise<string[]> {
 }
 
 describe("core boundary", () => {
+  it("contains the required shared modules", async () => {
+    const required = [
+      "audio/types.ts",
+      "domain/music.ts",
+      "features/interval/exercise.ts",
+      "features/scale-degree/exercise.ts",
+      "session/reducer.ts",
+      "statistics/recent-training.ts",
+    ];
+    await expect(Promise.all(required.map((path) => access(resolve(coreRoot, path))))).resolves.toBeDefined();
+  });
+
   it("has no browser, React, idb, or WeChat runtime imports", async () => {
-    const files = await sourceFiles(resolve(process.cwd(), "packages/core/src"));
+    const files = await sourceFiles(coreRoot);
     const content = (await Promise.all(files.map((file) => readFile(file, "utf8")))).join("\n");
     expect(content).not.toMatch(/from ["'](?:react|react-dom|idb)["']/);
     expect(content).not.toMatch(/\b(?:window|document|navigator|indexedDB|wx)\b/);
@@ -238,21 +252,21 @@ describe("core boundary", () => {
 });
 ```
 
-- [ ] **Step 2: Run RED before extraction**
+- [x] **Step 2: Run RED before extraction**
 
-Run: `npx vitest run packages/parity-tests/src/core-boundary.test.ts`
+Run: `npm run test:parity -- --run src/core-boundary.test.ts`
 
 Expected: FAIL because the required core sources have not been moved and exported.
 
-- [ ] **Step 3: Move the exact files and export the public API**
+- [x] **Step 3: Move the exact files and export the public API**
 
 Use the Move list above. `packages/core/src/index.ts` must explicitly export the used names from every submodule, including `AudioPlanV1`, `FeedbackPlanV1`, music types, both exercise factories, both config validators, `TrainingExercise`, session types, `trainingReducer`, `buildTrainingTypeStats`, and their associated types. Do not use wildcard export paths in the implementation plan or commit command.
 
-- [ ] **Step 4: Replace PWA relative imports with `@goldear/core`**
+- [x] **Step 4: Replace PWA relative imports with `@goldear/core`**
 
 Update all PWA sources and tests so platform files depend only on the public package. Configure workspace TypeScript paths and Vite resolution to load `packages/core/src/index.ts`. No wrapper copies remain under `apps/pwa/src/domain` or `apps/pwa/src/features`.
 
-- [ ] **Step 5: Verify core and PWA GREEN**
+- [x] **Step 5: Verify core and PWA GREEN**
 
 Run:
 
@@ -263,9 +277,9 @@ npm run check:pwa
 npm run e2e
 ```
 
-Expected: core boundary PASS; all moved unit tests pass; PWA remains 344 tests and 13 passed / 1 skipped E2E.
+Expected: core boundary PASS; core has 12 files / 101 tests, PWA has 18 files / 243 tests, the combined total remains 30 files / 344 tests, and E2E remains 13 passed / 1 skipped.
 
-- [ ] **Step 6: Commit the shared core**
+- [x] **Step 6: Commit the shared core**
 
 ```bash
 git add packages/core packages/parity-tests/src/core-boundary.test.ts apps/pwa/src apps/pwa/tsconfig.app.json apps/pwa/vite.config.ts package.json package-lock.json tsconfig.json

@@ -1,6 +1,6 @@
 import type { AudioEngine, PlaybackResult } from "../audio/audio-engine";
-import type { AudioPlanV1 } from "../audio/types";
-import type { AttemptV1, SessionV1 } from "../session/types";
+import type { AudioPlanV1 } from "@goldear/core";
+import type { AttemptV1, SessionV1 } from "@goldear/core";
 import type { GoldenEarDb } from "../storage/db";
 import { DEFAULT_GOLDEN_EAR_DB_NAME, openGoldenEarDb } from "../storage/db";
 
