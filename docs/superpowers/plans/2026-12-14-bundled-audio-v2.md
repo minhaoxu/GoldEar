@@ -14,13 +14,14 @@
 - Treat `62dfa0e55297de80dd21b72ebd653997f8283e33` as the approved pre-v2 implementation head.
 - Keep exactly seven independent roots at MIDI `48, 54, 60, 66, 72, 78, 84`; playable range remains 48–84 and max shift remains ±3 semitones.
 - V2 output is exactly 1.500 seconds, 66,150 frames, mono, 44.1 kHz, 16-bit signed PCM WAV.
-- Downmix is exactly `round((left + right) / 2)` with int16 clamping; no resampling, peak normalization, lossy encoding, or sprite packing.
+- Downmix is exactly `round((left + right) / 2)` with int16 clamping; normalize the 0.200–1.200 second stable window to -20 dBFS with a -1 dBFS peak ceiling; no resampling, lossy encoding, or sprite packing.
 - Canonical assets are the only tracked v2 binary copies. Generated PWA and WeChat copies are ignored and byte-identical.
 - Normal builds never read `/Users/simon/playground/GoldEar/resource/`; conversion authoring may read approved v1 bytes only from explicit source paths.
 - Delete the seven tracked v1 PWA public files only after canonical v2 and generated-copy verification pass.
 - PWA and WeChat switch to `piano-demo-v2` together; raw v1 training history remains readable.
 - Default WeChat runtime must not require HTTPS, `wx.downloadFile`, a legal download domain, or online warm-up.
 - Final canonical audio total must be below 950,000 bytes; final WeChat main package must be below 1,250,000 bytes.
+- Raw root pitch must be within ±10 cents; manifest tuning correction must leave every target MIDI 48–84 within 0.5 cents; stable RMS must be -20 dBFS ±0.25 dB and peak ≤ -1 dBFS.
 - Do not deploy PWA, upload a Mini Program, merge, push, or alter `master`.
 - Keep audio-quality/device acceptance PENDING without real listening evidence.
 - Every behavior change follows RED, observed failure, GREEN, focused verification, relevant full verification, and commit.
@@ -31,6 +32,7 @@
 
 **Files:**
 - Create: `scripts/lib/wav-pcm.mjs`
+- Create: `scripts/lib/audio-analysis.mjs`
 - Create: `scripts/generate-piano-demo-v2.mjs`
 - Create: `packages/parity-tests/src/wav-pcm.test.ts`
 - Create: `packages/parity-tests/src/bundled-audio-v2.test.ts`
@@ -44,11 +46,11 @@
 
 **Interfaces:**
 - Consumes: seven approved v1 stereo PCM files and their locked SHA-256 values.
-- Produces: `readPcm16Wav(bytes)`, `convertStereoPcm16ToMonoWav(bytes, frameCount)`, and seven canonical deterministic v2 files.
+- Produces: `readPcm16Wav(bytes)`, `convertStereoPcm16ToMonoWav(bytes, frameCount)`, `estimateFundamentalHz(samples, sampleRate)`, deterministic normalization metrics, and seven canonical deterministic v2 files.
 
-- [ ] **Step 1: Write the failing PCM conversion test**
+- [x] **Step 1: Write the failing PCM conversion test**
 
-`packages/parity-tests/src/wav-pcm.test.ts` constructs a minimal stereo 16-bit WAV in memory, imports the missing conversion functions, and asserts mono header fields, exact frame count, arithmetic-average samples, source rejection for wrong format, and no input mutation.
+`packages/parity-tests/src/wav-pcm.test.ts` constructs a minimal stereo 16-bit WAV and fixed sine waves in memory, imports the missing conversion/analysis functions, and asserts mono header fields, arithmetic-average samples, source rejection, no mutation, RMS/peak math, and pitch estimation within 0.5 cents.
 
 ```ts
 const converted = convertStereoPcm16ToMonoWav(source, 3);
@@ -57,21 +59,21 @@ expect(info).toMatchObject({ channels: 1, sampleRate: 44100, bitsPerSample: 16, 
 expect(Array.from(info.samples)).toEqual([1500, -1500, 0]);
 ```
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npm run test --workspace @goldear/parity-tests -- src/wav-pcm.test.ts`
 
 Expected: FAIL because `scripts/lib/wav-pcm.mjs` does not exist.
 
-- [ ] **Step 3: Implement strict WAV parsing and conversion**
+- [x] **Step 3: Implement strict WAV parsing and conversion**
 
-Implement RIFF/WAVE chunk scanning rather than assuming the data chunk always begins at byte 44. Accept only PCM format 1, stereo, 44.1 kHz, 16-bit source. Write a standard mono PCM header and exactly `frameCount` samples; throw stable errors for unsupported format, short source, missing fmt, or missing data chunks.
+Implement RIFF/WAVE chunk scanning rather than assuming the data chunk always begins at byte 44. Accept only PCM format 1, stereo, 44.1 kHz, 16-bit source. Add deterministic RMS/peak measurement, gain application and YIN/CMND pitch estimation; write a standard mono PCM header and exactly `frameCount` samples.
 
-- [ ] **Step 4: Implement the v1-to-v2 authoring script**
+- [x] **Step 4: Implement the v1-to-v2 authoring script**
 
-The script accepts `--source-dir` and `--output-dir`, verifies the seven v1 hashes from the existing manifest baseline, converts exactly 66,150 frames, writes the seven exact filenames, rereads every output, and logs root MIDI, source/v2 hashes, bytes, channels, rate, frames, and duration.
+The script accepts `--source-dir` and `--output-dir`, verifies the seven v1 hashes, converts exactly 66,150 frames, normalizes to the locked RMS/peak targets, measures root `tuningCents`, writes the seven exact filenames, and logs source/v2 hashes, format, frequency, cents, RMS, peak and gain.
 
-- [ ] **Step 5: Generate canonical assets and write asset assertions**
+- [x] **Step 5: Generate canonical assets and write asset assertions**
 
 Run the authoring script against `apps/pwa/public/audio/piano-demo`. `bundled-audio-v2.test.ts` checks seven literal files, exact WAV format, 132,344 bytes each, 1.500 seconds, total below 950,000 bytes, and deterministic hashes locked in the test.
 
@@ -82,7 +84,7 @@ npm run test --workspace @goldear/parity-tests -- src/wav-pcm.test.ts src/bundle
 
 Expected: both files pass; seven outputs total 926,408 bytes.
 
-- [ ] **Step 6: Commit canonical asset generation**
+- [x] **Step 6: Commit canonical asset generation**
 
 ```bash
 git add scripts/lib/wav-pcm.mjs scripts/generate-piano-demo-v2.mjs packages/parity-tests/src/wav-pcm.test.ts packages/parity-tests/src/bundled-audio-v2.test.ts packages/audio-assets/piano-demo-v2
@@ -191,7 +193,7 @@ git commit -m "build: prepare shared bundled audio assets"
 
 - [ ] **Step 1: Change manifest tests to the seven generated v2 hashes and paths**
 
-Update exact expectations to `/audio/piano-demo-v2/tone-*.wav`, v2 assetVersion, mono metadata tests, and the locked v2 hashes from Task 1.
+Update exact expectations to `/audio/piano-demo-v2/tone-*.wav`, v2 assetVersion, mono metadata tests, locked v2 hashes and per-root `tuningCents` from Task 1.
 
 - [ ] **Step 2: Run RED**
 
@@ -201,11 +203,11 @@ Expected: FAIL because the manifest is still v1.
 
 - [ ] **Step 3: Generate the v2 manifest from canonical assets**
 
-Update the generator to read `packages/audio-assets/piano-demo-v2`, write v2 paths/version, then run it. Export one shared `PIANO_DEMO_ASSET_VERSION` literal and use it in model defaults where type-safe.
+Update the generator to read `packages/audio-assets/piano-demo-v2`, analyze tuning, and write v2 paths/version/hash/tuningCents. Export one shared `PIANO_DEMO_ASSET_VERSION` literal.
 
 - [ ] **Step 4: Migrate all exact config and test literals**
 
-Use a bounded mechanical rewrite under `apps`, `packages`, and `scripts`, then inspect every diff. Recompute and lock the two parity fingerprint hashes. Update PWA E2E exact paths and Vite `includeAssets`.
+Use a bounded mechanical rewrite under `apps`, `packages`, and `scripts`, then inspect every diff. Update both engines to apply per-root tuning correction, test exact playbackRate, recompute parity fingerprint hashes, and update PWA E2E paths.
 
 - [ ] **Step 5: Delete only the seven tracked v1 public files**
 

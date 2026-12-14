@@ -52,7 +52,7 @@
 | A002 | 每个文件裁剪为 1.500 秒 | 覆盖最长事件、release 和 +3 半音移调所需源数据 |
 | A003 | 保持 44.1 kHz、16-bit PCM WAV | 不引入 MP3/AAC 解码差异、编码延迟或有损伪影 |
 | A004 | 双声道以 `(L + R) / 2` 算术平均转单声道，四舍五入并夹紧到 int16 | 标准、确定、可由 Node 内置能力重复生成；声道改变由人工听感 Gate 管理 |
-| A005 | 不做峰值或响度归一化 | 本轮只优化包体，避免同时改变现有样本间响度关系；engine gain 规则保持不变 |
+| A005 | 对 0.200–1.200 秒稳定段做确定性 RMS 归一到 -20 dBFS，并以 -1 dBFS peak ceiling 限制增益 | 原始根音稳定段响度差超过 16 dB；归一后避免响度成为八度/根音答案线索 |
 | A006 | 不合并 audio sprite | PCM 合并只节省不到 1 KiB header；会增加 segment offset、整体解码和单点失败复杂度 |
 | A007 | 不使用有损编码 | 裁剪+mono 已达到约 0.88 MiB，无需用听感风险换取额外几百 KiB |
 | A008 | canonical assets 存放在 `packages/audio-assets/piano-demo-v2/` | 单一提交源；PWA public 与微信 package 文件由构建脚本生成，避免提交两份二进制 |
@@ -60,6 +60,8 @@
 | A010 | v1 文件从当前树删除，但保留于 Git 历史 | 不继续打包或维护冗余 10.6 MiB；离线 authoring 脚本可从批准源重新生成 v2 |
 | A011 | 微信默认只读包内资源，不再启用远程 fallback | 实现真正首次离线；移除 download 域名 Gate 和网络失败路径 |
 | A012 | PWA 与微信同时切换 v2 | 保持双端音频字节、manifest、fingerprint 和验收一致 |
+| A013 | manifest 为每根音记录 `tuningCents`，engine 使用 `2 ** ((shift * 100 - tuningCents) / 1200)` | 原始根音实测偏高约 +2.31 至 +7.81 cents；整数半音移调本身不能消除源采样调音误差 |
+| A014 | 自动 DSP 证明频点、peak 和 RMS；真机 Gate 证明主观音色、瞬态与 mono 听感 | 数学频率准确可以量化，听感正常不能由公式或单一指标替代 |
 
 ## 4. 大小预算
 
@@ -75,7 +77,11 @@
 
 - 七个 canonical WAV 合计必须小于 950,000 bytes；
 - 微信主包必须小于 1,250,000 bytes，严格低于平台 2 MiB；
-- 每个文件必须恰好 mono / 44.1 kHz / 16-bit PCM / 1.500 秒。
+- 每个文件必须恰好 mono / 44.1 kHz / 16-bit PCM / 1.500 秒；
+- 每个根音原始稳定段必须在目标 MIDI ±10 cents 内；
+- manifest 校正后 48–84 每个目标频率残差必须 ≤0.5 cents；
+- v2 稳定段 RMS 为 -20 dBFS ±0.25 dB，跨根音差 ≤0.5 dB；
+- v2 peak 必须 ≤ -1 dBFS。
 
 ## 5. 目录与构建
 
@@ -115,6 +121,8 @@ apps/wechat-mini/miniprogram/assets/audio/piano-demo-v2/ generated, ignored
 - 验证 v1 的七个已知 SHA-256；
 - 只读取前 66,150 frames；
 - 每帧输出 `round((left + right) / 2)`，夹紧为 int16；
+- 用 0.200–1.200 秒窗口估计 RMS 和 peak，应用目标 -20 dBFS 且 peak 不超过 -1 dBFS 的单一线性增益；
+- 用确定性 YIN/CMND 稳定段估计根音基频并计算 `tuningCents`；
 - 写标准 44-byte PCM WAV header；
 - 输出到明确的临时或 canonical 目录；
 - 打印 v1/v2 hash、声道、采样率、帧数、时长和字节数。
@@ -128,9 +136,10 @@ apps/wechat-mini/miniprogram/assets/audio/piano-demo-v2/ generated, ignored
 - `assetVersion: "piano-demo-v2"`；
 - 路径 `/audio/piano-demo-v2/tone-*.wav`；
 - 七个新 SHA-256；
+- 每个 root 增加实测 `tuningCents`；
 - root MIDI、playable range 48–84 和 `maxShiftSemitones: 3` 不变。
 
-两种 config 的字面版本更新为 v2。已有 IndexedDB 和 wx storage 中的 v1 session/attempt 保持可读；最后配置若仍是 v1，会按现有校验安全回退到 v2 默认配置。新 fingerprint 包含 v2 assetVersion，因此不会与历史 v1 配置混淆。
+两端 engine 的播放率统一为 `2 ** ((shift * 100 - tuningCents) / 1200)`。两种 config 的字面版本更新为 v2。已有 IndexedDB 和 wx storage 中的 v1 session/attempt 保持可读；最后配置若仍是 v1，会按现有校验安全回退到 v2 默认配置。新 fingerprint 包含 v2 assetVersion，因此不会与历史 v1 配置混淆。
 
 ## 8. 微信包内读取
 
@@ -156,10 +165,13 @@ PWA 从生成的 `/audio/piano-demo-v2/*.wav` 加载。Service Worker 与 browse
 ### 自动化
 
 - 转换器 RED/GREEN：固定 v1 输入生成固定 v2 bytes；
+- pitch estimator 用固定正弦向量证明误差 ≤0.5 cents；
 - WAV header：mono、44.1 kHz、16-bit、66,150 frames；
 - 时长：1.500 秒；
 - canonical 总字节 < 950,000；
 - manifest 七个 hash 与 canonical bytes 相同；
+- 七根音 raw pitch 偏差在 ±10 cents，校正后的 48–84 目标矩阵残差 ≤0.5 cents；
+- 稳定段 RMS/peak 满足本设计阈值；
 - prepare 后 PWA/微信生成副本逐字节相同；
 - PWA sample selection、audio engine、344 基线行为继续通过；
 - 微信 bundled cache 在无 network dependency 时读取、hash 校验和 decode；
