@@ -9,6 +9,7 @@ export type CachedSample = Readonly<{
   data: ArrayBuffer;
   rootMidi: number;
   shift: number;
+  tuningCents?: number;
   localPath: string;
 }>;
 
@@ -120,7 +121,7 @@ export function createWechatAudioAssetIO(api: WechatAudioAssetApi) {
 }
 
 function selectSample(manifest: SampleManifestV1, targetMidi: number): ResolvedSampleV1 {
-  if (manifest.assetVersion === "piano-demo-v1") return selectPianoDemoSample(targetMidi);
+  if (manifest.assetVersion === "piano-demo-v2") return selectPianoDemoSample(targetMidi);
   if (targetMidi < manifest.playableRange.minMidi || targetMidi > manifest.playableRange.maxMidi) {
     throw new Error("target-outside-playable-range");
   }
@@ -131,7 +132,7 @@ function selectSample(manifest: SampleManifestV1, targetMidi: number): ResolvedS
   if (!nearest) throw new Error("sample-gap-exceeds-3-semitones");
   const shift = targetMidi - nearest.rootMidi;
   if (Math.abs(shift) > manifest.maxShiftSemitones) throw new Error("sample-gap-exceeds-3-semitones");
-  return { url: nearest.path, rootMidi: nearest.rootMidi, shift };
+  return { url: nearest.path, rootMidi: nearest.rootMidi, shift, tuningCents: nearest.tuningCents };
 }
 
 function normalizedBaseUrl(baseUrl: string): string {
@@ -166,7 +167,7 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
     try {
       const cached = await dependencies.readFile(localPath);
       if (validHash(cached, sample.sha256)) {
-        return { data: cached, rootMidi: selection.rootMidi, shift: selection.shift, localPath };
+        return { data: cached, rootMidi: selection.rootMidi, shift: selection.shift, tuningCents: selection.tuningCents, localPath };
       }
     } catch {
       // A missing or unreadable cache is a normal first-use path.
@@ -175,7 +176,7 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
     const downloaded = await dependencies.download(`${baseUrl}${sample.path}`);
     if (!validHash(downloaded, sample.sha256)) throw new Error("sample-integrity-failed");
     await dependencies.writeFile(localPath, downloaded);
-    return { data: downloaded, rootMidi: selection.rootMidi, shift: selection.shift, localPath };
+    return { data: downloaded, rootMidi: selection.rootMidi, shift: selection.shift, tuningCents: selection.tuningCents, localPath };
   }
 
   return {

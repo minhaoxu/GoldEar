@@ -159,7 +159,7 @@ it("uses the default piano provider and the same lazy native context for decode 
   expect(await screen.findByRole("button",{name:"1级"})).toBeVisible();
   expect(contexts).toHaveLength(1);
   expect(contexts[0].resume).toHaveBeenCalledOnce();
-  expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo/tone-40.wav",undefined);
+  expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo-v2/tone-40.wav",undefined);
   expect(contexts[0].decodeAudioData).toHaveBeenCalledTimes(fetcher.mock.calls.length);
   await userEvent.click(screen.getByRole("button",{name:"退出训练"}));
   await userEvent.click(screen.getByRole("button",{name:"设置"}));

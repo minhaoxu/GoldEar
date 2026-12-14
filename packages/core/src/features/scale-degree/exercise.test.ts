@@ -16,7 +16,7 @@ const SESSION = {
     intervalForms: [],
     questionRange: { minMidi: 60, maxMidi: 72 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "scale-degree-generator-v1",
     scoringVersion: "scale-degree-scoring-v1",
   },
@@ -32,7 +32,7 @@ const CONFIG: ScaleDegreeConfig = {
   hintKind: "tonic",
   questionRange: { minMidi: 60, maxMidi: 72 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 

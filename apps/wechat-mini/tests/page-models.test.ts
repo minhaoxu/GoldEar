@@ -29,7 +29,7 @@ const session: SessionV1 = {
     intervalForms: [],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "scale-degree-v1",
     scoringVersion: "scoring-v1",
   },
@@ -46,7 +46,7 @@ const question: QuestionV1 = {
   generatorVersion: "scale-degree-v1",
   configFingerprintPayload: session.normalizedConfig,
   cuePlan: null,
-  promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [] },
+  promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v2", events: [] },
   correctAnswer: "1",
   musicMetadata: {},
 };

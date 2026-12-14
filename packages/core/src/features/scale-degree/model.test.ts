@@ -14,7 +14,7 @@ function baseConfig(overrides: Partial<ScaleDegreeConfig> = {}): ScaleDegreeConf
     hintKind: "tonic",
     questionRange: { minMidi: 60, maxMidi: 72 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     questionCount: 10,
     ...overrides,
   };

@@ -13,7 +13,7 @@ const key = (kind: ExerciseKind) => `golden-ear:last-config:${kind}`;
 export const DEFAULT_SCALE_DEGREE_CONFIG: ScaleDegreeConfig = {
   tonicPitchClass: 0, candidateSet: [1, 2, 3, 4, 5, 6, 7], hintKind: "tonic",
   questionRange: { minMidi: 48, maxMidi: 84 }, instrumentId: "piano",
-  assetVersion: "piano-demo-v1", questionCount: 10,
+  assetVersion: "piano-demo-v2", questionCount: 10,
 };
 const INTERVAL_FORMS: readonly IntervalForm[] = ["melodicAscending", "melodicDescending", "harmonic"];
 function isScaleDegreeConfig(value: unknown): value is ScaleDegreeConfig {
@@ -25,7 +25,7 @@ function isScaleDegreeConfig(value: unknown): value is ScaleDegreeConfig {
     || new Set(c.candidateSet).size !== c.candidateSet.length
     || typeof c.hintKind !== "string" || !["tonic", "scale", "I-V-I"].includes(c.hintKind)
     || !([10, 20, 50] as const satisfies readonly QuestionCount[]).includes(c.questionCount as QuestionCount)
-    || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v1"
+    || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v2"
     || !range || !Number.isInteger(range.minMidi) || !Number.isInteger(range.maxMidi)
     || Number(range.minMidi) < 48 || Number(range.maxMidi) > 84) return false;
   return validateScaleDegreeConfig(value as ScaleDegreeConfig, { minMidi: 48, maxMidi: 84 }).ok;
@@ -39,7 +39,7 @@ function isIntervalConfig(value: unknown): value is IntervalConfig {
     || !Array.isArray(c.forms) || c.forms.length !== new Set(c.forms).size
     || c.forms.some((form) => typeof form !== "string" || !INTERVAL_FORMS.includes(form as IntervalForm))
     || !([10, 20, 50] as const satisfies readonly QuestionCount[]).includes(c.questionCount as QuestionCount)
-    || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v1"
+    || c.instrumentId !== "piano" || c.assetVersion !== "piano-demo-v2"
     || !range || !Number.isInteger(range.minMidi) || !Number.isInteger(range.maxMidi)
     || Number(range.minMidi) < 48 || Number(range.maxMidi) > 84) return false;
   return validateIntervalConfig(value as IntervalConfig, { minMidi: 48, maxMidi: 84 }).ok;

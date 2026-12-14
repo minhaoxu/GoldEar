@@ -22,7 +22,7 @@ const normalizedConfig = {
   intervalForms: [],
   questionRange: { minMidi: 48, maxMidi: 72 },
   instrumentId: "piano" as const,
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   generatorVersion: "scale-degree-v1",
   scoringVersion: "scoring-v1",
 };
@@ -53,7 +53,7 @@ function question(nextSession: SessionV1): QuestionV1 {
     promptPlan: {
       version: 1,
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       events: [],
     },
     correctAnswer: "1",

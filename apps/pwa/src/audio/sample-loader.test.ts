@@ -21,8 +21,8 @@ describe("createSampleLoader", () => {
     const decoder = vi.fn().mockResolvedValue(decodedBuffer);
     const loader = createSampleLoader({ fetcher, decoder });
 
-    await loader.load("/audio/piano-demo/tone-28.wav");
-    await loader.load("/audio/piano-demo/tone-28.wav");
+    await loader.load("/audio/piano-demo-v2/tone-28.wav");
+    await loader.load("/audio/piano-demo-v2/tone-28.wav");
 
     expect(fetcher).toHaveBeenCalledOnce();
     expect(decoder).toHaveBeenCalledOnce();
@@ -38,10 +38,10 @@ describe("createSampleLoader", () => {
       .mockResolvedValueOnce(decodedBuffer);
     const loader = createSampleLoader({ fetcher, decoder });
 
-    await expect(loader.load("/audio/piano-demo/tone-28.wav")).rejects.toThrow(
+    await expect(loader.load("/audio/piano-demo-v2/tone-28.wav")).rejects.toThrow(
       "sample-decode-failed",
     );
-    await expect(loader.load("/audio/piano-demo/tone-28.wav")).resolves.toBe(decodedBuffer);
+    await expect(loader.load("/audio/piano-demo-v2/tone-28.wav")).resolves.toBe(decodedBuffer);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(decoder).toHaveBeenCalledTimes(2);
   });
@@ -51,13 +51,13 @@ describe("selectSample", () => {
   it("resolves every playable MIDI note to an approved root within three semitones", () => {
     const approvedRoots = new Set([48, 54, 60, 66, 72, 78, 84]);
     const approvedPaths = new Set([
-      "/audio/piano-demo/tone-28.wav",
-      "/audio/piano-demo/tone-34.wav",
-      "/audio/piano-demo/tone-40.wav",
-      "/audio/piano-demo/tone-46.wav",
-      "/audio/piano-demo/tone-52.wav",
-      "/audio/piano-demo/tone-58.wav",
-      "/audio/piano-demo/tone-64.wav",
+      "/audio/piano-demo-v2/tone-28.wav",
+      "/audio/piano-demo-v2/tone-34.wav",
+      "/audio/piano-demo-v2/tone-40.wav",
+      "/audio/piano-demo-v2/tone-46.wav",
+      "/audio/piano-demo-v2/tone-52.wav",
+      "/audio/piano-demo-v2/tone-58.wav",
+      "/audio/piano-demo-v2/tone-64.wav",
     ]);
 
     for (let midi = 48; midi <= 84; midi += 1) {
@@ -70,9 +70,10 @@ describe("selectSample", () => {
 
   it("breaks equal-distance ties toward the lower root", () => {
     expect(selectSample(PIANO_DEMO_MANIFEST, 51)).toEqual({
-      url: "/audio/piano-demo/tone-28.wav",
+      url: "/audio/piano-demo-v2/tone-28.wav",
       rootMidi: 48,
       shift: 3,
+      tuningCents: 7.735026,
     });
   });
 
@@ -107,11 +108,12 @@ describe("createSampleProvider", () => {
     });
 
     expect(provider.resolveUrl(63)).toEqual({
-      url: "/audio/piano-demo/tone-40.wav",
+      url: "/audio/piano-demo-v2/tone-40.wav",
       rootMidi: 60,
       shift: 3,
+      tuningCents: 6.02616,
     });
-    await expect(provider.load("/audio/piano-demo/tone-40.wav")).resolves.toBe(decodedBuffer);
-    expect(loader.load).toHaveBeenCalledWith("/audio/piano-demo/tone-40.wav");
+    await expect(provider.load("/audio/piano-demo-v2/tone-40.wav")).resolves.toBe(decodedBuffer);
+    expect(loader.load).toHaveBeenCalledWith("/audio/piano-demo-v2/tone-40.wav");
   });
 });

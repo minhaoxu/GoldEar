@@ -17,7 +17,7 @@ const INTERVAL_SESSION = {
     intervalForms: ["melodicAscending"],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "interval-generator-v1",
     scoringVersion: "interval-scoring-v1",
   },
@@ -32,7 +32,7 @@ const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
   forms: ["melodicAscending"],
   questionRange: PLAYABLE_RANGE,
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 

@@ -30,7 +30,7 @@ const session: SessionV1 = {
     intervalForms: [],
     questionRange: { minMidi: 48, maxMidi: 72 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "scale-degree-v1",
     scoringVersion: "scoring-v1",
   },
@@ -43,7 +43,7 @@ const session: SessionV1 = {
 const plan = {
   version: 1 as const,
   instrumentId: "piano" as const,
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   events: [{ midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 }],
 };
 

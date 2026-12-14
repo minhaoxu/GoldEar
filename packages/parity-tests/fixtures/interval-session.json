@@ -4,7 +4,7 @@
     "forms": ["melodicAscending"],
     "questionRange": { "minMidi": 48, "maxMidi": 84 },
     "instrumentId": "piano",
-    "assetVersion": "piano-demo-v1",
+    "assetVersion": "piano-demo-v2",
     "questionCount": 10
   },
   "fingerprintSource": {
@@ -13,12 +13,12 @@
     "forms": ["melodicAscending"],
     "questionRange": { "minMidi": 48, "maxMidi": 84 },
     "instrumentId": "piano",
-    "assetVersion": "piano-demo-v1",
+    "assetVersion": "piano-demo-v2",
     "questionCount": 10
   },
   "randomValues": [0.99, 0.99],
   "questionId": "interval-question-1",
-  "expectedHash": "6bc89e2442838d3d015fcaf6cbff00c532ea74b9eb5a37f569b7d36e1f7ce5db",
+  "expectedHash": "69effc06c3d3b186df95aed79fe64ce08bd7a08fcb6cbbf79bc0437fa138106c",
   "expectedQuestion": {
     "correctAnswer": "P1",
     "form": "melodicAscending",

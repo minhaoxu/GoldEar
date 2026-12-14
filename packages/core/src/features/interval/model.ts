@@ -45,7 +45,7 @@ export type IntervalConfig = Readonly<{
   forms: readonly IntervalForm[];
   questionRange: MidiRange;
   instrumentId: "piano";
-  assetVersion: "piano-demo-v1";
+  assetVersion: "piano-demo-v2";
   questionCount: QuestionCount;
 }>;
 

@@ -1,4 +1,5 @@
 import type { AudioPlanV1, AudioPlaybackResult, AudioPort } from "@goldear/core";
+import { playbackRateForTuning } from "../../shared-generated/index.js";
 
 import type { WechatSampleCache } from "./sample-cache";
 
@@ -148,7 +149,10 @@ export function createWechatAudioEngine(dependencies: {
         const node: ScheduledNode = { source, gain, tornDown: false, completionConsumed: false };
         playback.nodes.push(node);
         source.buffer = value.decoded;
-        source.playbackRate.value = 2 ** (value.sample.shift / 12);
+        source.playbackRate.value = playbackRateForTuning(
+          value.sample.shift,
+          value.sample.tuningCents ?? 0,
+        );
         source.connect(gain);
         gain.connect(context.destination);
         gain.gain.setValueAtTime(0, start);

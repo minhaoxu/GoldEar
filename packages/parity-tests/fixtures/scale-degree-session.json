@@ -5,7 +5,7 @@
     "hintKind": "tonic",
     "questionRange": { "minMidi": 48, "maxMidi": 84 },
     "instrumentId": "piano",
-    "assetVersion": "piano-demo-v1",
+    "assetVersion": "piano-demo-v2",
     "questionCount": 10
   },
   "fingerprintSource": {
@@ -15,14 +15,14 @@
     "hintKind": "tonic",
     "questionRange": { "minMidi": 48, "maxMidi": 84 },
     "instrumentId": "piano",
-    "assetVersion": "piano-demo-v1",
+    "assetVersion": "piano-demo-v2",
     "generatorVersion": "scale-degree-v1",
     "scoringVersion": "scoring-v1",
     "questionCount": 10
   },
   "randomValues": [0.99, 0.01],
   "questionId": "scale-question-1",
-  "expectedHash": "393e6d4d947089bea8f243428c10389c21ccf53cd78817019af1d61f806d39c5",
+  "expectedHash": "79fd39d8603489f6be0a0c019c8cfc48d2b553b00a86437efb944fdc9512da43",
   "expectedQuestion": {
     "correctAnswer": "1",
     "targetMidi": 48,

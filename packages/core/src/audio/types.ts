@@ -31,6 +31,7 @@ export type SampleRootV1 = Readonly<{
   rootMidi: number;
   path: string;
   sha256: string;
+  tuningCents: number;
 }>;
 
 export type SampleManifestV1 = Readonly<{
@@ -53,5 +54,6 @@ export type ResolvedSampleV1 = Readonly<{
   url: string;
   rootMidi: number;
   shift: number;
+  tuningCents: number;
 }>;
 

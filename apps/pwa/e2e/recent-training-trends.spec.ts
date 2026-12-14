@@ -88,7 +88,7 @@ function baseScaleConfig(questionCount: 10 | 20 = 10) {
     intervalForms: [],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano" as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "scale-degree-v1",
     scoringVersion: "scoring-v1",
     questionCount,
@@ -105,7 +105,7 @@ function baseIntervalConfig() {
     intervalForms: ["melodicAscending" as const],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano" as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "interval-v1",
     scoringVersion: "scoring-v1",
   };
@@ -154,7 +154,7 @@ function attemptSeeds(input: {
       promptPlan: {
         version: 1,
         instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
+        assetVersion: "piano-demo-v2",
         events: [],
       },
       correctAnswer: "answer",
@@ -183,7 +183,7 @@ async function installBridge(page: Page, targetDbName: string) {
         hintKind: "tonic",
         questionRange: { minMidi: 48, maxMidi: 84 },
         instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
+        assetVersion: "piano-demo-v2",
         questionCount: 20,
       },
     }));
@@ -194,7 +194,7 @@ async function installBridge(page: Page, targetDbName: string) {
         forms: ["melodicAscending"],
         questionRange: { minMidi: 48, maxMidi: 84 },
         instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
+        assetVersion: "piano-demo-v2",
         questionCount: 10,
       },
     }));

@@ -23,7 +23,7 @@ function session(id: string): SessionV1 {
       intervalForms: [],
       questionRange: { minMidi: 48, maxMidi: 72 },
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       generatorVersion: "scale-degree-v1",
       scoringVersion: "scoring-v1",
     },
@@ -50,7 +50,7 @@ function attempt(nextSession: SessionV1): AttemptV1 {
       promptPlan: {
         version: 1,
         instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
+        assetVersion: "piano-demo-v2",
         events: [],
       },
       correctAnswer: "1",

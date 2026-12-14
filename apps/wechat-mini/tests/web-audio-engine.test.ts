@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AudioPlanV1 } from "@goldear/core";
+import { playbackRateForTuning, type AudioPlanV1 } from "@goldear/core";
 
 import { assertWebAudioCompatibility } from "../miniprogram/platform/audio/compatibility";
 import { createWechatAudioEngine } from "../miniprogram/platform/audio/web-audio-engine";
@@ -61,7 +61,7 @@ class FakeContext {
 const harmonicPlan: AudioPlanV1 = {
   version: 1,
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   events: [
     { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
     { midi: 64, startMs: 0, durationMs: 900, velocity: 0.8 },
@@ -76,6 +76,7 @@ describe("createWechatAudioEngine", () => {
         data: buffer([midi]),
         rootMidi: 60,
         shift: midi - 60,
+        tuningCents: 7.735026,
         localPath: `/sample-${midi}.wav`,
       })),
     };
@@ -88,7 +89,7 @@ describe("createWechatAudioEngine", () => {
     await vi.waitFor(() => expect(context.sources).toHaveLength(2));
 
     expect(context.sources[0]?.buffer).toEqual({ decoded: true });
-    expect(context.sources[1]?.playbackRate.value).toBeCloseTo(2 ** (4 / 12));
+    expect(context.sources[1]?.playbackRate.value).toBeCloseTo(playbackRateForTuning(4, 7.735026));
     const normalized = 0.8 / Math.sqrt(2);
     expect(context.gains[0]?.gain.events.some((event) => Math.abs(event.value - normalized) < 0.000001)).toBe(true);
     let settled = false;

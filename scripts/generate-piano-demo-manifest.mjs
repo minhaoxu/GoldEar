@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
+import { estimateFundamentalHz } from "./lib/audio-analysis.mjs";
+import { readPcm16Wav } from "./lib/wav-pcm.mjs";
+
 const root = process.cwd();
 const assets = [
   [48, "tone-28.wav"],
@@ -15,22 +18,35 @@ const assets = [
 
 const samples = [];
 for (const [rootMidi, name] of assets) {
-  const bytes = await readFile(resolve(root, "apps/pwa/public/audio/piano-demo", name));
+  const bytes = await readFile(resolve(root, "packages/audio-assets/piano-demo-v2", name));
+  const info = readPcm16Wav(bytes);
+  const startFrame = Math.round(0.2 * info.sampleRate);
+  const endFrame = Math.round(1.2 * info.sampleRate);
+  const frequency = estimateFundamentalHz(info.samples, info.sampleRate, {
+    startFrame,
+    endFrame,
+    minHz: 100,
+    maxHz: 1300,
+  });
+  const expectedFrequency = 440 * 2 ** ((rootMidi - 69) / 12);
   samples.push({
     rootMidi,
-    path: `/audio/piano-demo/${name}`,
+    path: `/audio/piano-demo-v2/${name}`,
     sha256: createHash("sha256").update(bytes).digest("hex"),
+    tuningCents: Number((1200 * Math.log2(frequency / expectedFrequency)).toFixed(6)),
   });
 }
 
 const source = `import type { ResolvedSampleV1, SampleManifestV1 } from "./types";
 
+export const PIANO_DEMO_ASSET_VERSION = "piano-demo-v2" as const;
+
 export const PIANO_DEMO_MANIFEST: SampleManifestV1 = {
   schemaVersion: 1,
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
-  sourceName: "Local demo piano subset",
-  sourceUrl: "resource/piano/",
+  assetVersion: PIANO_DEMO_ASSET_VERSION,
+  sourceName: "Bundled compact piano demo v2",
+  sourceUrl: "packages/audio-assets/piano-demo-v2/",
   licenseId: "local-demo-only",
   licenseTextPath: "docs/assets/sample-baseline.md",
   playableRange: { minMidi: 48, maxMidi: 84 },
@@ -54,7 +70,15 @@ export function selectPianoDemoSample(targetMidi: number): ResolvedSampleV1 {
   if (Math.abs(shift) > manifest.maxShiftSemitones) {
     throw new Error("sample-gap-exceeds-3-semitones");
   }
-  return { url: nearest.path, rootMidi: nearest.rootMidi, shift };
+  return { url: nearest.path, rootMidi: nearest.rootMidi, shift, tuningCents: nearest.tuningCents };
+}
+
+export function playbackRateForTuning(shift: number, tuningCents = 0): number {
+  return 2 ** ((shift * 100 - tuningCents) / 1200);
+}
+
+export function playbackRateForResolvedSample(sample: ResolvedSampleV1): number {
+  return playbackRateForTuning(sample.shift, sample.tuningCents);
 }
 `;
 

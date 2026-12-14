@@ -50,7 +50,7 @@ export const DEFAULT_SCALE_DEGREE_CONFIG: ScaleDegreeConfig = {
   hintKind: "tonic",
   questionRange: { minMidi: 48, maxMidi: 84 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 
@@ -59,7 +59,7 @@ export const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
   forms: ["melodicAscending"],
   questionRange: { minMidi: 48, maxMidi: 84 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 

@@ -15,7 +15,7 @@ function scaleDegreePayload(candidateSet: readonly MajorDegree[]) {
     hintKind: "tonic" as const,
     candidateSet,
     tonicPitchClass: 0 as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     exerciseKind: "scale-degree" as const,
     startedAt: 1_762_054_400_000,
     id: "config-1",
@@ -31,7 +31,7 @@ function intervalPayload(candidateSet: readonly IntervalId[], forms: readonly In
     questionRange: { maxMidi: 72, minMidi: 48 },
     candidateSet,
     forms,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     exerciseKind: "interval" as const,
     startedAt: 1_762_054_400_000,
     id: "interval-config-1",
@@ -49,7 +49,7 @@ describe("fingerprintConfig", () => {
   it("returns the readable normalized payload and ignores question count, ids, timestamps, and key order", async () => {
     const result = await fingerprintConfig(scaleDegreePayload([5, 1, 3]));
     const reordered = await fingerprintConfig({
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       candidateSet: [3, 5, 1] as const,
       exerciseKind: "scale-degree" as const,
       generatorVersion: "scale-degree-generator-v1",
@@ -72,7 +72,7 @@ describe("fingerprintConfig", () => {
       intervalForms: [],
       questionRange: { minMidi: 60, maxMidi: 72 },
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       generatorVersion: "scale-degree-generator-v1",
       scoringVersion: "scale-degree-scoring-v1",
     });
@@ -118,7 +118,7 @@ describe("normalizeFingerprintPayload", () => {
       intervalForms: [],
       questionRange: { minMidi: 60, maxMidi: 72 },
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       generatorVersion: "scale-degree-generator-v1",
       scoringVersion: "scale-degree-scoring-v1",
     });
@@ -134,7 +134,7 @@ describe("normalizeFingerprintPayload", () => {
       intervalForms: ["melodicAscending", "harmonic"],
       questionRange: { minMidi: 48, maxMidi: 72 },
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       generatorVersion: "interval-v1",
       scoringVersion: "scoring-v1",
     });

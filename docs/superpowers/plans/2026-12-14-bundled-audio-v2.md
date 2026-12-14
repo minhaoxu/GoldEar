@@ -191,29 +191,29 @@ git commit -m "build: prepare shared bundled audio assets"
 - Consumes: prepared v2 copies and hashes.
 - Produces: `PIANO_DEMO_MANIFEST.assetVersion === "piano-demo-v2"`, v2 config literals/fingerprints, and no active v1 path.
 
-- [ ] **Step 1: Change manifest tests to the seven generated v2 hashes and paths**
+- [x] **Step 1: Change manifest tests to the seven generated v2 hashes and paths**
 
 Update exact expectations to `/audio/piano-demo-v2/tone-*.wav`, v2 assetVersion, mono metadata tests, locked v2 hashes and per-root `tuningCents` from Task 1.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npm run test --workspace @goldear/core -- src/audio/piano-demo-manifest.test.ts`
 
 Expected: FAIL because the manifest is still v1.
 
-- [ ] **Step 3: Generate the v2 manifest from canonical assets**
+- [x] **Step 3: Generate the v2 manifest from canonical assets**
 
 Update the generator to read `packages/audio-assets/piano-demo-v2`, analyze tuning, and write v2 paths/version/hash/tuningCents. Export one shared `PIANO_DEMO_ASSET_VERSION` literal.
 
-- [ ] **Step 4: Migrate all exact config and test literals**
+- [x] **Step 4: Migrate all exact config and test literals**
 
 Use a bounded mechanical rewrite under `apps`, `packages`, and `scripts`, then inspect every diff. Update both engines to apply per-root tuning correction, test exact playbackRate, recompute parity fingerprint hashes, and update PWA E2E paths.
 
-- [ ] **Step 5: Delete only the seven tracked v1 public files**
+- [x] **Step 5: Delete only the seven tracked v1 public files**
 
 Use exact `git rm` paths listed above. Verify `find apps/pwa/public/audio -type f` contains only generated ignored v2 files after preparation and `git ls-files` contains no v1 WAV.
 
-- [ ] **Step 6: Verify and commit v2 contract migration**
+- [x] **Step 6: Verify and commit v2 contract migration**
 
 ```bash
 npm run check:core

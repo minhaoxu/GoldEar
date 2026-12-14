@@ -69,6 +69,7 @@ export function selectSample(manifest: SampleManifestV1, targetMidi: number): Re
     url: nearest.path,
     rootMidi: nearest.rootMidi,
     shift,
+    tuningCents: nearest.tuningCents,
   };
 }
 

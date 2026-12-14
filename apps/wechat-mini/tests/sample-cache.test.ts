@@ -23,8 +23,9 @@ const manifest: SampleManifestV1 = {
   maxShiftSemitones: 3,
   samples: [{
     rootMidi: 60,
-    path: "/audio/piano-demo/tone-40.wav",
+    path: "/audio/piano-demo-v2/tone-40.wav",
     sha256: sha256Hex(new Uint8Array(goodBytes)),
+    tuningCents: 0,
   }],
 };
 
@@ -67,7 +68,7 @@ describe("createWechatSampleCache", () => {
     const result = await cache.load(60);
 
     expect(result.localPath).toContain("/piano-test-v1/tone-40.wav");
-    expect(deps.download).toHaveBeenCalledWith("https://assets.example.test/audio/piano-demo/tone-40.wav");
+    expect(deps.download).toHaveBeenCalledWith("https://assets.example.test/audio/piano-demo-v2/tone-40.wav");
     expect(deps.writeFile).toHaveBeenCalledWith(result.localPath, goodBytes);
   });
 

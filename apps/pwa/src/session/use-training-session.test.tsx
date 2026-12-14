@@ -10,14 +10,14 @@ import type { QuestionV1, SessionV1 } from "@goldear/core";
 import { useTrainingSession } from "./use-training-session";
 import { openGoldenEarDb } from "../storage/db";
 import { sessionData } from "../test/ui-fixtures";
-const question = { id: "q-1", tonicPitchClass: 0, correctAnswer: 3, targetMidi: 64, questionRange: { minMidi: 48, maxMidi: 72 }, cuePlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v1", events: [{ midi: 60, startMs: 0, durationMs: 800, velocity: .8 }] }, promptPlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v1", events: [{ midi: 64, startMs: 1200, durationMs: 900, velocity: .8 }] } } as const;
+const question = { id: "q-1", tonicPitchClass: 0, correctAnswer: 3, targetMidi: 64, questionRange: { minMidi: 48, maxMidi: 72 }, cuePlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v2", events: [{ midi: 60, startMs: 0, durationMs: 800, velocity: .8 }] }, promptPlan: { version: 1 as const, instrumentId: "piano" as const, assetVersion: "piano-demo-v2", events: [{ midi: 64, startMs: 1200, durationMs: 900, velocity: .8 }] } } as const;
 const INTERVAL_PLAYABLE_RANGE = { minMidi: 48, maxMidi: 84 } as const;
 const DEFAULT_INTERVAL_CONFIG: IntervalConfig = {
   candidateSet: ["P1", "m3", "M3"],
   forms: ["melodicAscending"],
   questionRange: INTERVAL_PLAYABLE_RANGE,
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 const DEFAULT_SCALE_DEGREE_CONFIG: ScaleDegreeConfig = {
@@ -26,7 +26,7 @@ const DEFAULT_SCALE_DEGREE_CONFIG: ScaleDegreeConfig = {
   hintKind: "tonic",
   questionRange: { minMidi: 48, maxMidi: 72 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 const INTERVAL_SESSION: SessionV1 = {
@@ -42,7 +42,7 @@ const INTERVAL_SESSION: SessionV1 = {
     intervalForms: ["melodicAscending"],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: "interval-generator-v1",
     scoringVersion: "interval-scoring-v1",
   },

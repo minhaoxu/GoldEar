@@ -37,7 +37,7 @@ export const DEFAULT_INTERVAL_CONFIG: Config = {
   forms: ["melodicAscending"],
   questionRange: { minMidi: 48, maxMidi: 84 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   questionCount: 10,
 };
 

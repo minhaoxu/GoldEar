@@ -96,7 +96,7 @@ export function buildPromptPlan(targetMidi: number): AudioPlanV1 {
   return {
     version: 1,
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     events: [{ midi: targetMidi, startMs: 0, durationMs: 900, velocity: 0.8 }],
   };
 }

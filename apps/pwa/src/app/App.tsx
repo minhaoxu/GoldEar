@@ -291,7 +291,7 @@ export function App({
       await engine.play({
         version: 1,
         instrumentId: "piano",
-        assetVersion: "piano-demo-v1",
+        assetVersion: "piano-demo-v2",
         events: [{ midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 }],
       });
       setAudioState(engine.currentState());

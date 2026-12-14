@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AudioPlanV1 } from "@goldear/core";
+import { playbackRateForTuning, type AudioPlanV1 } from "@goldear/core";
 import { AudioEngine } from "./audio-engine";
 import { PIANO_DEMO_MANIFEST, createSampleLoader, createSampleProvider } from "./sample-loader";
 
@@ -13,7 +13,7 @@ function oneNotePlan(
   return {
     version: 1,
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     events: [
       {
         midi,
@@ -186,7 +186,7 @@ describe("AudioEngine", () => {
       resolveUrl: vi
         .fn()
         .mockImplementation((targetMidi: number) => ({
-          url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+          url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
           rootMidi: targetMidi,
           shift: 0,
         })),
@@ -217,7 +217,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn(),
       resolveUrl: vi.fn().mockReturnValue({
-        url: "/audio/piano-demo/tone-60.wav",
+        url: "/audio/piano-demo-v2/tone-60.wav",
         rootMidi: 60,
         shift: 0,
       }),
@@ -243,7 +243,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockResolvedValue(decodedBuffer),
       resolveUrl: vi.fn((targetMidi: number) => ({
-        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
         rootMidi: targetMidi,
         shift: 0,
       })),
@@ -255,7 +255,7 @@ describe("AudioEngine", () => {
     const plan: AudioPlanV1 = {
       version: 1,
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       events: [
         { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
         { midi: 64, startMs: 600, durationMs: 900, velocity: 0.8 },
@@ -276,7 +276,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockResolvedValue(decodedBuffer),
       resolveUrl: vi.fn((targetMidi: number) => ({
-        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
         rootMidi: targetMidi,
         shift: 0,
       })),
@@ -320,7 +320,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockResolvedValue(decodedBuffer),
       resolveUrl: vi.fn((targetMidi: number) => ({
-        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
         rootMidi: targetMidi,
         shift: 0,
       })),
@@ -332,7 +332,7 @@ describe("AudioEngine", () => {
     const plan: AudioPlanV1 = {
       version: 1,
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       events: [
         { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
         { midi: 64, startMs: 600, durationMs: 900, velocity: 0.8 },
@@ -369,7 +369,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockResolvedValue(decodedBuffer),
       resolveUrl: vi.fn((targetMidi: number) => ({
-        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
         rootMidi: targetMidi,
         shift: 0,
       })),
@@ -381,7 +381,7 @@ describe("AudioEngine", () => {
     const plan: AudioPlanV1 = {
       version: 1,
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       events: [
         { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
         { midi: 64, startMs: 600, durationMs: 900, velocity: 0.8 },
@@ -411,7 +411,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockResolvedValue(decodedBuffer),
       resolveUrl: vi.fn((targetMidi: number) => ({
-        url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+        url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
         rootMidi: targetMidi,
         shift: 0,
       })),
@@ -423,7 +423,7 @@ describe("AudioEngine", () => {
     const plan: AudioPlanV1 = {
       version: 1,
       instrumentId: "piano",
-      assetVersion: "piano-demo-v1",
+      assetVersion: "piano-demo-v2",
       events: [
         { midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 },
         { midi: 64, startMs: 0, durationMs: 900, velocity: 0.4 },
@@ -475,7 +475,7 @@ describe("AudioEngine", () => {
       resolveUrl: vi
         .fn()
         .mockImplementation((targetMidi: number) => ({
-          url: `/audio/piano-demo/tone-${targetMidi}.wav`,
+          url: `/audio/piano-demo-v2/tone-${targetMidi}.wav`,
           rootMidi: targetMidi,
           shift: 0,
         })),
@@ -528,10 +528,10 @@ describe("AudioEngine", () => {
     await expect(second).resolves.toBe("completed");
 
     expect(fetcher).toHaveBeenCalledOnce();
-    expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo/tone-40.wav");
+    expect(fetcher).toHaveBeenCalledWith("/audio/piano-demo-v2/tone-40.wav");
     expect(decoder).toHaveBeenCalledOnce();
-    expect(context.sources[0]?.playbackRate.value).toBeCloseTo(2 ** (1 / 12), 8);
-    expect(context.sources[1]?.playbackRate.value).toBeCloseTo(2 ** (2 / 12), 8);
+    expect(context.sources[0]?.playbackRate.value).toBeCloseTo(playbackRateForTuning(1, 6.02616), 8);
+    expect(context.sources[1]?.playbackRate.value).toBeCloseTo(playbackRateForTuning(2, 6.02616), 8);
   });
 
   it("propagates sample load failures without reporting false completion", async () => {
@@ -539,7 +539,7 @@ describe("AudioEngine", () => {
     const sampleProvider = {
       load: vi.fn().mockRejectedValue(new Error("sample-decode-failed")),
       resolveUrl: vi.fn().mockReturnValue({
-        url: "/audio/piano-demo/tone-40.wav",
+        url: "/audio/piano-demo-v2/tone-40.wav",
         rootMidi: 60,
         shift: 0,
       }),

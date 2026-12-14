@@ -18,7 +18,7 @@ function intervalConfig(overrides: Partial<IntervalConfig> = {}): IntervalConfig
     forms: ["melodicAscending"],
     questionRange: PLAYABLE_RANGE,
     instrumentId: "piano",
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     questionCount: 10,
     ...overrides,
   };

@@ -1,4 +1,4 @@
-import type { AudioPlanV1 } from "@goldear/core";
+import { playbackRateForTuning, type AudioPlanV1 } from "@goldear/core";
 
 export type PlaybackResult = "completed" | "cancelled";
 export type ObservableAudioState = "running" | "suspended" | "interrupted" | "closed";
@@ -24,7 +24,7 @@ export class AudioEngine {
   private readonly context: AudioContext;
   private readonly sampleProvider: {
     load(url: string): Promise<AudioBuffer>;
-    resolveUrl(targetMidi: number): { url: string; rootMidi: number; shift: number };
+    resolveUrl(targetMidi: number): { url: string; rootMidi: number; shift: number; tuningCents?: number };
   };
   private generation = 0;
   private activePlayback: ActivePlayback | null = null;
@@ -33,7 +33,7 @@ export class AudioEngine {
     createContext?: () => AudioContext;
     sampleProvider: {
       load(url: string): Promise<AudioBuffer>;
-      resolveUrl(targetMidi: number): { url: string; rootMidi: number; shift: number };
+      resolveUrl(targetMidi: number): { url: string; rootMidi: number; shift: number; tuningCents?: number };
     };
   }) {
     this.context = deps.createContext?.() ?? new AudioContext();
@@ -155,6 +155,7 @@ export class AudioEngine {
           resolvedEvent.buffer,
           resolvedEvent.groupSize,
           resolvedEvent.resolvedSample.shift,
+          resolvedEvent.resolvedSample.tuningCents ?? 0,
         );
         playback.nodes.push(node);
         node.source.onended = () => {
@@ -203,6 +204,7 @@ export class AudioEngine {
     buffer: AudioBuffer,
     groupSize: number,
     shift: number,
+    tuningCents: number,
   ): ScheduledNodePair {
     const source = this.context.createBufferSource();
     const gain = this.context.createGain();
@@ -212,7 +214,7 @@ export class AudioEngine {
     const normalizedGain = event.velocity * (1 / Math.sqrt(groupSize));
 
     source.buffer = buffer;
-    source.playbackRate.value = 2 ** (shift / 12);
+    source.playbackRate.value = playbackRateForTuning(shift, tuningCents);
     source.connect(gain);
     if ("destination" in this.context && this.context.destination) {
       gain.connect(this.context.destination);

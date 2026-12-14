@@ -20,13 +20,13 @@ declare global {
 const webkitOfflineSkipReason =
   "Playwright 1.64.1 + macOS 14 WebKit offline navigation runtime failure; real Safari/iPhone acceptance moved to Task 8 by user approval";
 const exactPianoDemoPaths = new Set([
-  "/audio/piano-demo/tone-28.wav",
-  "/audio/piano-demo/tone-34.wav",
-  "/audio/piano-demo/tone-40.wav",
-  "/audio/piano-demo/tone-46.wav",
-  "/audio/piano-demo/tone-52.wav",
-  "/audio/piano-demo/tone-58.wav",
-  "/audio/piano-demo/tone-64.wav",
+  "/audio/piano-demo-v2/tone-28.wav",
+  "/audio/piano-demo-v2/tone-34.wav",
+  "/audio/piano-demo-v2/tone-40.wav",
+  "/audio/piano-demo-v2/tone-46.wav",
+  "/audio/piano-demo-v2/tone-52.wav",
+  "/audio/piano-demo-v2/tone-58.wav",
+  "/audio/piano-demo-v2/tone-64.wav",
 ]);
 
 async function readSwControl(page: Page) {
@@ -128,7 +128,7 @@ test("starts training with production piano demo sample requests", async ({ page
 
   const sampleRequestPromise = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo/");
+    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo-v2/");
   });
 
   await page.getByRole("button", { name: "开始训练" }).click();
@@ -211,7 +211,7 @@ test("restarts training offline after an online warm reload", async ({ page, con
 
   const onlineRequestPromise = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo/");
+    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo-v2/");
   });
 
   await page.getByRole("button", { name: "开始训练" }).click();
@@ -235,7 +235,7 @@ test("restarts training offline after an online warm reload", async ({ page, con
 
   const offlineRequestPromise = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo/");
+    return request.method() === "GET" && url.pathname.startsWith("/audio/piano-demo-v2/");
   });
 
   await page.getByRole("button", { name: "开始训练" }).click();

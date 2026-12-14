@@ -11,7 +11,7 @@ import {
 const plan: AudioPlanV1 = {
   version: 1,
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   events: [{ midi: 60, startMs: 0, durationMs: 100, velocity: 0.8 }],
 };
 

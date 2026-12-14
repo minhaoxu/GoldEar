@@ -13,7 +13,7 @@ const NORMALIZED_CONFIG: ConfigFingerprintPayloadV1 = {
   intervalForms: [],
   questionRange: { minMidi: 60, maxMidi: 72 },
   instrumentId: "piano",
-  assetVersion: "piano-demo-v1",
+  assetVersion: "piano-demo-v2",
   generatorVersion: "scale-degree-generator-v1",
   scoringVersion: "scale-degree-scoring-v1",
 };
@@ -30,7 +30,7 @@ function promptPlan() {
   return {
     version: 1 as const,
     instrumentId: "piano" as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     events: [{ midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 }],
   };
 }

@@ -110,7 +110,7 @@ export function buildIntervalFeedback(
     pair.firstMidi,
     pair.secondMidi,
     question.promptPlan.instrumentId,
-    question.promptPlan.assetVersion as "piano-demo-v1",
+    question.promptPlan.assetVersion as "piano-demo-v2",
   );
   const correctPlan = question.promptPlan;
 

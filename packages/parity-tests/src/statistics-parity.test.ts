@@ -28,7 +28,7 @@ function records(seed: TrainingSeed, exerciseKind: ExerciseKind): { session: Ses
     intervalForms: exerciseKind === "interval" ? ["melodicAscending" as const] : [],
     questionRange: { minMidi: 48, maxMidi: 84 },
     instrumentId: "piano" as const,
-    assetVersion: "piano-demo-v1",
+    assetVersion: "piano-demo-v2",
     generatorVersion: exerciseKind === "scale-degree" ? "scale-degree-v1" : "interval-v1",
     scoringVersion: "scoring-v1",
   };
@@ -54,7 +54,7 @@ function records(seed: TrainingSeed, exerciseKind: ExerciseKind): { session: Ses
       generatorVersion: normalizedConfig.generatorVersion,
       configFingerprintPayload: normalizedConfig,
       cuePlan: null,
-      promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v1", events: [] },
+      promptPlan: { version: 1, instrumentId: "piano", assetVersion: "piano-demo-v2", events: [] },
       correctAnswer: "answer",
       musicMetadata: {},
     },
