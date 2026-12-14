@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AudioEngine } from "../audio/audio-engine";
 import { PIANO_DEMO_MANIFEST } from "../audio/sample-loader";
-import { createIntervalExercise } from "@goldear/core";
+import { createIntervalExercise, fingerprintConfig } from "@goldear/core";
 import { validateIntervalConfig, type IntervalConfig as IntervalConfigModel } from "@goldear/core";
 import { createScaleDegreeExercise } from "@goldear/core";
 import { validateScaleDegreeConfig, type ScaleDegreeConfig } from "@goldear/core";
@@ -10,7 +10,6 @@ import type { AttemptV1, ExerciseKind, SessionV1 } from "@goldear/core";
 import { useTrainingSession } from "../session/use-training-session";
 import { openGoldenEarDb, type GoldenEarDb } from "../storage/db";
 import { DEFAULT_SCALE_DEGREE_CONFIG, loadLastConfig, saveLastConfig } from "../storage/preferences";
-import { fingerprintConfig } from "../statistics/fingerprint";
 import { buildTrainingTypeStats, type TrainingTypeStats } from "@goldear/core";
 import { HomeScreen } from "../ui/HomeScreen";
 import { DEFAULT_INTERVAL_CONFIG, IntervalConfig as IntervalConfigScreen } from "../ui/IntervalConfig";

@@ -8,6 +8,7 @@ export type {
   SampleManifestV1,
   SampleRootV1,
 } from "./audio/types";
+export { sha256Hex } from "./crypto/sha256";
 export {
   majorDegreeOffset,
   midiForDegreeInRange,
@@ -42,6 +43,8 @@ export type {
   ScaleDegreeQuestion,
 } from "./features/scale-degree/model";
 export type { AnswerOption, TrainingExercise } from "./session/exercise";
+export { createTrainingSessionController } from "./session/controller";
+export type { TrainingSessionController } from "./session/controller";
 export { createTrainingState, trainingReducer } from "./session/reducer";
 export type {
   TrainingAction,
@@ -60,5 +63,11 @@ export type {
   QuestionV1,
   SessionV1,
 } from "./session/types";
+export { fingerprintConfig, normalizeFingerprintPayload } from "./statistics/fingerprint";
+export type { FingerprintResult, FingerprintSource } from "./statistics/fingerprint";
 export { buildTrainingTypeStats } from "./statistics/recent-training";
 export type { TrainingTypeStats, TrendPoint } from "./statistics/recent-training";
+export type { AudioPlaybackResult, AudioPort } from "./ports/audio";
+export type { LifecyclePort } from "./ports/lifecycle";
+export type { PreferencesPort } from "./ports/preferences";
+export type { TrainingRepository } from "./ports/repository";

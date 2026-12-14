@@ -312,7 +312,7 @@ git commit -m "refactor: extract shared training core"
 - Consumes: `TrainingState`, `TrainingAction`, `TrainingExercise`, `AudioPlanV1`, and the existing repository method set.
 - Produces: `sha256Hex(input: string | Uint8Array): string`, `TrainingSessionController`, `AudioPort`, `LifecyclePort`, `PreferencesPort`, and `TrainingRepository`.
 
-- [ ] **Step 1: Add known SHA-256 vectors and controller lifecycle tests**
+- [x] **Step 1: Add known SHA-256 vectors and controller lifecycle tests**
 
 In `packages/core/src/crypto/sha256.test.ts`, assert:
 
@@ -330,17 +330,17 @@ describe("sha256Hex", () => {
 
 In `packages/core/src/session/controller.test.ts`, port the existing hook fixture and assert the exact phase sequence `preparing`, `playing`, `awaiting-answer`, `persisting`, `feedback`, `completed`, plus save failure/retry, audio interruption exclusion, creation failure/exit, and final `endedAt` ordering.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run packages/core/src/crypto/sha256.test.ts packages/core/src/session/controller.test.ts`
 
 Expected: FAIL because `sha256Hex` and `TrainingSessionController` are missing.
 
-- [ ] **Step 3: Implement the pure SHA-256 and shared ports**
+- [x] **Step 3: Implement the pure SHA-256 and shared ports**
 
 Implement a dependency-free SHA-256 using 32-bit operations and `TextEncoder`; return lowercase 64-character hex. Define the four port interfaces exactly as specified in `docs/superpowers/specs/2026-12-14-wechat-mini-program-parity-design.md` sections 6.1 and 7.
 
-- [ ] **Step 4: Implement `TrainingSessionController`**
+- [x] **Step 4: Implement `TrainingSessionController`**
 
 Translate the existing hook ownership into class fields rather than React refs. Required public shape:
 
@@ -362,11 +362,11 @@ export interface TrainingSessionController {
 
 Use monotonically increasing lifecycle and playback generations, one in-flight persistence record, one creation promise, and explicit operation booleans. Emit only after reducer state changes. `dispose()` unsubscribes lifecycle/audio listeners, retires promises, cancels playback, and never mutates persisted truth.
 
-- [ ] **Step 5: Convert the React hook to a thin adapter**
+- [x] **Step 5: Convert the React hook to a thin adapter**
 
 `useTrainingSession` creates one controller for the dependency identity, subscribes with `useSyncExternalStore`, disposes on unmount, and returns controller commands plus `state`. It contains no direct `document`, persistence reconciliation, audio generation, or reducer transition logic.
 
-- [ ] **Step 6: Verify exact PWA behavior**
+- [x] **Step 6: Verify exact PWA behavior**
 
 Run:
 
@@ -378,7 +378,7 @@ npm run e2e
 
 Expected: controller tests pass; existing 89 hook tests either remain as wrapper tests or move their behavior assertions to core; total protected behavior remains green; E2E remains 13 passed / 1 skipped.
 
-- [ ] **Step 7: Commit the shared controller**
+- [x] **Step 7: Commit the shared controller**
 
 ```bash
 git add packages/core/src apps/pwa/src/session/use-training-session.ts apps/pwa/src/session/use-training-session.test.tsx apps/pwa/src/audio/audio-engine.ts apps/pwa/src/storage/db.ts apps/pwa/src/storage/preferences.ts

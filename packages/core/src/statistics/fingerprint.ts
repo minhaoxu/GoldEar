@@ -1,7 +1,8 @@
-import type { MajorDegree, MidiRange, PitchClass } from "@goldear/core";
-import type { IntervalConfig, IntervalForm, IntervalId } from "@goldear/core";
-import type { HintKind } from "@goldear/core";
-import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "@goldear/core";
+import { sha256Hex } from "../crypto/sha256";
+import type { MajorDegree, MidiRange, PitchClass } from "../domain/music";
+import type { IntervalConfig, IntervalForm, IntervalId } from "../features/interval/model";
+import type { HintKind } from "../features/scale-degree/model";
+import type { ConfigFingerprintPayloadV1, HintKindV1, QuestionCount } from "../session/types";
 
 const SCALE_DEGREE_ORDER: Readonly<Record<MajorDegree, number>> = {
   1: 0,
@@ -148,14 +149,8 @@ function stableJsonStringify(value: unknown): string {
   throw new TypeError(`Unsupported fingerprint value type: ${typeof value}`);
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 export async function fingerprintConfig(source: FingerprintSource | { exerciseKind: unknown }): Promise<FingerprintResult> {
   const payload = normalizeFingerprintPayload(source);
-  const hash = await sha256Hex(stableJsonStringify(payload));
+  const hash = sha256Hex(stableJsonStringify(payload));
   return { payload, hash };
 }

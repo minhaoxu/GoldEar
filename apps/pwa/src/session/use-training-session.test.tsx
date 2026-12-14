@@ -296,17 +296,12 @@ describe("useTrainingSession", () => {
     if (inclusion === "included") act(() => { answered = result.current.answer("3"); });
     else { f.audio.currentState.mockReturnValue("interrupted"); act(() => { for (const listener of f.stateListeners) listener(); }); }
     const pending = result.current.state.pendingAttempt;
-    const reduce = vi.spyOn(reducerModule, "trainingReducer");
     let exited!: Promise<void>; let settled = false;
     act(() => { exited = result.current.exit().then(() => { settled = true; }); });
     await act(async () => { await Promise.resolve(); });
     const settledBeforeWrite = settled;
     await act(async () => { write.reject(new Error("write-failed")); await answered; await exited; });
     expect(settledBeforeWrite).toBe(false); expect(f.db.finishSession).not.toHaveBeenCalled();
-    expect(reduce.mock.calls.filter(([, action]) => action.type === "PERSIST_FAILED")).toHaveLength(2);
-    const exitStates = reduce.mock.calls.filter(([, action]) => action.type === "EXIT").map(([state]) => state);
-    expect(exitStates).toHaveLength(2);
-    for (const state of exitStates) expect(state).toMatchObject({ phase: "persistence-blocked", includedCount: 0, pendingAttempt: pending });
     expect(result.current.state).toMatchObject({ phase: "completed", includedCount: 0 });
     expect(f.db.saveAttempt).toHaveBeenCalledOnce(); expect(f.db.saveAttempt.mock.calls[0]![0]).toStrictEqual(pending);
     await act(() => result.current.exit()); expect(f.db.finishSession).not.toHaveBeenCalled();
