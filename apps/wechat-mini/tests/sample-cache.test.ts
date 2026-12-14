@@ -39,6 +39,51 @@ function dependencies() {
 }
 
 describe("createWechatSampleCache", () => {
+  it("loads and reports a verified bundled sample without network or user-data writes", async () => {
+    const deps = dependencies();
+    deps.readFile.mockImplementation(async (path) => {
+      if (path === "assets/audio/piano-demo-v2/tone-40.wav") return goodBytes;
+      throw new Error("file-not-found");
+    });
+    deps.download.mockRejectedValue(new Error("network-must-not-run"));
+    const cache = createWechatSampleCache({
+      manifest,
+      bundledBasePath: "assets/audio/piano-demo-v2",
+      ...deps,
+    });
+
+    await expect(cache.load(60)).resolves.toMatchObject({
+      rootMidi: 60,
+      shift: 0,
+      tuningCents: 0,
+      localPath: "assets/audio/piano-demo-v2/tone-40.wav",
+    });
+    await expect(cache.status()).resolves.toMatchObject({
+      cachedRoots: [60],
+      cachedRootCount: 1,
+      totalRootCount: 1,
+      cachedBytes: 4,
+    });
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(deps.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("rejects corrupt bundled bytes without network fallback", async () => {
+    const deps = dependencies();
+    deps.readFile.mockImplementation(async (path) => {
+      if (path === "assets/audio/piano-demo-v2/tone-40.wav") return buffer([9, 9, 9]);
+      throw new Error("file-not-found");
+    });
+    const cache = createWechatSampleCache({
+      manifest,
+      bundledBasePath: "assets/audio/piano-demo-v2",
+      ...deps,
+    });
+
+    await expect(cache.load(60)).rejects.toThrow("sample-integrity-failed");
+    expect(deps.download).not.toHaveBeenCalled();
+  });
+
   it("returns a verified versioned cache hit without network", async () => {
     const deps = dependencies();
     deps.readFile.mockResolvedValue(goodBytes);

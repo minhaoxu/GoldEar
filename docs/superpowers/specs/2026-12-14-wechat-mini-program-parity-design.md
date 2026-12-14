@@ -1,5 +1,7 @@
 # GoldEar 微信小程序等价复刻与目录整理设计
 
+> **Superseded audio decision:** `docs/superpowers/specs/2026-12-14-bundled-audio-v2-design.md` replaces the remote-download/cache decisions for current implementation. Historical rationale below remains unchanged.
+
 **状态：** 按用户授权的默认策略批准，可直接进入实施计划；所有默认决策集中记录在本文，留待事后 review。
 
 **日期：** 2026-12-14

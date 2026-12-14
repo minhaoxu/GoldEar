@@ -27,7 +27,8 @@ export interface WechatSampleCache {
 
 type SampleCacheDependencies = Readonly<{
   manifest: SampleManifestV1;
-  baseUrl: string;
+  baseUrl?: string;
+  bundledBasePath?: string;
   userDataPath: string;
   readFile(path: string): Promise<ArrayBuffer>;
   writeFile(path: string, data: ArrayBuffer): Promise<void>;
@@ -140,6 +141,12 @@ function normalizedBaseUrl(baseUrl: string): string {
   return baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
 }
 
+function normalizedBundledBasePath(path: string): string {
+  const value = path.replace(/^\/+|\/+$/g, "");
+  if (!value || value.split("/").includes("..")) throw new Error("sample-bundled-path-invalid");
+  return value;
+}
+
 function fileName(path: string): string {
   const segments = path.split("/");
   const name = segments[segments.length - 1];
@@ -153,10 +160,15 @@ function validHash(data: ArrayBuffer, expected: string): boolean {
 
 export function createWechatSampleCache(dependencies: SampleCacheDependencies): WechatSampleCache {
   const pending = new Map<number, Promise<CachedSample>>();
-  const baseUrl = normalizedBaseUrl(dependencies.baseUrl);
+  const baseUrl = dependencies.baseUrl ? normalizedBaseUrl(dependencies.baseUrl) : null;
+  const bundledBasePath = dependencies.bundledBasePath
+    ? normalizedBundledBasePath(dependencies.bundledBasePath)
+    : null;
+  if (!baseUrl && !bundledBasePath) throw new Error("sample-source-required");
 
   const localPathFor = (path: string) =>
     `${dependencies.userDataPath}/golden-ear-audio/${dependencies.manifest.assetVersion}/${fileName(path)}`;
+  const bundledPathFor = (path: string) => `${bundledBasePath}/${fileName(path)}`;
 
   async function loadFresh(targetMidi: number): Promise<CachedSample> {
     const selection = selectSample(dependencies.manifest, targetMidi);
@@ -171,6 +183,24 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
       }
     } catch {
       // A missing or unreadable cache is a normal first-use path.
+    }
+
+    if (bundledBasePath) {
+      const bundledPath = bundledPathFor(sample.path);
+      let bundled: ArrayBuffer;
+      try {
+        bundled = await dependencies.readFile(bundledPath);
+      } catch {
+        throw new Error("bundled-sample-read-failed");
+      }
+      if (!validHash(bundled, sample.sha256)) throw new Error("sample-integrity-failed");
+      return {
+        data: bundled,
+        rootMidi: selection.rootMidi,
+        shift: selection.shift,
+        tuningCents: selection.tuningCents,
+        localPath: bundledPath,
+      };
     }
 
     const downloaded = await dependencies.download(`${baseUrl}${sample.path}`);
@@ -194,7 +224,16 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
       let cachedBytes = 0;
       for (const sample of dependencies.manifest.samples) {
         try {
-          const data = await dependencies.readFile(localPathFor(sample.path));
+          let data: ArrayBuffer;
+          try {
+            data = await dependencies.readFile(localPathFor(sample.path));
+            if (!validHash(data, sample.sha256) && bundledBasePath) {
+              data = await dependencies.readFile(bundledPathFor(sample.path));
+            }
+          } catch (error) {
+            if (!bundledBasePath) throw error;
+            data = await dependencies.readFile(bundledPathFor(sample.path));
+          }
           if (!validHash(data, sample.sha256)) continue;
           cachedRoots.push(sample.rootMidi);
           cachedBytes += data.byteLength;

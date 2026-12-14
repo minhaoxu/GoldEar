@@ -5,10 +5,7 @@ import {
   type ScaleDegreeConfig,
   type TrainingRepository,
 } from "../shared-generated/index.js";
-import {
-  MINI_PROGRAM_BASE_LIBRARY,
-  PIANO_DEMO_BASE_URL,
-} from "../config/runtime";
+import { MINI_PROGRAM_BASE_LIBRARY } from "../config/runtime";
 import { assertWebAudioCompatibility } from "../platform/audio/compatibility";
 import {
   createWechatAudioAssetIO,
@@ -57,7 +54,7 @@ async function createServices(): Promise<WechatServices> {
   const io = createWechatAudioAssetIO(wx as unknown as WechatAudioAssetApi);
   const sampleCache = createWechatSampleCache({
     manifest: PIANO_DEMO_MANIFEST,
-    baseUrl: PIANO_DEMO_BASE_URL,
+    bundledBasePath: "assets/audio/piano-demo-v2",
     ...io,
   });
   const audio = createWechatAudioEngine({

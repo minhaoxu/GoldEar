@@ -249,29 +249,29 @@ git commit -m "feat: migrate training audio to piano demo v2"
 - Consumes: package-relative bundled path `assets/audio/piano-demo-v2`.
 - Produces: `createWechatSampleCache` bundled mode, no production base URL/download dependency, and `status()` reporting 7/7 bundled roots.
 
-- [ ] **Step 1: Add failing bundle-only cache tests**
+- [x] **Step 1: Add failing bundle-only cache tests**
 
 Tests make user-cache reads fail, make bundled-path reads return valid bytes, and make network download throw if called. Assert `load()` succeeds with the bundled path, `status()` returns seven verified roots for the production manifest, and corrupt bundled bytes reject without network fallback.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npm run test --workspace @goldear/wechat-mini -- tests/sample-cache.test.ts`
 
 Expected: FAIL because baseUrl is required and package paths are not tried.
 
-- [ ] **Step 3: Implement explicit bundled mode**
+- [x] **Step 3: Implement explicit bundled mode**
 
 Add `bundledBasePath` and optional `baseUrl`. In bundle-only production mode: read and hash the package path; do not write `USER_DATA_PATH`; do not invoke download; report package bytes in status. Preserve the remote adapter tests as isolated optional capability tests.
 
-- [ ] **Step 4: Switch production services to bundled mode**
+- [x] **Step 4: Switch production services to bundled mode**
 
 Remove `PIANO_DEMO_BASE_URL` from runtime config and service construction. Pass `bundledBasePath: "assets/audio/piano-demo-v2"`; retain file-system read only. Remove unused `wx.downloadFile` from the production ambient API only if no isolated adapter needs it.
 
-- [ ] **Step 5: Update docs and external gates**
+- [x] **Step 5: Update docs and external gates**
 
 Remove legal download domain from current required gates, state that v2 is first-launch offline, and keep DevTools/AppID/licensing/iPhone listening PENDING. Do not rewrite historical v1 deployment evidence.
 
-- [ ] **Step 6: Verify and commit bundle-only runtime**
+- [x] **Step 6: Verify and commit bundle-only runtime**
 
 ```bash
 npm run check:wechat

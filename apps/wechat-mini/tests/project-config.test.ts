@@ -44,4 +44,13 @@ describe("native Mini Program project", () => {
       ],
     });
   });
+
+  it("wires production audio to the bundled v2 path without a remote base URL", async () => {
+    const [services, runtime] = await Promise.all([
+      readFile(resolve(projectRoot, "miniprogram/runtime/services.ts"), "utf8"),
+      readFile(resolve(projectRoot, "miniprogram/config/runtime.ts"), "utf8"),
+    ]);
+    expect(services).toContain('bundledBasePath: "assets/audio/piano-demo-v2"');
+    expect(`${services}\n${runtime}`).not.toContain("PIANO_DEMO_BASE_URL");
+  });
 });

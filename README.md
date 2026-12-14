@@ -35,14 +35,14 @@ PWA 构建输出位于 `apps/pwa/dist/`。现有 CloudBase 线上版本没有在
 2. 在微信开发者工具导入 `apps/wechat-mini/`；
 3. 默认提交配置使用 `touristappid` 并仅在本地开发时关闭合法域名校验；
 4. 真机验收时，把 `project.private.config.json.example` 复制为 Git 忽略的 `project.private.config.json` 并填入已注册 AppID；
-5. 在微信后台把音频 HTTPS host 配置为合法 download 域名；
-6. 按 `docs/verification/wechat-mini-program.md` 执行真机清单。
+5. 运行 `npm run build:wechat` 后，七个 `piano-demo-v2` WAV 已直接包含在主包，不需要音频 download 域名；
+6. 按 `docs/verification/wechat-mini-program.md` 执行真机听感清单。
 
 真实 AppID、AppSecret、上传私钥、CloudBase 凭证与用户音频缓存不得提交。
 
 ## 验收口径
 
 - PWA 保留原有功能、中文文案、IndexedDB 数据契约、Service Worker 和浏览器 E2E；
-- 微信端使用 `wx.createWebAudioContext`、按需下载并校验同一批 WAV、generation storage、App hide/show 和 UpdateManager；
+- 微信端使用 `wx.createWebAudioContext`、包内 hash 校验 WAV、generation storage、App hide/show 和 UpdateManager；
 - 自动化比较源码 core 与微信生成 core 的 fingerprint、题目、AudioPlan、reducer、统计和 repository 行为；
-- 微信开发者工具、合法域名及 iPhone 微信听感/后台/离线验收属于外部人工 Gate，未执行时只能标记 `PENDING`。
+- 微信开发者工具及 iPhone 微信听感/后台验收属于外部人工 Gate，未执行时只能标记 `PENDING`；音频包内可用不再依赖域名或首次联网。

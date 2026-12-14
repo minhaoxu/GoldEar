@@ -1,6 +1,6 @@
 # 微信小程序等价复刻验证
 
-**状态：** 自动化 PASS；微信开发者工具、注册 AppID、合法 download 域名、iPhone 微信真机和样本公开分发授权 PENDING。
+**状态：** 自动化 PASS；微信开发者工具、注册 AppID、iPhone 微信真机听感和样本公开分发授权 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
 
 **日期：** 2026-12-14
 
@@ -42,7 +42,7 @@
 | 题型趋势隔离 | 调内音级/音程 | 调内音级/音程 | PWA E2E、statistics page flow |
 | 重置保留最后配置 | IndexedDB clear + localStorage | generation switch + 独立偏好键 | PWA E2E、storage tests、repository contract |
 | 更新期间协调 | Service Worker prompt | UpdateManager coordinator | PWA App tests、update coordinator tests |
-| 在线使用后离线音频 | Service Worker runtime cache | hash 校验后的用户文件缓存 | PWA offline E2E、sample cache tests |
+| 首次离线音频 | Service Worker 生成物 | 主包内七根音并逐文件 hash 校验 | PWA offline E2E、bundled asset/cache tests |
 | 音频诊断和状态 | 设置页 | 原生设置页 | PWA settings tests、native page artifact tests |
 
 ## 自动化证据
@@ -61,7 +61,7 @@
 - 微信 TypeScript、共享生成和包体审计通过；
 - 微信共享生成：`24` 个 JavaScript 模块及对应 declarations；
 - 微信主包审计：`169307` bytes，小于 `2097152` bytes；
-- 微信小程序包内 WAV：`0`。
+- 微信小程序包内 WAV：`7` 个 `piano-demo-v2` mono PCM 文件。
 
 ### `npm run e2e`
 
@@ -69,12 +69,12 @@
 
 ### 双端 parity
 
-- scale-degree fingerprint：`393e6d4d947089bea8f243428c10389c21ccf53cd78817019af1d61f806d39c5`；
-- interval fingerprint：`6bc89e2442838d3d015fcaf6cbff00c532ea74b9eb5a37f569b7d36e1f7ce5db`；
+- scale-degree v2 fingerprint：`79fd39d8603489f6be0a0c019c8cfc48d2b553b00a86437efb944fdc9512da43`；
+- interval v2 fingerprint：`69effc06c3d3b186df95aed79fe64ce08bd7a08fcb6cbbf79bc0437fa138106c`；
 - 源码 core 与微信生成 core 的 fingerprint、固定题目、AudioPlan、reducer 和统计结果逐值相同；
 - IndexedDB 与微信 generation storage 通过同一 `TrainingRepository` 合同；
 - `shared-generated/manifest.json` 中每个 JavaScript 模块均完成 SHA-256 字节校验；
-- 应用目录不含 `resource/`、真实 private config、私钥或 WAV。
+- 应用目录不含 `resource/`、真实 private config 或私钥；微信包只含七个批准的 v2 WAV。
 - native runtime 集成完成 10 次播放/作答/持久化/NEXT，验证 `endedAt`、10 个 attempts 和一个完整趋势点；
 - Settings 只把 hash 有效的缓存根音计为离线可用，并显示 asset version、根音数量和字节数；
 - `npm audit --omit=dev --json`：生产依赖漏洞 `0`；
@@ -102,13 +102,13 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `tone-28.wav` | `2860ed35618ee617fe8be838bc7057199a93853784bcabb02ef305fbcfdb9538` |
-| `tone-34.wav` | `14c82e01a63ea7e0644de60987f7d9728aadd5feb93ca49a087aae0d3321ca34` |
-| `tone-40.wav` | `a404a15f3264ce0cc9c947980034b41919bf78ba60162d85d5ab6e33fb31505d` |
-| `tone-46.wav` | `e0222b1140f411e94806c42d57d616eabdaec1f2530f90f74aa86026ec9c976c` |
-| `tone-52.wav` | `fdeb2ea3a20e83f930af2ea0889928ef93227335fc545b6c5909d18703eda98f` |
-| `tone-58.wav` | `1031a44d4d5ded924866777cb7c9beadeaf7aa363ac1294e6249f0b8a9e28694` |
-| `tone-64.wav` | `189daaf50b8c77427315bd25b6f8d3dd9f6d2ba4d6020a393b173367217dd4fb` |
+| `tone-28.wav` | `e012d4e4db34d8b616afde8d4ce11813b69d55eaa6b59835d8a40ec6b85858dc` |
+| `tone-34.wav` | `283ff09066ff6fa14d526259c410e08c24bcd078267fa5d92acba5233dfab811` |
+| `tone-40.wav` | `dc3844b09d6cf9b8b36cffc7bd92dd8131a87210cc47bb08fd12a15bc01794b1` |
+| `tone-46.wav` | `25cbc80d92834a0fcac304119c3669ce316199f31391eccd80de00cd1f7eacd8` |
+| `tone-52.wav` | `86dc623823b33cd91cbab8afe3d969ac06b9f43cc98685f9734966a286a0362d` |
+| `tone-58.wav` | `b142269ca59cf9c8c296aeddcdc72b53a08fe4b4f970dc4b70fe950277ebb5d7` |
+| `tone-64.wav` | `2eda53404e16d371877e1ffa3474a4791955f09433a17a5de5acb15291ff96f1` |
 
 ## 外部 Gate
 
@@ -116,7 +116,6 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 | --- | --- | --- |
 | 微信开发者工具打开项目 | PENDING：本机 `/Applications` 未找到微信开发者工具 | 安装工具，导入 `apps/wechat-mini/`，构建/预览无错误 |
 | 注册小程序 AppID | PENDING | 将真实 AppID 写入 Git 忽略的 `project.private.config.json` |
-| 合法 download 域名 | PENDING | 在微信后台配置音频 HTTPS host，真机下载成功 |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
 | iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
 
@@ -128,8 +127,8 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 4. 第二组只答三题后退出，不新增趋势点；
 5. 完成一组 10 题调内音级，趋势只出现在调内音级；
 6. 重置后两种趋势清空，最后配置保留；
-7. 在线使用目标样本后断网重启，缓存样本仍可训练和保存；
-8. 未缓存样本在离线时明确失败，不静音通过；
+7. 首次安装后直接断网启动，七个包内根音仍可训练和保存；
+8. 设置页显示 `piano-demo-v2`、`7 / 7` 根音和约 926 KB；
 9. 训练时切后台或锁屏，当前题排除，回前台后必须点按恢复；
 10. 音频诊断、版本提示与安全更新时机正确。
 
