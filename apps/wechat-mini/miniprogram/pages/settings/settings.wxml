@@ -3,7 +3,7 @@
   <text class="eyebrow">设备与数据</text>
   <view class="title">设置</view>
   <view class="card"><view class="section-title">音频</view><text class="muted">当前状态：{{audioState}}</text><button class="primary full-width" disabled="{{busy}}" bindtap="diagnostic">{{busy ? '正在播放…' : '播放诊断音'}}</button></view>
-  <view class="card"><view class="section-title">微信本地存储</view><text class="muted">{{storageState}}</text><text class="muted storage-note">训练记录保存在当前微信账号与本机的小程序存储中。</text></view>
+  <view class="card"><view class="section-title">微信本地存储</view><text class="muted">{{storageState}}</text><text class="storage-note">音频离线缓存</text><text class="muted storage-note">{{audioCacheState}}</text><text class="muted storage-note">训练记录保存在当前微信账号与本机的小程序存储中。</text></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <update-prompt available="{{updateAvailable}}" requested="{{updateRequested}}" disabled="{{busy}}" bindapply="applyUpdate" />
 </view>

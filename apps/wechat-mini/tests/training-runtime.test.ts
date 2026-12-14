@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { buildTrainingTypeStats } from "@goldear/core";
 import type {
   AudioPort,
   QuestionV1,
@@ -8,10 +9,13 @@ import type {
 } from "@goldear/core";
 
 import { createAppLifecycle } from "../miniprogram/platform/lifecycle/app-lifecycle";
+import { openWechatTrainingRepository } from "../miniprogram/platform/storage/training-repository";
+import { buildTrainingView } from "../miniprogram/view-models/training";
 import {
   createTrainingRuntime,
   withRememberedTrainingConfig,
 } from "../miniprogram/runtime/training-runtime";
+import { createWxStorageFixture } from "./wx-storage-fixture";
 
 const session: SessionV1 = {
   schemaVersion: 1,
@@ -58,6 +62,65 @@ function question(id: string): QuestionV1 {
 }
 
 describe("createTrainingRuntime", () => {
+  it("completes and scores a persisted ten-question native runtime", async () => {
+    const lifecycle = createAppLifecycle();
+    const storage = createWxStorageFixture();
+    let generation = 0;
+    const repository = await openWechatTrainingRepository(
+      storage.api,
+      () => `generation-${generation += 1}`,
+    );
+    const audio: AudioPort = {
+      resumeFromUserGesture: vi.fn().mockResolvedValue(undefined),
+      play: vi.fn().mockResolvedValue("completed"),
+      cancel: vi.fn(),
+      currentState: vi.fn(() => "running"),
+      subscribeState: vi.fn(() => () => undefined),
+    };
+    let questionNumber = 0;
+    const exercise: TrainingExercise = {
+      kind: "scale-degree",
+      title: "调内音级",
+      awaitingAnswerText: "请选择你听到的音级",
+      promptReplayLabel: "重播目标音",
+      answerOptions: [{ value: "1", label: "1级" }, { value: "3", label: "3级" }],
+      answerLabel: (answer) => `${answer}级`,
+      nextQuestion: () => question(`persisted-question-${questionNumber += 1}`),
+      buildFeedback: () => [],
+    };
+    let now = 100;
+    const runtime = createTrainingRuntime({
+      audio,
+      repository,
+      lifecycle,
+      exercise,
+      now: () => now += 10,
+      session,
+      questionCount: 10,
+      onActiveChange: vi.fn(),
+    });
+
+    await runtime.controller.start();
+    for (let index = 0; index < 10; index += 1) {
+      expect(buildTrainingView(runtime.controller.getState(), exercise).answers).toHaveLength(2);
+      await runtime.controller.answer("1");
+      expect(runtime.controller.getState()).toMatchObject({ phase: "feedback", includedCount: index + 1 });
+      await runtime.controller.next();
+    }
+
+    expect(runtime.controller.getState().phase).toBe("completed");
+    const [sessions, attempts] = await Promise.all([
+      repository.listSessions(),
+      repository.listAttempts(),
+    ]);
+    expect(sessions).toEqual([expect.objectContaining({ id: session.id, endedAt: expect.any(Number) })]);
+    expect(attempts).toHaveLength(10);
+    expect(buildTrainingTypeStats({ exerciseKind: "scale-degree", sessions, attempts }).points).toEqual([
+      expect.objectContaining({ questionCount: 10, correctCount: 10, score: 1 }),
+    ]);
+    runtime.dispose();
+  });
+
   it("keeps durable session creation successful when preference storage throws", async () => {
     const createSession = vi.fn().mockResolvedValue(undefined);
     const base = {

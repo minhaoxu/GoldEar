@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "lint": "eslint miniprogram tests --config ../../eslint.config.js",
     "test": "vitest run --root .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "check": "npm run test && npm run typecheck"
+    "check": "npm run lint && npm run test && npm run typecheck"
   },
   "dependencies": {
     "@goldear/core": "0.0.0"

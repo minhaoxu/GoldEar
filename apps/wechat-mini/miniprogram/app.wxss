@@ -17,6 +17,8 @@ button {
 
 button::after { border: 0; }
 button[disabled] { opacity: .52; }
+button:active, button:focus { background: #ece2cb; border-color: #a47a29; }
+.primary:active, .primary:focus { color: #fff8f0; background: #414552; border-color: #414552; }
 
 .page-shell { box-sizing: border-box; min-height: 100vh; padding: 40rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); }
 .eyebrow { color: #a47a29; font-size: 24rpx; font-weight: 700; letter-spacing: 3rpx; }

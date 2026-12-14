@@ -449,4 +449,3 @@ npm run build:wechat
 10. 保留隔离分支供用户事后 review，不主动修改或合并 `master`。
 
 任何提交都不得包含 `resource/`、真实 AppID 私有配置、AppSecret、私钥、CloudBase 凭证、微信上传密钥或生成的本地缓存。
-

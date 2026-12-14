@@ -847,4 +847,3 @@ git commit -m "docs: record WeChat parity verification"
 - [ ] **Step 6: Hand off for post-review without merging**
 
 Report the worktree path, branch, commit list, automated evidence, exact external PENDING gates, and review entry points. Keep the worktree and branch intact. Do not call `exit_worktree`, merge, push, upload, deploy, or publish unless the user explicitly requests it.
-

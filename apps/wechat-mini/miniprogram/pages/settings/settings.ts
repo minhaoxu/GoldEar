@@ -3,6 +3,7 @@ import type { PageInstance } from "../../types/page";
 
 type SettingsData = {
   audioState: string;
+  audioCacheState: string;
   storageState: string;
   busy: boolean;
   error: string;
@@ -14,12 +15,14 @@ let services: WechatServices | null = null;
 let unsubscribeAudio: (() => void) | null = null;
 let unsubscribeUpdate: (() => void) | null = null;
 
-function refresh(page: PageInstance<SettingsData>): void {
+async function refresh(page: PageInstance<SettingsData>): Promise<void> {
   if (!services) return;
   const storage = wx.getStorageInfoSync();
   const update = services.appStore.updates.getState();
+  const cache = await services.audioCache.status();
   page.setData({
     audioState: services.audio.currentState(),
+    audioCacheState: `音频离线缓存：${cache.cachedRootCount} / ${cache.totalRootCount} 个根音 · ${Math.round(cache.cachedBytes / 1024)} KB · ${cache.assetVersion}`,
     storageState: `微信本地存储：${storage.currentSize} KB / ${storage.limitSize} KB`,
     updateAvailable: update.available,
     updateRequested: update.requested,
@@ -30,6 +33,7 @@ function refresh(page: PageInstance<SettingsData>): void {
 Page({
   data: {
     audioState: "尚未启用",
+    audioCacheState: "正在检查音频离线缓存…",
     storageState: "正在检查微信本地存储…",
     busy: false,
     error: "",
@@ -41,9 +45,9 @@ Page({
       services = await getWechatServices();
       unsubscribeAudio?.();
       unsubscribeUpdate?.();
-      unsubscribeAudio = services.audio.subscribeState(() => refresh(this));
-      unsubscribeUpdate = services.appStore.updates.subscribe(() => refresh(this));
-      refresh(this);
+      unsubscribeAudio = services.audio.subscribeState(() => { void refresh(this); });
+      unsubscribeUpdate = services.appStore.updates.subscribe(() => { void refresh(this); });
+      await refresh(this);
     } catch {
       this.setData({ error: "无法读取音频和本地存储状态。" });
     }
@@ -66,7 +70,7 @@ Page({
         assetVersion: "piano-demo-v1",
         events: [{ midi: 60, startMs: 0, durationMs: 900, velocity: 0.8 }],
       });
-      refresh(this);
+      await refresh(this);
     } catch {
       this.setData({ error: "诊断音播放失败，请检查音频后重试。" });
     } finally {
@@ -78,12 +82,12 @@ Page({
     if (!services) return;
     try {
       await services.appStore.updates.apply();
-      refresh(this);
+      await refresh(this);
     } catch (error) {
       if (error instanceof Error && error.message === "update-application-blocked") {
         this.setData({ error: "训练或确认操作结束后才能更新。" });
       } else {
-        refresh(this);
+        await refresh(this);
       }
     }
   },

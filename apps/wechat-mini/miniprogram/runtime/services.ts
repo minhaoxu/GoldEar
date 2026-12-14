@@ -14,6 +14,7 @@ import {
   createWechatAudioAssetIO,
   createWechatSampleCache,
   type WechatAudioAssetApi,
+  type WechatSampleCache,
 } from "../platform/audio/sample-cache";
 import {
   createWechatAudioEngine,
@@ -31,6 +32,7 @@ export type PendingTraining =
 export type WechatServices = Readonly<{
   appStore: AppStore;
   audio: AudioPort;
+  audioCache: WechatSampleCache;
   preferences: ReturnType<typeof createWechatPreferences>;
   repository: TrainingRepository;
   randomUUID(): string;
@@ -62,7 +64,7 @@ async function createServices(): Promise<WechatServices> {
     createContext: () => wx.createWebAudioContext() as unknown as WechatWebAudioContext,
     sampleCache,
   });
-  return { appStore, audio, preferences, repository, randomUUID };
+  return { appStore, audio, audioCache: sampleCache, preferences, repository, randomUUID };
 }
 
 export function initializeWechatServices(): Promise<WechatServices> {

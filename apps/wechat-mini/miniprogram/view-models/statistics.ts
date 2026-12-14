@@ -28,13 +28,23 @@ export function createStatisticsRequestCoordinator(repository: TrainingRepositor
   return {
     async load(): Promise<StatisticsPageModel | null> {
       const request = ++generation;
-      const next = await loadStatisticsPage(repository);
-      return request === generation ? next : null;
+      try {
+        const next = await loadStatisticsPage(repository);
+        return request === generation ? next : null;
+      } catch (error) {
+        if (request !== generation) return null;
+        throw error;
+      }
     },
     async reset(): Promise<StatisticsPageModel | null> {
       const request = ++generation;
-      const next = await resetStatisticsPage(repository);
-      return request === generation ? next : null;
+      try {
+        const next = await resetStatisticsPage(repository);
+        return request === generation ? next : null;
+      } catch (error) {
+        if (request !== generation) return null;
+        throw error;
+      }
     },
     invalidate(): void {
       generation += 1;

@@ -14,6 +14,13 @@ export type CachedSample = Readonly<{
 
 export interface WechatSampleCache {
   load(targetMidi: number): Promise<CachedSample>;
+  status(): Promise<{
+    assetVersion: string;
+    cachedRoots: number[];
+    cachedRootCount: number;
+    totalRootCount: number;
+    cachedBytes: number;
+  }>;
   clearMemory(): void;
 }
 
@@ -147,11 +154,14 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
   const pending = new Map<number, Promise<CachedSample>>();
   const baseUrl = normalizedBaseUrl(dependencies.baseUrl);
 
+  const localPathFor = (path: string) =>
+    `${dependencies.userDataPath}/golden-ear-audio/${dependencies.manifest.assetVersion}/${fileName(path)}`;
+
   async function loadFresh(targetMidi: number): Promise<CachedSample> {
     const selection = selectSample(dependencies.manifest, targetMidi);
     const sample = dependencies.manifest.samples.find((entry) => entry.rootMidi === selection.rootMidi);
     if (!sample) throw new Error("sample-manifest-root-missing");
-    const localPath = `${dependencies.userDataPath}/golden-ear-audio/${dependencies.manifest.assetVersion}/${fileName(sample.path)}`;
+    const localPath = localPathFor(sample.path);
 
     try {
       const cached = await dependencies.readFile(localPath);
@@ -177,6 +187,27 @@ export function createWechatSampleCache(dependencies: SampleCacheDependencies): 
       });
       pending.set(targetMidi, operation);
       return operation;
+    },
+    async status() {
+      const cachedRoots: number[] = [];
+      let cachedBytes = 0;
+      for (const sample of dependencies.manifest.samples) {
+        try {
+          const data = await dependencies.readFile(localPathFor(sample.path));
+          if (!validHash(data, sample.sha256)) continue;
+          cachedRoots.push(sample.rootMidi);
+          cachedBytes += data.byteLength;
+        } catch {
+          // Missing roots are expected until the matching range is used online.
+        }
+      }
+      return {
+        assetVersion: dependencies.manifest.assetVersion,
+        cachedRoots,
+        cachedRootCount: cachedRoots.length,
+        totalRootCount: dependencies.manifest.samples.length,
+        cachedBytes,
+      };
     },
     clearMemory() {
       pending.clear();

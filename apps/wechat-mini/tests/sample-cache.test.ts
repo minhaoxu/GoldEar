@@ -88,6 +88,31 @@ describe("createWechatSampleCache", () => {
     expect(deps.download).toHaveBeenCalledTimes(2);
     expect(deps.writeFile).not.toHaveBeenCalled();
   });
+
+  it("reports only hash-verified roots as offline-ready", async () => {
+    const deps = dependencies();
+    deps.readFile.mockResolvedValue(goodBytes);
+    const cache = createWechatSampleCache({
+      manifest,
+      baseUrl: "https://assets.example.test",
+      ...deps,
+    });
+
+    await expect(cache.status()).resolves.toEqual({
+      assetVersion: "piano-test-v1",
+      cachedRoots: [60],
+      cachedRootCount: 1,
+      totalRootCount: 1,
+      cachedBytes: 4,
+    });
+
+    deps.readFile.mockResolvedValue(buffer([9, 9, 9]));
+    await expect(cache.status()).resolves.toMatchObject({
+      cachedRoots: [],
+      cachedRootCount: 0,
+      cachedBytes: 0,
+    });
+  });
 });
 
 describe("createWechatAudioAssetIO", () => {

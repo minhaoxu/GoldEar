@@ -100,6 +100,31 @@ describe("native statistics page flow", () => {
     await expect(staleLoad).resolves.toBeNull();
   });
 
+  it("suppresses a stale read rejection after a newer request succeeds", async () => {
+    let rejectOld!: (error: Error) => void;
+    const oldSessions = new Promise<SessionV1[]>((_resolve, reject) => { rejectOld = reject; });
+    const current = repository();
+    const listSessions = vi.mocked(current.listSessions);
+    const listAttempts = vi.mocked(current.listAttempts);
+    listSessions
+      .mockReturnValueOnce(oldSessions)
+      .mockResolvedValueOnce([]);
+    listAttempts
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const requests = createStatisticsRequestCoordinator(current);
+
+    const staleLoad = requests.load();
+    const currentLoad = requests.load();
+    await expect(currentLoad).resolves.toEqual(expect.objectContaining({
+      "scale-degree": expect.objectContaining({ points: [] }),
+      interval: expect.objectContaining({ points: [] }),
+    }));
+    rejectOld(new Error("stale-read-failed"));
+    await expect(staleLoad).resolves.toBeNull();
+  });
+
+
   it("isolates training kinds and resets raw data through the repository only", async () => {
     const current = repository();
     const loaded = await loadStatisticsPage(current);
