@@ -602,25 +602,25 @@ git commit -m "feat: add WeChat sample audio engine"
 - Consumes: shared controller, WeChat audio/repository/preferences, and App hide/show/update events.
 - Produces: a singleton app store, per-training-page runtime, visible update state, and safe update application.
 
-- [ ] **Step 1: Add lifecycle and update RED tests**
+- [x] **Step 1: Add lifecycle and update RED tests**
 
 Prove hide causes one interruption, repeated hide is idempotent, show does not autoplay, training requires user-tap recovery, update ready becomes visible, active training/busy/modal states block `applyUpdate`, safe idle application calls it once, and update failure unlocks retry.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run: `npx vitest run apps/wechat-mini/tests/app-lifecycle.test.ts apps/wechat-mini/tests/update-coordinator.test.ts apps/wechat-mini/tests/training-runtime.test.ts`
 
 Expected: FAIL because runtime modules are missing.
 
-- [ ] **Step 3: Implement lifecycle and update coordination**
+- [x] **Step 3: Implement lifecycle and update coordination**
 
 Use listener sets with explicit unsubscribe. The update coordinator state is `{ available, requested, error }`; its `apply` method rejects while `activeTraining || operationBusy || confirmationOpen`, and clears the lock after failure.
 
-- [ ] **Step 4: Implement app and training runtime**
+- [x] **Step 4: Implement app and training runtime**
 
 The app store owns adapters, remembered configs, stats loading state, update state, and app visibility. Each training page creates one shared controller and disposes it on unload. No page imports another page's internals.
 
-- [ ] **Step 5: Verify GREEN**
+- [x] **Step 5: Verify GREEN**
 
 Run:
 
@@ -631,7 +631,7 @@ npm run check:wechat
 
 Expected: all lifecycle/runtime tests and Mini Program typecheck pass.
 
-- [ ] **Step 6: Commit runtime coordination**
+- [x] **Step 6: Commit runtime coordination**
 
 ```bash
 git add apps/wechat-mini/miniprogram/platform/lifecycle apps/wechat-mini/miniprogram/platform/updates apps/wechat-mini/miniprogram/runtime apps/wechat-mini/miniprogram/app.ts apps/wechat-mini/tests/app-lifecycle.test.ts apps/wechat-mini/tests/update-coordinator.test.ts apps/wechat-mini/tests/training-runtime.test.ts
