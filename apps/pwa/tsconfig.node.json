@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "composite": true,
-    "tsBuildInfoFile": "./node_modules/.cache/tsbuildinfo.node",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuildinfo.node",
     "target": "ES2022",
     "lib": ["ES2022"],
     "module": "ESNext",

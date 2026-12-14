@@ -44,6 +44,7 @@ docs/verification/                PWA and WeChat evidence
 - Create: `scripts/verify-workspace-layout.mjs`
 - Create: `apps/wechat-mini/README.md`
 - Create: `apps/pwa/package.json`
+- Create: `apps/pwa/tsconfig.json`
 - Create: `packages/core/package.json`
 - Create: `packages/core/tsconfig.json`
 - Create: `packages/core/src/index.ts`
@@ -72,7 +73,7 @@ docs/verification/                PWA and WeChat evidence
 - Consumes: the baseline root PWA scripts and file layout.
 - Produces: root commands `dev`, `build`, `check`, `e2e`, `check:pwa`, and npm workspaces named `@goldear/pwa`, `@goldear/core`, and `@goldear/parity-tests`.
 
-- [ ] **Step 1: Write the failing workspace-layout test**
+- [x] **Step 1: Write the failing workspace-layout test**
 
 Create `packages/parity-tests/src/workspace-layout.test.ts`:
 
@@ -97,13 +98,13 @@ describe("workspace layout", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test to verify RED**
+- [x] **Step 2: Run the test to verify RED**
 
 Run: `npx vitest run packages/parity-tests/src/workspace-layout.test.ts`
 
 Expected: FAIL because `apps/pwa/src/main.tsx` and `apps/wechat-mini` do not exist.
 
-- [ ] **Step 3: Move the PWA and create workspace manifests**
+- [x] **Step 3: Move the PWA and create workspace manifests**
 
 Use exact `git mv` commands for every Move path above. Set root `package.json` scripts to:
 
@@ -122,7 +123,7 @@ Use exact `git mv` commands for every Move path above. Set root `package.json` s
 
 Set `apps/pwa/package.json` name to `@goldear/pwa`, keep the exact locked React/idb/Vite/Vitest/Playwright dependency versions, and make all app scripts relative to `apps/pwa`. Change Playwright `webServer.cwd` and Vite public/build paths only as required by the new app root; public URLs remain rooted at `/`. Create `apps/wechat-mini/README.md` stating that Task 4 installs the native project in this reserved workspace boundary; it must not contain executable placeholder code.
 
-- [ ] **Step 4: Add the deterministic layout verifier**
+- [x] **Step 4: Add the deterministic layout verifier**
 
 Create `scripts/verify-workspace-layout.mjs` with exact protected-boundary assertions:
 
@@ -146,7 +147,7 @@ for (const forbidden of ["apps/pwa/resource", "apps/wechat-mini/resource", "pack
 console.log("PASS workspace layout and resource boundary");
 ```
 
-- [ ] **Step 5: Refresh the lockfile and verify GREEN**
+- [x] **Step 5: Refresh the lockfile and verify GREEN**
 
 Run:
 
@@ -159,7 +160,7 @@ npm run e2e
 
 Expected: layout PASS; PWA 344 tests pass; Vite/PWA build passes with 14 precache entries; Playwright reports 13 passed and the same one WebKit offline skip.
 
-- [ ] **Step 6: Commit the workspace migration**
+- [x] **Step 6: Commit the workspace migration**
 
 ```bash
 git add package.json package-lock.json eslint.config.js tsconfig.json scripts/verify-workspace-layout.mjs apps/pwa packages/core packages/parity-tests
