@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
 import { access, readFile, readdir } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../../..");
 const miniRoot = resolve(root, "apps/wechat-mini/miniprogram");
 const generatedRoot = resolve(miniRoot, "shared-generated");
+const execFileAsync = promisify(execFile);
 
 async function files(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -36,7 +39,10 @@ describe("artifact boundaries", () => {
     await expect(access(resolve(root, "apps/pwa/resource"))).rejects.toThrow();
     await expect(access(resolve(root, "apps/wechat-mini/resource"))).rejects.toThrow();
     await expect(access(resolve(root, "packages/core/resource"))).rejects.toThrow();
-    await expect(access(resolve(root, "apps/wechat-mini/project.private.config.json"))).rejects.toThrow();
+    const privateConfig = "apps/wechat-mini/project.private.config.json";
+    const tracked = await execFileAsync("git", ["ls-files", "--full-name", privateConfig], { cwd: root });
+    expect(tracked.stdout.trim()).toBe("");
+    await expect(execFileAsync("git", ["check-ignore", "-q", privateConfig], { cwd: root })).resolves.toBeDefined();
   });
 
   it("byte-verifies every generated shared-core module", async () => {
