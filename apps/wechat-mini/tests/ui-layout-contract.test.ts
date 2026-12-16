@@ -51,4 +51,24 @@ describe("native Mini Program layout contract", () => {
     expect(selectorRule(source, ".pill-row button")).toMatch(/flex:\s*1 1 0/);
     expect(selectorRule(source, ".full-width")).toMatch(/width:\s*100%/);
   });
+
+  it("gives home cards and configuration controls stable semantic hooks", async () => {
+    const [homeStyle, scaleTemplate, intervalTemplate] = await Promise.all([
+      readFile(resolve(miniRoot, "pages/home/home.wxss"), "utf8"),
+      readFile(resolve(miniRoot, "pages/scale-degree-config/scale-degree-config.wxml"), "utf8"),
+      readFile(resolve(miniRoot, "pages/interval-config/interval-config.wxml"), "utf8"),
+    ]);
+
+    expect(selectorRule(homeStyle, ".module-card")).toMatch(/box-sizing:\s*border-box/);
+    expect(selectorRule(homeStyle, ".module-card")).toMatch(/width:\s*100%/);
+    expect(scaleTemplate.match(/class="range-field"/g)).toHaveLength(2);
+    expect(intervalTemplate.match(/class="range-field"/g)).toHaveLength(2);
+    expect(scaleTemplate).toContain("item.checked ? 'selected' : ''");
+    expect(intervalTemplate).toContain("item.checked ? 'selected' : ''");
+    expect(scaleTemplate).toContain("config.questionCount === item ? 'selected' : ''");
+    expect(intervalTemplate).toContain("config.questionCount === item ? 'selected' : ''");
+    for (const value of ["tonic", "scale", "I-V-I"]) {
+      expect(scaleTemplate).toContain(`config.hintKind === '${value}' ? 'selected' : ''`);
+    }
+  });
 });
