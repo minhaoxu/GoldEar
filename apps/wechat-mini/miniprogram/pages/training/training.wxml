@@ -1,12 +1,12 @@
 <view class="page-shell">
   <brand />
-  <view class="training-top"><text>已保存有效题数：{{includedCount}} / {{questionCount}}</text><button size="mini" disabled="{{busy || phase === 'completed'}}" bindtap="exit">退出训练</button></view>
+  <view class="training-top"><text class="training-progress">已保存有效题数：{{includedCount}} / {{questionCount}}</text><button class="training-exit" size="mini" disabled="{{busy || phase === 'completed'}}" bindtap="exit">退出训练</button></view>
   <view class="title">{{title}}</view>
   <view class="status">{{status}}</view>
   <view wx:if="{{showListening}}" class="listening">♪</view>
   <view wx:if="{{answers.length}}" class="answer-grid"><button wx:for="{{answers}}" wx:key="value" data-value="{{item.value}}" disabled="{{busy}}" bindtap="answer">{{item.label}}</button></view>
   <view wx:if="{{showReplay}}" class="actions"><button wx:if="{{cueReplayVisible}}" disabled="{{busy}}" bindtap="replayCue">重播提示</button><button disabled="{{busy}}" bindtap="replayPrompt">{{promptReplayLabel}}</button></view>
-  <view wx:if="{{result}}" class="card"><view class="feedback-result">{{result}}</view><view>你的答案：{{selectedAnswer}}</view><view>正确答案：{{correctAnswer}}</view><view class="list"><view wx:for="{{feedback}}" wx:key="id"><button data-index="{{item.index}}" disabled="{{busy}}" bindtap="playFeedback">{{item.label}}</button><text wx:if="{{item.note}}" class="muted">{{item.note}}</text></view></view></view>
+  <view wx:if="{{result}}" class="card feedback-card"><view class="feedback-result">{{result}}</view><view>你的答案：{{selectedAnswer}}</view><view>正确答案：{{correctAnswer}}</view><view class="list"><view wx:for="{{feedback}}" wx:key="id" class="feedback-control"><button data-index="{{item.index}}" disabled="{{busy}}" bindtap="playFeedback">{{item.label}}</button><text wx:if="{{item.note}}" class="muted">{{item.note}}</text></view></view></view>
   <button wx:if="{{showAudioRecovery}}" class="primary full-width" disabled="{{busy}}" bindtap="recoverAudio">点按恢复音频</button>
   <view wx:if="{{showPersistenceRetry}}" class="actions"><button class="primary" disabled="{{busy}}" bindtap="retryPersistence">重试保存</button><button disabled>下一题</button></view>
   <button wx:if="{{showNext}}" class="primary full-width" disabled="{{busy}}" bindtap="next">{{nextLabel}}</button>

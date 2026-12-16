@@ -1,5 +1,10 @@
-.training-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; font-size: 26rpx; }
-.training-top button { min-height: 88rpx; margin: 0; }
+.training-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16rpx; font-size: 26rpx; }
+.training-progress { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.training-exit { width: auto; padding: 0 20rpx; white-space: nowrap; }
 .listening { padding: 80rpx 0; text-align: center; font-size: 120rpx; color: #a47a29; }
-.answer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
-.feedback-result { margin-bottom: 16rpx; font-size: 40rpx; font-weight: 750; }
+.answer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; }
+.answer-grid button { width: 100%; padding: 0 12rpx; }
+.feedback-card { display: grid; gap: 16rpx; }
+.feedback-result { font-size: 40rpx; font-weight: 750; }
+.feedback-control { display: grid; gap: 8rpx; }
+.feedback-control button { width: 100%; }

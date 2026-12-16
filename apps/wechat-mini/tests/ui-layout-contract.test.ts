@@ -71,4 +71,23 @@ describe("native Mini Program layout contract", () => {
       expect(scaleTemplate).toContain(`config.hintKind === '${value}' ? 'selected' : ''`);
     }
   });
+
+  it("keeps training headers, answers, and feedback stable across dynamic phases", async () => {
+    const [template, style] = await Promise.all([
+      readFile(resolve(miniRoot, "pages/training/training.wxml"), "utf8"),
+      readFile(resolve(miniRoot, "pages/training/training.wxss"), "utf8"),
+    ]);
+
+    expect(template).toContain('class="training-progress"');
+    expect(template).toContain('class="training-exit"');
+    expect(template).toContain('class="card feedback-card"');
+    expect(template).toContain('class="feedback-control"');
+    expect(selectorRule(style, ".training-top")).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\) auto/,
+    );
+    expect(selectorRule(style, ".answer-grid")).toMatch(
+      /repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
+    );
+    expect(selectorRule(style, ".feedback-control button")).toMatch(/width:\s*100%/);
+  });
 });
