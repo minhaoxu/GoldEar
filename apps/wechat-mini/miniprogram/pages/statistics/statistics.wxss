@@ -1,6 +1,13 @@
 .pill-row { margin-top: 32rpx; }
-.statistics-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
-.statistics-header button { min-height: 88rpx; margin: 0; font-size: 24rpx; }
+.statistics-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16rpx; }
+.statistics-header > view { min-width: 0; }
+.statistics-header button { width: auto; padding: 0 20rpx; font-size: 24rpx; white-space: nowrap; }
 .point { display: grid; gap: 10rpx; }
-.point-copy { display: flex; justify-content: space-between; gap: 16rpx; font-size: 26rpx; }
+.point-copy { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8rpx 16rpx; font-size: 26rpx; }
+.point-copy text { min-width: 0; overflow-wrap: anywhere; }
 .empty { padding: 50rpx 0; text-align: center; }
+
+@media (max-width: 350px) {
+  .statistics-header { grid-template-columns: minmax(0, 1fr); }
+  .statistics-header button { width: 100%; }
+}

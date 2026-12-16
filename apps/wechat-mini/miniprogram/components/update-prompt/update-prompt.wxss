@@ -1,2 +1,8 @@
-.update-prompt { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx solid #dfdacf; }
-.update-prompt button { margin: 0; font-size: 26rpx; }
+.update-prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20rpx; margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx solid #dfdacf; }
+.update-prompt > text { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.update-prompt button { width: auto; padding: 0 20rpx; font-size: 26rpx; }
+
+@media (max-width: 350px) {
+  .update-prompt { grid-template-columns: minmax(0, 1fr); }
+  .update-prompt button { width: 100%; }
+}

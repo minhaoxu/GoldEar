@@ -1,1 +1,2 @@
+.card text { min-width: 0; overflow-wrap: anywhere; }
 .storage-note { display: block; margin-top: 16rpx; }

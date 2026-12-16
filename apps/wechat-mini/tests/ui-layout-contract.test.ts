@@ -90,4 +90,26 @@ describe("native Mini Program layout contract", () => {
     );
     expect(selectorRule(style, ".feedback-control button")).toMatch(/width:\s*100%/);
   });
+
+  it("makes statistics, settings, and the update prompt responsive", async () => {
+    const [statisticsStyle, settingsStyle, updateStyle] = await Promise.all([
+      readFile(resolve(miniRoot, "pages/statistics/statistics.wxss"), "utf8"),
+      readFile(resolve(miniRoot, "pages/settings/settings.wxss"), "utf8"),
+      readFile(resolve(miniRoot, "components/update-prompt/update-prompt.wxss"), "utf8"),
+    ]);
+
+    expect(selectorRule(statisticsStyle, ".statistics-header")).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\) auto/,
+    );
+    expect(selectorRule(statisticsStyle, ".statistics-header button")).toMatch(
+      /white-space:\s*nowrap/,
+    );
+    expect(selectorRule(statisticsStyle, ".point-copy")).toMatch(/flex-wrap:\s*wrap/);
+    expect(settingsStyle).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(selectorRule(updateStyle, ".update-prompt")).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\) auto/,
+    );
+    expect(statisticsStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
+    expect(updateStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
+  });
 });
