@@ -1,0 +1,54 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const miniRoot = resolve(import.meta.dirname, "../miniprogram");
+
+function selectorRule(source: string, selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return source.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "s"))?.[1] ?? "";
+}
+
+describe("native Mini Program layout contract", () => {
+  it("resets native buttons into a stable centered border box", async () => {
+    const source = await readFile(resolve(miniRoot, "app.wxss"), "utf8");
+    const button = selectorRule(source, "button");
+
+    expect(button).toMatch(/box-sizing:\s*border-box/);
+    expect(button).toMatch(/display:\s*flex/);
+    expect(button).toMatch(/align-items:\s*center/);
+    expect(button).toMatch(/justify-content:\s*center/);
+    expect(button).toMatch(/min-width:\s*0/);
+    expect(button).toMatch(/min-height:\s*88rpx/);
+    expect(button).toMatch(/margin:\s*0/);
+    expect(button).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it("constrains page width and prevents grid content from widening its track", async () => {
+    const source = await readFile(resolve(miniRoot, "app.wxss"), "utf8");
+
+    expect(selectorRule(source, ".page-shell")).toMatch(/max-width:\s*560px/);
+    expect(selectorRule(source, ".page-shell")).toMatch(/margin:\s*0 auto/);
+    expect(selectorRule(source, ".choice-grid")).toMatch(/repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    expect(selectorRule(source, ".choice-grid > *")).toMatch(/min-width:\s*0/);
+    expect(selectorRule(source, ".range-field")).toMatch(/min-width:\s*0/);
+    expect(source).toMatch(/@media\s*\(max-width:\s*350px\)/);
+  });
+
+  it("aligns form controls and keeps shared action rows evenly sized", async () => {
+    const source = await readFile(resolve(miniRoot, "app.wxss"), "utf8");
+    const choice = selectorRule(source, ".choice");
+    const picker = selectorRule(source, ".picker");
+
+    expect(choice).toMatch(/display:\s*flex/);
+    expect(choice).toMatch(/align-items:\s*center/);
+    expect(choice).toMatch(/min-height:\s*88rpx/);
+    expect(picker).toMatch(/display:\s*flex/);
+    expect(picker).toMatch(/align-items:\s*center/);
+    expect(picker).toMatch(/width:\s*100%/);
+    expect(picker).toMatch(/min-height:\s*88rpx/);
+    expect(selectorRule(source, ".actions button")).toMatch(/flex:\s*1 1 0/);
+    expect(selectorRule(source, ".pill-row button")).toMatch(/flex:\s*1 1 0/);
+    expect(selectorRule(source, ".full-width")).toMatch(/width:\s*100%/);
+  });
+});
