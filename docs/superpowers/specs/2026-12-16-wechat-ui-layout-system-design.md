@@ -51,7 +51,7 @@ PWA 保持现状；本轮只修改原生微信 WXML/WXSS、布局合同测试和
 | U008 | training answer grid 为三列 `minmax(0,1fr)`；反馈按钮保持整行 | 1–7 级和 13 个音程在手机宽度下更紧凑且等宽 |
 | U009 | training/statistics header 改为 `minmax(0,1fr) auto` grid，窄屏时仅 statistics/update prompt 堆叠 | 长状态文本可换行，操作按钮不被挤压 |
 | U010 | 页面特例只放在相应 page WXSS，共享控件规则只放 `app.wxss` | 避免全局选择器意外改变业务结构 |
-| U011 | 开发者工具生成的根级配置和本地 AppID 配置视为用户状态，不纳入 UI commit | 防止覆盖本地导入状态或泄漏 AppID |
+| U011 | 根级配置视为用户状态；若开发者工具把真实 AppID 写入受跟踪的微信公开配置，则迁入已忽略的微信 private config，并只恢复公开 `appid` | 保持本地可运行状态，同时防止真实 AppID 进入 UI commit |
 | U012 | 验收必须包含静态合同测试、全仓 Gate 和模拟器多页面/多宽度截图 | 源码规则与实际渲染缺一不可 |
 
 ## 5. 共享布局合同

@@ -17,7 +17,7 @@
 - Do not add a UI framework or runtime dependency.
 - Every button, choice, and picker touch target remains at least `88rpx`.
 - The UI must fit 320, 375, and 430 CSS-pixel phone widths without horizontal overflow.
-- Preserve the user's current uncommitted `apps/wechat-mini/project.config.json`, root `project.config.json`, and root `project.private.config.json`; never stage or rewrite them.
+- Preserve root `project.config.json` and root `project.private.config.json`. If Developer Tools writes a real AppID into tracked `apps/wechat-mini/project.config.json`, first copy it to ignored `apps/wechat-mini/project.private.config.json`, restore only the public `appid` to `touristappid`, and preserve every other local setting.
 - Never stage `apps/wechat-mini/project.private.config.json`, a real AppID, CLI/MCP token, or Developer Tools local state.
 - Each commit must use explicit file paths and confirm staged paths contain no project config.
 - Do not upload, publish, deploy, merge, push, or exit the worktree.
