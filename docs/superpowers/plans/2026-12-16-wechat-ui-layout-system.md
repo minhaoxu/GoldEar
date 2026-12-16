@@ -55,7 +55,7 @@ expect(rule(appStyle, "\.picker")).toMatch(/min-height:\s*88rpx/);
 expect(rule(appStyle, "\.actions button")).toMatch(/flex:\s*1 1 0/);
 ```
 
-Also assert `.range-field`, `.choice-grid > *`, `.pill-row button`, `.full-width`, and `@media (max-width: 350px)` exist.
+Also assert `.range-field`, `.pill-row button`, `.full-width`, and `@media (max-width: 350px)` exist, and reject `.choice-grid > *` because the WeChat WXSS compiler rejects its universal selector.
 
 - [ ] **Step 2: Run RED**
 
@@ -94,7 +94,7 @@ button {
   padding: 40rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.choice-grid > *, .range-field { min-width: 0; }
+.range-field { min-width: 0; }
 .choice { display: flex; align-items: center; gap: 12rpx; min-height: 88rpx; }
 .picker { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: 88rpx; }
 .actions button, .pill-row button { flex: 1 1 0; min-width: 0; }

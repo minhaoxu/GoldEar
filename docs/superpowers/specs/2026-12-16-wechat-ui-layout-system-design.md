@@ -45,7 +45,7 @@ PWA 保持现状；本轮只修改原生微信 WXML/WXSS、布局合同测试和
 | U002 | 全局重置原生 button 的 margin、盒模型、最小宽度、padding 和文字居中 | 从根源关闭 flex/grid 中的原生默认样式干扰 |
 | U003 | 所有可点击 button、choice、picker 最小高度为 `88rpx` | 保持 44 CSS px 触控目标 |
 | U004 | page shell 使用 `width:100%`、`max-width:560px`、`margin:0 auto` 和安全区 padding | 对齐 PWA 内容宽度并支持宽屏模拟器 |
-| U005 | 双列 grid 一律使用 `repeat(2, minmax(0, 1fr))`，子项 `min-width:0` | 防止动态文本和 picker 撑宽列 |
+| U005 | 双列 grid 一律使用 `repeat(2, minmax(0, 1fr))`，`.choice` / `.range-field` 等已知子项显式 `min-width:0` | 防止动态文本和 picker 撑宽列；WXSS 不支持通配子选择器 |
 | U006 | action/pill 使用稳定等分宽度；文字允许换行但不得改变 sibling 宽度 | busy/retry 文案切换不引发布局跳动 |
 | U007 | choice 使用 flex 对齐 input 与 label，并给选中项明确背景/边框 | 解决基线错位并保持 PWA 状态可见性 |
 | U008 | training answer grid 为三列 `minmax(0,1fr)`；反馈按钮保持整行 | 1–7 级和 13 个音程在手机宽度下更紧凑且等宽 |
@@ -77,7 +77,7 @@ PWA 保持现状；本轮只修改原生微信 WXML/WXSS、布局合同测试和
 
 ### 5.3 Form controls
 
-- `.choice-grid` 使用 `repeat(2, minmax(0,1fr))`。
+- `.choice-grid` 使用 `repeat(2, minmax(0,1fr))`，不得使用微信 WXSS 不支持的 `.choice-grid > *` 通配选择器。
 - `.choice` 使用 flex 居中、`gap:12rpx`、`min-width:0`、`min-height:88rpx`。
 - checkbox/radio 外层不得依赖 inline baseline。
 - `.picker` 使用 flex 垂直居中、`width:100%`、`min-height:88rpx` 和统一 padding。

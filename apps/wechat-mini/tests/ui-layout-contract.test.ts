@@ -30,7 +30,7 @@ describe("native Mini Program layout contract", () => {
     expect(selectorRule(source, ".page-shell")).toMatch(/max-width:\s*560px/);
     expect(selectorRule(source, ".page-shell")).toMatch(/margin:\s*0 auto/);
     expect(selectorRule(source, ".choice-grid")).toMatch(/repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    expect(selectorRule(source, ".choice-grid > *")).toMatch(/min-width:\s*0/);
+    expect(source).not.toMatch(/\.choice-grid\s*>\s*\*/);
     expect(selectorRule(source, ".range-field")).toMatch(/min-width:\s*0/);
     expect(source).toMatch(/@media\s*\(max-width:\s*350px\)/);
   });
@@ -61,6 +61,8 @@ describe("native Mini Program layout contract", () => {
 
     expect(selectorRule(homeStyle, ".module-card")).toMatch(/box-sizing:\s*border-box/);
     expect(selectorRule(homeStyle, ".module-card")).toMatch(/width:\s*100%/);
+    expect(selectorRule(homeStyle, ".module-card")).toMatch(/justify-content:\s*stretch/);
+    expect(selectorRule(homeStyle, ".module-card")).toMatch(/justify-items:\s*start/);
     expect(scaleTemplate.match(/class="range-field"/g)).toHaveLength(2);
     expect(intervalTemplate.match(/class="range-field"/g)).toHaveLength(2);
     expect(scaleTemplate).toContain("item.checked ? 'selected' : ''");
