@@ -35,7 +35,7 @@
 - Consumes: existing warm visual tokens and native WXML controls.
 - Produces: one shared box-model/control contract used by every page and source-level assertions that detect regression.
 
-- [ ] **Step 1: Write the failing global layout contract test**
+- [x] **Step 1: Write the failing global layout contract test**
 
 Create `ui-layout-contract.test.ts` with a helper that extracts a selector block and assertions equivalent to:
 
@@ -57,7 +57,7 @@ expect(rule(appStyle, "\.actions button")).toMatch(/flex:\s*1 1 0/);
 
 Also assert `.range-field`, `.pill-row button`, `.full-width`, and `@media (max-width: 350px)` exist, and reject `.choice-grid > *` because the WeChat WXSS compiler rejects its universal selector.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run:
 
@@ -67,7 +67,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: FAIL because global native button reset, `560px` content width, `minmax(0,1fr)`, `88rpx` choices/pickers, and stable flex basis are absent.
 
-- [ ] **Step 3: Implement the shared layout contract**
+- [x] **Step 3: Implement the shared layout contract**
 
 Update `app.wxss` so the relevant rules contain this behavior:
 
@@ -103,7 +103,7 @@ button {
 
 Keep colors, border radii, disabled states, active/focus states, card rhythm, safe-area padding, and existing class names.
 
-- [ ] **Step 4: Run GREEN and the native artifact gate**
+- [x] **Step 4: Run GREEN and the native artifact gate**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts tests/native-pages.test.ts
@@ -112,7 +112,7 @@ npm run typecheck --workspace @goldear/wechat-mini
 
 Expected: layout contract and native artifact tests pass; TypeScript exits 0.
 
-- [ ] **Step 5: Commit only the global layout files**
+- [x] **Step 5: Commit only the global layout files**
 
 ```bash
 git add apps/wechat-mini/tests/ui-layout-contract.test.ts apps/wechat-mini/miniprogram/app.wxss
@@ -136,7 +136,7 @@ Expected staged paths: exactly the two paths above; no project config.
 - Consumes: Task 1 shared button/choice/picker rules.
 - Produces: full-width home cards, selected choice styling, constrained range columns, and stable two-button action rows.
 
-- [ ] **Step 1: Add failing home/config template assertions**
+- [x] **Step 1: Add failing home/config template assertions**
 
 Read the three exact WXML/WXSS files and assert:
 
@@ -153,7 +153,7 @@ expect(intervalTemplate).toContain("config.questionCount === item ? 'selected' :
 
 Also assert all three hint labels carry selected-state class expressions.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts
@@ -161,14 +161,14 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: FAIL on module width, range-field hooks, and selected-state hooks.
 
-- [ ] **Step 3: Implement semantic class hooks**
+- [x] **Step 3: Implement semantic class hooks**
 
 - `home.wxss`: make `.module-card` `box-sizing:border-box`, `width:100%`, `min-width:0`, preserve grid/left alignment, and allow description/action wrapping.
 - Both configuration WXML files: add `.range-field` to minimum/maximum wrappers.
 - Add `selected` conditionally to repeated checkbox/radio choices and fixed hint radio choices without changing values or event bindings.
 - Keep `actions` markup and dynamic busy copy unchanged; Task 1 supplies stable equal widths.
 
-- [ ] **Step 4: Verify GREEN and configuration behavior**
+- [x] **Step 4: Verify GREEN and configuration behavior**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts tests/page-models.test.ts tests/native-pages.test.ts
@@ -176,7 +176,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: all files pass; candidate order/default configs/copy/event bindings remain unchanged.
 
-- [ ] **Step 5: Commit exact home/config paths**
+- [x] **Step 5: Commit exact home/config paths**
 
 ```bash
 git add apps/wechat-mini/tests/ui-layout-contract.test.ts apps/wechat-mini/miniprogram/pages/home/home.wxss apps/wechat-mini/miniprogram/pages/scale-degree-config/scale-degree-config.wxml apps/wechat-mini/miniprogram/pages/interval-config/interval-config.wxml
@@ -197,7 +197,7 @@ git commit -m "fix: align WeChat configuration controls"
 - Consumes: shared controller-derived `TrainingView` and Task 1 control rules.
 - Produces: stable progress/exit header, three-column answer grid, full-width feedback controls, and non-jumping replay/persistence actions.
 
-- [ ] **Step 1: Add failing training layout assertions**
+- [x] **Step 1: Add failing training layout assertions**
 
 ```ts
 expect(trainingTemplate).toContain('class="training-progress"');
@@ -209,7 +209,7 @@ expect(rule(trainingStyle, "\\.answer-grid")).toMatch(/repeat\(3,\s*minmax\(0,\s
 expect(rule(trainingStyle, "\\.feedback-control button")).toMatch(/width:\s*100%/);
 ```
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts
@@ -217,7 +217,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: FAIL because training semantic hooks and grid contracts are absent.
 
-- [ ] **Step 3: Implement training layout hooks and page styles**
+- [x] **Step 3: Implement training layout hooks and page styles**
 
 - Mark progress text, exit button, feedback card, and each feedback control with the exact classes above.
 - Use a two-column grid for `.training-top`; progress has `min-width:0` and safe wrapping; exit is `width:auto`, `white-space:nowrap`, `flex:none`.
@@ -225,7 +225,7 @@ Expected: FAIL because training semantic hooks and grid contracts are absent.
 - Make `.feedback-card` and `.feedback-control` grids with consistent gap; feedback buttons fill width; notes render as separate block text.
 - Preserve every `wx:if`, binding, disabled expression, and visible string.
 
-- [ ] **Step 4: Verify all training state flows**
+- [x] **Step 4: Verify all training state flows**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts tests/page-models.test.ts tests/training-page-flow.test.ts
@@ -233,7 +233,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: layout contracts and the full ten-question runtime flow pass.
 
-- [ ] **Step 5: Commit the training layout**
+- [x] **Step 5: Commit the training layout**
 
 ```bash
 git add apps/wechat-mini/tests/ui-layout-contract.test.ts apps/wechat-mini/miniprogram/pages/training/training.wxml apps/wechat-mini/miniprogram/pages/training/training.wxss
@@ -255,7 +255,7 @@ git commit -m "fix: stabilize WeChat training layout"
 - Consumes: existing statistics/settings WXML and Task 1 shared rules.
 - Produces: non-squeezed headers, wrapping trend labels/storage text, and narrow-screen update actions.
 
-- [ ] **Step 1: Add failing responsive layout assertions**
+- [x] **Step 1: Add failing responsive layout assertions**
 
 Assert the exact page/component styles contain:
 
@@ -269,7 +269,7 @@ expect(statisticsStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
 expect(updateStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
 ```
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts
@@ -277,14 +277,14 @@ npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.t
 
 Expected: FAIL on header grids, wrapping, and narrow-screen rules.
 
-- [ ] **Step 3: Implement responsive page/component rules**
+- [x] **Step 3: Implement responsive page/component rules**
 
 - Statistics: grid header, nonshrinking reset button, wrapping point copy; ≤350px stack header and make reset width 100%.
 - Settings: force card text blocks and `overflow-wrap:anywhere` for storage/asset version strings.
 - Update prompt: two-column grid with centered action; ≤350px stack and make button width 100%.
 - Do not change reset/update behavior or WXML event bindings.
 
-- [ ] **Step 4: Verify GREEN and statistics/settings flows**
+- [x] **Step 4: Verify GREEN and statistics/settings flows**
 
 ```bash
 npm run test --workspace @goldear/wechat-mini -- tests/ui-layout-contract.test.ts tests/statistics-page-flow.test.ts tests/native-pages.test.ts
@@ -293,7 +293,7 @@ npm run check:wechat
 
 Expected: all targeted and full WeChat checks pass; package remains below 1,250,000 bytes.
 
-- [ ] **Step 5: Commit responsive surfaces**
+- [x] **Step 5: Commit responsive surfaces**
 
 ```bash
 git add apps/wechat-mini/tests/ui-layout-contract.test.ts apps/wechat-mini/miniprogram/pages/statistics/statistics.wxss apps/wechat-mini/miniprogram/pages/settings/settings.wxss apps/wechat-mini/miniprogram/components/update-prompt/update-prompt.wxss
@@ -312,7 +312,7 @@ git commit -m "fix: make WeChat support pages responsive"
 - Consumes: Tasks 1–4 and the locally authorized WeChat IDE project.
 - Produces: simulator evidence across pages/states/device widths without committing screenshots or local AppID config.
 
-- [ ] **Step 1: Pass the WeChat IDE readiness gate**
+- [x] **Step 1: Pass the WeChat IDE readiness gate**
 
 Run outside the sandbox:
 
@@ -322,7 +322,7 @@ Run outside the sandbox:
 
 Expected: compatible `equal`/`agent_ahead`, `loginExpired:false`, and no required CLI token. If local authorization is pending, wait for the user to approve it in Developer Tools; never request an MCP token for `wechatide -c`.
 
-- [ ] **Step 2: Open the native project window and query runtime**
+- [x] **Step 2: Open the native project window and query runtime**
 
 ```bash
 /Applications/wechatwebdevtools.app/Contents/MacOS/wechatide -c Trae open_project_window --project /Users/simon/playground/GoldEar/.trae/worktrees/wechat-mini-parity/apps/wechat-mini --window-mode fullMode
@@ -331,7 +331,7 @@ Expected: compatible `equal`/`agent_ahead`, `loginExpired:false`, and no require
 
 Expected: current page belongs to `pages/home/home`, compile type is `miniprogram`, and simulator system information is returned.
 
-- [ ] **Step 3: Capture the page/device matrix**
+- [x] **Step 3: Capture the page/device matrix**
 
 Use exact `simulator_set_device`, `simulator_open_page`, `automation_element_action`, `automation_page_action`, and `simulator_screenshot` commands discovered with `--help`. Store screenshots only below `/private/tmp/goldear-wechat-ui-review/`.
 
@@ -344,11 +344,11 @@ Required evidence:
 
 For every image record page, state, device, image dimensions, overflow result, button centering, equal-width result, and any follow-up fix in `.superpowers/sdd/wechat-ui-layout-review.md`.
 
-- [ ] **Step 4: Fix any screenshot-only defect with RED/GREEN**
+- [x] **Step 4: Fix any screenshot-only defect with RED/GREEN**
 
 For each defect, first add one focused assertion to `ui-layout-contract.test.ts`, run it RED, make the minimum WXSS/WXML change, rerun GREEN, then recapture the affected page/device only. Do not batch unrelated speculative tweaks.
 
-- [ ] **Step 5: Commit review evidence without screenshots or config**
+- [x] **Step 5: Commit review evidence without screenshots or config**
 
 ```bash
 git add apps/wechat-mini/tests/ui-layout-contract.test.ts apps/wechat-mini/miniprogram/app.wxss apps/wechat-mini/miniprogram/pages/home/home.wxss apps/wechat-mini/miniprogram/pages/scale-degree-config/scale-degree-config.wxml apps/wechat-mini/miniprogram/pages/interval-config/interval-config.wxml apps/wechat-mini/miniprogram/pages/training/training.wxml apps/wechat-mini/miniprogram/pages/training/training.wxss apps/wechat-mini/miniprogram/pages/statistics/statistics.wxss apps/wechat-mini/miniprogram/pages/settings/settings.wxss apps/wechat-mini/miniprogram/components/update-prompt/update-prompt.wxss
