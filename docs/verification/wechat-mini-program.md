@@ -1,8 +1,8 @@
 # 微信小程序等价复刻验证
 
-**状态：** 自动化 PASS；微信开发者工具、注册 AppID、iPhone 微信真机听感和样本公开分发授权 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
+**状态：** 自动化、微信开发者工具模拟器和注册 AppID 本地导入 PASS；iPhone 微信真机听感和样本公开分发授权 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
 
-**日期：** 2026-12-14
+**日期：** 2026-12-16
 
 **隔离分支：** `worktree-wechat-mini-parity`
 
@@ -33,6 +33,15 @@
 | `9682354` | manifest、fingerprint、双端 engine 和测试迁移到 v2 |
 | `276f2b4` | 微信生产装配切换为包内读取，不再依赖 download 域名 |
 | `d64866a` | 全文件 limiter、零饱和门槛和独立审查修复 |
+| `fc2d836` | 微信 UI 布局系统设计 |
+| `a7a5a9c` | 微信 UI 布局 TDD 实施计划 |
+| `167d040` | 原生 button、choice、picker 和 page shell 共享布局合同 |
+| `f0980b5` | 首页、配置页控件与 selected/range hooks |
+| `f270353` | 训练页 header、三列答案和反馈布局 |
+| `d15860a` | 统计、设置和更新提示响应式布局 |
+| `68a1b66` | 真实 WXSS 编译与首页截图发现的兼容/对齐修复 |
+| `cbca34f` | 多页面、多状态、多设备模拟器 UI 证据 |
+| `06049b6` | 允许本地 ignored private config，同时禁止跟踪/打包 |
 
 ## 功能等价矩阵
 
@@ -56,23 +65,32 @@
 
 ### `npm run check`
 
-2026-12-14 在隔离 worktree 新鲜运行，结果 PASS：
+2026-12-16 在隔离 worktree 新鲜运行，结果 PASS：
 
 - shared core：`16` 个测试文件、`114` 项测试通过，ESLint 与 TypeScript 通过；
 - React PWA：`17` 个测试文件、`236` 项测试通过；
-- 原生微信小程序：`12` 个测试文件、`37` 项测试通过，ESLint 与 TypeScript 通过；
+- 原生微信小程序：`13` 个测试文件、`43` 项测试通过，ESLint 与 TypeScript 通过；
 - cross-platform parity：`11` 个测试文件、`23` 项测试通过；
-- 总计：`56` 个测试文件、`410` 项测试通过；
+- 总计：`57` 个测试文件、`416` 项测试通过；
 - PWA TypeScript、Vite 与 PWA `generateSW` 构建通过；
 - PWA precache：`14 entries (297.37 KiB)`；
 - 微信 TypeScript、共享生成和包体审计通过；
 - 微信共享生成：`24` 个 JavaScript 模块及对应 declarations；
-- 微信主包审计：`1098213` bytes，小于项目收紧后的 `1250000` bytes 上限；
+- 微信主包审计：`1100748` bytes，小于项目收紧后的 `1250000` bytes 上限；
 - 微信小程序包内 WAV：`7` 个 `piano-demo-v2` mono PCM 文件，共 `926408` bytes。
 
 ### `npm run e2e`
 
 结果：`13 passed`、`1 skipped`。跳过项仍是已批准的 macOS 14 + Playwright WebKit 离线重载限制；Chromium offline warm-reload 通过。没有新增跳过或删除浏览器测试。
+
+### 微信模拟器 UI 布局
+
+- WeChat Developer Tools `2.02.2612010`、wechatide skill `0.3.16`；登录、注册 AppID private config 和项目窗口均通过；
+- 真实 WXSS compiler 编译通过；首次审计捕获并修复 `.choice-grid > *` 非法通配选择器；
+- 模拟器覆盖 327、346、375、430 CSS px 手机和 iPad mini；327px 下 page shell 实测宽度等于 viewport；
+- 页面/状态覆盖：首页；两个配置页顶部/底部/busy；训练 playing/answer/feedback/persistence-retry/completed；统计 loading/empty/error/points；设置 long-copy/busy/requested；
+- 首页 module card、按钮文字、checkbox/radio、picker、动态 action、统计 header、更新提示和 560px iPad 内容上限均完成实图复核；
+- 截图只保存在 `/private/tmp/goldear-wechat-ui-review/`，文字证据见 `.superpowers/sdd/wechat-ui-layout-review.md`；不提交截图或真实 AppID。
 
 ### 双端 parity
 
@@ -81,7 +99,7 @@
 - 源码 core 与微信生成 core 的 fingerprint、固定题目、AudioPlan、reducer 和统计结果逐值相同；
 - IndexedDB 与微信 generation storage 通过同一 `TrainingRepository` 合同；
 - `shared-generated/manifest.json` 中每个 JavaScript 模块均完成 SHA-256 字节校验；
-- 应用目录不含 `resource/`、真实 private config 或私钥；微信包只含七个批准的 v2 WAV。
+- Git 跟踪和微信包不含 `resource/`、真实 private config 或私钥；本地 ignored private config 允许存在以支持开发者工具；微信包只含七个批准的 v2 WAV。
 - native runtime 集成完成 10 次播放/作答/持久化/NEXT，验证 `endedAt`、10 个 attempts 和一个完整趋势点；
 - Settings 只把 hash 有效的缓存根音计为离线可用，并显示 asset version、根音数量和字节数；
 - `npm audit --omit=dev --json`：生产依赖漏洞 `0`；
@@ -117,6 +135,8 @@ reviewer 对 `b274d24` 的微信 Gate 复查为绿色；以上剩余项目在 `0
 
 reviewer 随后只读复查当前证据工作树，确认所有既有 Critical/Important/Minor 均已关闭、没有剩余 finding；自动化实现达到合并前代码审查标准，但外部 Gate 未完成前仍不视为生产或真机验收完成。
 
+微信 UI 布局 reviewer 只读检查 `fc2d836..06049b6`，确认无 Critical/Important，代码和布局 Ready to merge。其唯一 Minor 是初版截图证据未覆盖 persistence-retry、统计 empty/loading/error、设置 busy/requested 和非首页宽屏页面；上述状态补图后经 follow-up review 全部关闭，最终无 Critical/Important/Minor。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
@@ -133,8 +153,8 @@ reviewer 随后只读复查当前证据工作树，确认所有既有 Critical/I
 
 | Gate | 当前状态 | 完成条件 |
 | --- | --- | --- |
-| 微信开发者工具打开项目 | PENDING：本机 `/Applications` 未找到微信开发者工具 | 安装工具，导入 `apps/wechat-mini/`，构建/预览无错误 |
-| 注册小程序 AppID | PENDING | 将真实 AppID 写入 Git 忽略的 `project.private.config.json` |
+| 微信开发者工具打开项目 | PASS | 已安装并导入 `apps/wechat-mini/`；真实 WXML/WXSS 编译、运行时和截图矩阵通过 |
+| 注册小程序 AppID | PASS（仅本地） | 真实 AppID 位于 Git 忽略的 private config；Git 跟踪/包体均不包含 |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
 | iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
 | iPhone PWA/微信设备回录频率 | PENDING | 对 MIDI 48–84 做独立分析工具或音频接口回录，目标误差 ≤ `0.5 cents` |

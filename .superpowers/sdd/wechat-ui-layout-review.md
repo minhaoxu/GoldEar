@@ -35,6 +35,7 @@ Screenshots are temporary evidence below `/private/tmp/goldear-wechat-ui-review/
 - Login valid; CLI token not required. MCP token was not requested or used.
 - Registered AppID remains only in ignored/private local config; tracked public config keeps `touristappid`.
 - Simulator profiles inspected:
+  - `HUAWEI Pura X外` — 327 × 327 CSS px (narrowest available preset);
   - `HUAWEI Mate X6外` — 346 × 781 CSS px;
   - `iPhone 12/13 mini` — 375 × 812 CSS px;
   - `iPhone 14/15 Pro Max` — 430 × 932 CSS px;
@@ -85,19 +86,35 @@ Screenshots are temporary evidence below `/private/tmp/goldear-wechat-ui-review/
 | `training-playing-375.png` | iPhone mini | PASS: progress/exit header, status, listening state |
 | `training-answer-375.png` | iPhone mini | PASS: seven answers in three equal columns and replay row |
 | `training-feedback-375.png` | iPhone mini | PASS: long feedback controls/notes and full-width next |
+| `training-persistence-retry-375.png` | iPhone mini | PASS: equal retry/disabled-next controls and error copy |
 | `training-completed-375.png` | iPhone mini | PASS: disabled exit and full-width completion action |
+| `statistics-loading-375.png` | iPhone mini | PASS: loading status and disabled reset without header shift |
+| `statistics-empty-375.png` | iPhone mini | PASS: empty card copy remains centered and bounded |
+| `statistics-error-375.png` | iPhone mini | PASS: inline error and full-width retry action |
 | `statistics-points-375.png` | iPhone mini | PASS: selectors, header/reset, bars, date/score labels |
 | `settings-long-375.png` | iPhone mini | PASS: long asset text and normal two-column update prompt |
+| `settings-busy-requested-375.png` | iPhone mini | PASS: busy diagnostic and requested-update disabled states |
+| `home-327.png` | Pura X outer | PASS: page shell measured 327px on a 327px viewport, no horizontal clipping |
 | `home-346.png` | Mate X6 outer | PASS: narrow phone, reduced side padding, no overflow |
 | `settings-long-346.png` | Mate X6 outer | PASS: long text and stacked full-width update action |
 | `home-430.png` | iPhone Pro Max | PASS: wide-phone rhythm and card width |
+| `statistics-points-430.png` | iPhone Pro Max | PASS: non-home wide-phone selectors/header/trends |
 | `home-ipad-mini.png` | iPad mini | PASS: content centered at 560px max width |
+| `interval-config-ipad-mini.png` | iPad mini | PASS: non-home iPad choice grid centered at content cap |
 
 ## Behavioral Safety
 
 - Simulator-only dynamic states used `setData`; no session, statistics, storage, upload, or cloud state was written.
 - All WXML conditions, event bindings, values, navigation, audio, repository, and controller behavior remain unchanged.
-- `npm run check:wechat` after code fixes: 13 test files / 43 tests PASS; TypeScript/lint PASS; package `1,100,748 < 1,250,000` bytes; 7 WAV / 926,408 WAV bytes.
+- `npm run check` after code fixes: 57 test files / 416 tests PASS; PWA precache 14 entries / 297.37 KiB.
+- `npm run e2e`: 13 passed / 1 approved WebKit offline skip.
+- WeChat: 13 test files / 43 tests PASS; TypeScript/lint PASS; package `1,100,748 < 1,250,000` bytes; 7 WAV / 926,408 WAV bytes.
+
+## Independent Review
+
+- Read-only review of `fc2d836..06049b6` found no Critical or Important issues.
+- The only Minor was the initial evidence gap for persistence retry, statistics empty/loading/error, settings busy/requested, 327px narrowest preset, and non-home wide/iPad pages.
+- The expanded matrix above captures every missing state and adds 327px numeric viewport/page-shell evidence; follow-up review inspected all eight additions and closed the Minor with no remaining findings.
 
 ## Remaining External Gate
 

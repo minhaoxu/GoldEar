@@ -372,7 +372,7 @@ Skip source paths with no new screenshot-driven change. Expected staged paths ne
 - Consumes: Tasks 1–5.
 - Produces: a clean reviewer-ready implementation with accurate remaining device gates.
 
-- [ ] **Step 1: Run fresh complete gates**
+- [x] **Step 1: Run fresh complete gates**
 
 ```bash
 npm run check:wechat
@@ -386,7 +386,7 @@ git diff --check 9f7d1e3..HEAD
 
 Expected: all lint/tests/typechecks/builds pass; PWA E2E remains 13 passed / 1 approved skip; package remains below 1,250,000 bytes.
 
-- [ ] **Step 2: Audit repository/config boundaries**
+- [x] **Step 2: Audit repository/config boundaries**
 
 ```bash
 git status --short
@@ -396,15 +396,15 @@ git ls-files project.config.json project.private.config.json apps/wechat-mini/pr
 
 Expected: user's local config changes remain unstaged/uncommitted; no private/root config was added by UI work.
 
-- [ ] **Step 3: Obtain read-only independent review**
+- [x] **Step 3: Obtain read-only independent review**
 
 Review `fc2d836..HEAD` against `docs/superpowers/specs/2026-12-16-wechat-ui-layout-system-design.md`. Categorize Critical/Important/Minor; fix Critical and Important with RED/GREEN tests. Keep actual-device UI acceptance distinct from simulator evidence.
 
-- [ ] **Step 4: Update verification evidence and plan state**
+- [x] **Step 4: Update verification evidence and plan state**
 
 Record exact test counts, package bytes, pages/states/devices inspected, resolved findings, current local config boundary, and remaining iPhone real-device visual/listening gates. Mark all completed checkboxes only after fresh evidence exists.
 
-- [ ] **Step 5: Commit docs-only final evidence and retain isolation**
+- [x] **Step 5: Commit docs-only final evidence and retain isolation**
 
 ```bash
 git add docs/verification/wechat-mini-program.md docs/superpowers/plans/2026-12-16-wechat-ui-layout-system.md
