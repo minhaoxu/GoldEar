@@ -5,6 +5,7 @@ import {
   createWechatAnalytics,
   getAnalytics,
   installAnalytics,
+  readAnalyticsAcceptanceEnabled,
   type AnalyticsEventMap,
   type AnalyticsReporter,
 } from "../miniprogram/platform/analytics/analytics";
@@ -65,6 +66,50 @@ describe("createWechatAnalytics", () => {
       expect(reportEvent).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["develop", "trial"] as const)(
+    "sends %s traffic only when the explicit acceptance gate is enabled",
+    (envVersion) => {
+      const reportEvent = vi.fn();
+      const analytics = createWechatAnalytics({ reportEvent }, envVersion, {
+        acceptanceReportingEnabled: true,
+      });
+
+      analytics.report("app_active", {
+        scene: 1001,
+        env_version: envVersion,
+      });
+      analytics.report("statistics_reset", {});
+
+      expect(reportEvent).toHaveBeenNthCalledWith(1, "app_active", {
+        scene: 1001,
+        env_version: envVersion,
+      });
+      expect(reportEvent).toHaveBeenNthCalledWith(2, "statistics_reset", {});
+    },
+  );
+
+  it("does not enable acceptance reporting for unknown environments", () => {
+    const reportEvent = vi.fn();
+    createWechatAnalytics({ reportEvent }, "unknown", {
+      acceptanceReportingEnabled: true,
+    }).report("statistics_reset", {});
+    expect(reportEvent).not.toHaveBeenCalled();
+  });
+
+  it("reads the acceptance gate only from an exact local boolean", () => {
+    expect(readAnalyticsAcceptanceEnabled({
+      getStorageSync: () => true,
+    })).toBe(true);
+    expect(readAnalyticsAcceptanceEnabled({
+      getStorageSync: () => "true",
+    })).toBe(false);
+    expect(readAnalyticsAcceptanceEnabled({
+      getStorageSync: () => {
+        throw new Error("storage unavailable");
+      },
+    })).toBe(false);
+  });
 
   it("drops payloads with unknown properties", () => {
     const reportEvent = vi.fn();
@@ -165,6 +210,16 @@ describe("createAppRuntime", () => {
     expect(analytics.report).toHaveBeenNthCalledWith(2, "app_active", {
       scene: 0,
       env_version: "release",
+    });
+  });
+
+  it("forwards the active non-release environment for acceptance reporting", () => {
+    const analytics: AnalyticsReporter = { report: vi.fn() };
+    createAppRuntime(createAppLifecycle(), analytics, "trial").onShow({ scene: 1011 });
+
+    expect(analytics.report).toHaveBeenCalledWith("app_active", {
+      scene: 1011,
+      env_version: "trial",
     });
   });
 });

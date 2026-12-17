@@ -1,9 +1,13 @@
-import type { AnalyticsReporter } from "../platform/analytics/analytics";
+import type {
+  AnalyticsReportedEnvVersion,
+  AnalyticsReporter,
+} from "../platform/analytics/analytics";
 import type { AppLifecycle } from "../platform/lifecycle/app-lifecycle";
 
 export function createAppRuntime(
   lifecycle: AppLifecycle,
   analytics: AnalyticsReporter,
+  envVersion: AnalyticsReportedEnvVersion = "release",
 ) {
   return {
     onHide() {
@@ -15,7 +19,7 @@ export function createAppRuntime(
         scene: Number.isSafeInteger(options.scene) && Number(options.scene) >= 0
           ? Number(options.scene)
           : 0,
-        env_version: "release",
+        env_version: envVersion,
       });
     },
   };

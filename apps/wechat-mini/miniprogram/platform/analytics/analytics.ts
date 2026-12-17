@@ -1,7 +1,10 @@
 import type { ExerciseKind } from "../../shared-generated/index.js";
 import type { MiniProgramEnvVersion } from "../runtime/app-environment";
 
+export const ANALYTICS_ACCEPTANCE_STORAGE_KEY = "goldear_analytics_acceptance_v1";
+
 export type AnalyticsExerciseKind = "scale_degree" | "interval";
+export type AnalyticsReportedEnvVersion = "develop" | "trial" | "release";
 export type RuntimeFailureStage =
   | "session_create"
   | "session_finish"
@@ -27,7 +30,7 @@ type QuestionCount = 10 | 20 | 50;
 export type AnalyticsEventMap = Readonly<{
   app_active: Readonly<{
     scene: number;
-    env_version: "release";
+    env_version: AnalyticsReportedEnvVersion;
   }>;
   training_module_select: Readonly<{
     exercise_kind: AnalyticsExerciseKind;
@@ -71,6 +74,18 @@ export interface AnalyticsReporter {
   ): void;
 }
 
+type AnalyticsStorage = Readonly<{
+  getStorageSync?: (key: string) => unknown;
+}>;
+
+export function readAnalyticsAcceptanceEnabled(storage: AnalyticsStorage): boolean {
+  try {
+    return storage.getStorageSync?.(ANALYTICS_ACCEPTANCE_STORAGE_KEY) === true;
+  } catch {
+    return false;
+  }
+}
+
 type AnalyticsValue = string | number;
 type AnalyticsPayload = Record<string, AnalyticsValue>;
 type ValueValidator = (value: unknown) => value is AnalyticsValue;
@@ -105,6 +120,9 @@ const isExerciseKind: ValueValidator = (value): value is AnalyticsExerciseKind =
 const isQuestionCount: ValueValidator = (value): value is QuestionCount => (
   QUESTION_COUNTS.includes(value as QuestionCount)
 );
+const isReportedEnvVersion: ValueValidator = (value): value is AnalyticsReportedEnvVersion => (
+  value === "develop" || value === "trial" || value === "release"
+);
 const isFailureStage: ValueValidator = (value): value is RuntimeFailureStage => (
   typeof value === "string" && value in FAILURE_CODE_BY_STAGE
 );
@@ -116,7 +134,7 @@ const isFailureCode: ValueValidator = (value): value is RuntimeFailureCode => (
 const EVENT_SCHEMAS: Readonly<Record<keyof AnalyticsEventMap, EventSchema>> = {
   app_active: {
     scene: isNonNegativeInteger,
-    env_version: (value): value is "release" => value === "release",
+    env_version: isReportedEnvVersion,
   },
   training_module_select: {
     exercise_kind: isExerciseKind,
@@ -202,11 +220,14 @@ export function createWechatAnalytics(
     reportEvent?: (eventId: string, data: AnalyticsPayload) => void;
   }>,
   envVersion: MiniProgramEnvVersion,
+  options: Readonly<{ acceptanceReportingEnabled?: boolean }> = {},
 ): AnalyticsReporter {
+  const acceptanceReportingEnabled = options.acceptanceReportingEnabled === true
+    && (envVersion === "develop" || envVersion === "trial");
   return {
     report(eventId, data) {
       try {
-        if (envVersion !== "release") return;
+        if (envVersion !== "release" && !acceptanceReportingEnabled) return;
         const reportEvent = api.reportEvent;
         if (typeof reportEvent !== "function") return;
         const payload = validateAnalyticsPayload(eventId, data);
