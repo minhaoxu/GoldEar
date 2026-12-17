@@ -1,5 +1,9 @@
 import { getWechatServices, type WechatServices } from "../../runtime/services";
 import { readMiniProgramEnvVersion } from "../../platform/runtime/app-environment";
+import {
+  reportRuntimeFailure,
+  reportUpdateApplyFailure,
+} from "../../platform/analytics/product-events";
 import { syncCustomTabBar } from "../../platform/navigation/tab-bar";
 import type { PageInstance, TabPageInstance } from "../../types/page";
 import { loadStorageDiagnostics } from "../../view-models/settings";
@@ -79,10 +83,7 @@ Page({
       });
       await refresh(this);
     } catch {
-      services.analytics.report("runtime_failure", {
-        stage: "audio_play",
-        error_code: "audio_play_failed",
-      });
+      reportRuntimeFailure(services.analytics, "audio_play");
       this.setData({ error: "诊断音播放失败，请检查音频后重试。" });
     } finally {
       services.appStore.setOperationBusy(false);
@@ -98,10 +99,7 @@ Page({
       if (error instanceof Error && error.message === "update-application-blocked") {
         this.setData({ error: "训练或确认操作结束后才能更新。" });
       } else {
-        services.analytics.report("runtime_failure", {
-          stage: "update_apply",
-          error_code: "update_apply_failed",
-        });
+        reportUpdateApplyFailure(services.analytics, error);
         await refresh(this);
       }
     }

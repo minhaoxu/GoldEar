@@ -47,7 +47,18 @@ export function createTrainingRuntime(dependencies: Readonly<{
   analytics: AnalyticsReporter;
   onActiveChange(active: boolean): void;
 }>): TrainingRuntime {
-  const controller = createTrainingSessionController(dependencies);
+  let committedEndedAt: number | null = null;
+  const repository: TrainingRepository = {
+    ...dependencies.repository,
+    async finishSession(sessionId, endedAt) {
+      await dependencies.repository.finishSession(sessionId, endedAt);
+      committedEndedAt = endedAt;
+    },
+  };
+  const controller = createTrainingSessionController({
+    ...dependencies,
+    repository,
+  });
   let active = true;
   let previous = controller.getState();
   let startReported = false;
@@ -67,7 +78,8 @@ export function createTrainingRuntime(dependencies: Readonly<{
   };
   const exerciseKind = analyticsExerciseKind(dependencies.session.exerciseKind);
   const duration = () => {
-    const elapsed = dependencies.now() - dependencies.session.startedAt;
+    const elapsed = (committedEndedAt ?? dependencies.session.startedAt)
+      - dependencies.session.startedAt;
     if (!Number.isFinite(elapsed)) return 0;
     return Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(elapsed)));
   };

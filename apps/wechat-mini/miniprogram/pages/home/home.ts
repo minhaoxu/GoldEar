@@ -1,5 +1,9 @@
 import { HOME_MODULES } from "../../view-models/config";
 import { getAnalytics } from "../../platform/analytics/analytics";
+import {
+  reportTrainingModuleSelect,
+  reportUpdateApplyFailure,
+} from "../../platform/analytics/product-events";
 import { syncCustomTabBar } from "../../platform/navigation/tab-bar";
 import { getAppStore } from "../../runtime/app-store";
 import type { DatasetEvent, PageInstance, TabPageInstance } from "../../types/page";
@@ -36,9 +40,8 @@ Page({
   },
   openModule(this: PageInstance<HomeData>, event: DatasetEvent) {
     const kind = event.currentTarget.dataset.kind;
-    getAnalytics().report("training_module_select", {
-      exercise_kind: kind === "interval" ? "interval" : "scale_degree",
-    });
+    const exerciseKind = kind === "interval" ? "interval" : "scale-degree";
+    reportTrainingModuleSelect(getAnalytics(), exerciseKind);
     wx.navigateTo({
       url: kind === "interval"
         ? "/pages/interval-config/interval-config"
@@ -48,11 +51,8 @@ Page({
   async applyUpdate() {
     try {
       await getAppStore().updates.apply();
-    } catch {
-      getAnalytics().report("runtime_failure", {
-        stage: "update_apply",
-        error_code: "update_apply_failed",
-      });
+    } catch (error) {
+      reportUpdateApplyFailure(getAnalytics(), error);
     }
   },
 });

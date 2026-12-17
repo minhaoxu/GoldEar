@@ -122,14 +122,18 @@ describe("native Mini Program layout contract", () => {
     ]);
     const title = selectorRule(style, ".app-navigation__title");
     const back = selectorRule(style, ".app-navigation__back");
+    const row = selectorRule(style, ".app-navigation__row");
 
     expect(template).toContain("{{titleSidePadding}}px");
     expect(title).toMatch(/font-size:\s*38rpx/);
     expect(title).toMatch(/font-weight:\s*700/);
     expect(title).toMatch(/white-space:\s*nowrap/);
     expect(title).toMatch(/text-overflow:\s*ellipsis/);
-    expect(back).toMatch(/min-width:\s*88rpx/);
-    expect(back).toMatch(/min-height:\s*88rpx/);
+    expect(back).toMatch(/width:\s*88rpx/);
+    expect(back).toMatch(/height:\s*88rpx/);
+    expect(back).toMatch(/min-width:\s*44px/);
+    expect(back).toMatch(/min-height:\s*44px/);
+    expect(row).toMatch(/min-height:\s*88rpx/);
     expect(`${template}\n${style}`).not.toMatch(/>\s*\*/);
   });
 
@@ -146,10 +150,17 @@ describe("native Mini Program layout contract", () => {
     expect(template).toContain("wx:for=\"{{items}}\"");
     expect(template).not.toContain("<image");
     expect(bar).toMatch(/padding-bottom:\s*env\(safe-area-inset-bottom\)/);
-    expect(item).toMatch(/min-height:\s*88rpx/);
+    expect(item).toMatch(/height:\s*88rpx/);
+    expect(item).toMatch(/min-height:\s*44px/);
     expect(item).toMatch(/font-size:\s*28rpx/);
     expect(item).toMatch(/font-weight:\s*600/);
     expect(selected).toMatch(/font-weight:\s*700/);
     expect(selected).toMatch(/color:\s*#a47a29/);
+  });
+
+  it("lets the complete page own viewport height without forced shell overscroll", async () => {
+    const source = await readFile(resolve(miniRoot, "app.wxss"), "utf8");
+    expect(selectorRule(source, "page")).toMatch(/min-height:\s*100vh/);
+    expect(selectorRule(source, ".page-shell")).not.toMatch(/min-height:\s*100vh/);
   });
 });

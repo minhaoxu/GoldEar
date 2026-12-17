@@ -18,6 +18,12 @@ export type NavigationMetrics = Readonly<{
   titleSidePadding: number;
 }>;
 
+export type NavigationMeasurementApi = Readonly<{
+  getWindowInfo?: () => NavigationWindowInfo;
+  getSystemInfoSync: () => NavigationWindowInfo;
+  getMenuButtonBoundingClientRect?: () => MenuButtonRect;
+}>;
+
 const FALLBACK: NavigationMetrics = {
   statusBarHeight: 20,
   navigationRowHeight: 44,
@@ -49,4 +55,14 @@ export function buildNavigationMetrics(
     navigationRowHeight: Math.max(44, height + topGap * 2),
     titleSidePadding: Math.max(56, windowWidth - left + 12),
   };
+}
+
+export function readNavigationMetrics(api: NavigationMeasurementApi): NavigationMetrics {
+  try {
+    const windowInfo = api.getWindowInfo?.() ?? api.getSystemInfoSync();
+    const capsule = api.getMenuButtonBoundingClientRect?.() ?? {};
+    return buildNavigationMetrics(windowInfo, capsule);
+  } catch {
+    return FALLBACK;
+  }
 }

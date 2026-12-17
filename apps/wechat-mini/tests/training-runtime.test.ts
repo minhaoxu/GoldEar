@@ -131,7 +131,7 @@ describe("createTrainingRuntime", () => {
         exercise_kind: "scale_degree",
         question_count: 10,
         correct_count: 10,
-        duration_ms: expect.any(Number),
+        duration_ms: Number(sessions[0]!.endedAt) - session.startedAt,
       }],
     ]);
     expect(report.mock.calls.filter(([eventId]) => eventId === "training_exit")).toEqual([]);

@@ -17,7 +17,8 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 88rpx;
+  height: 88rpx;
+  min-height: 44px;
   margin: 0;
   padding: 0 12rpx;
   color: #696b70;

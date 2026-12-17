@@ -18,6 +18,7 @@ import {
   setPendingTraining,
   type WechatServices,
 } from "../../runtime/services";
+import { reportRuntimeFailure } from "../../platform/analytics/product-events";
 import type { PageInstance, ValueEvent } from "../../types/page";
 
 type IntervalData = {
@@ -114,10 +115,7 @@ Page({
       setPendingTraining({ kind: "interval", config: this.data.config });
       wx.navigateTo({ url: "/pages/training/training" });
     } catch {
-      ready.analytics.report("runtime_failure", {
-        stage: "audio_prepare",
-        error_code: "audio_prepare_failed",
-      });
+      reportRuntimeFailure(ready.analytics, "audio_prepare");
       this.setData({ error: "无法开始训练，请检查音频和本地存储后重试。" });
     } finally {
       this.setData({ busy: false });

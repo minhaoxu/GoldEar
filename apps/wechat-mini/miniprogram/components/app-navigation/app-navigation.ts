@@ -1,5 +1,5 @@
 import {
-  buildNavigationMetrics,
+  readNavigationMetrics,
   type NavigationMetrics,
 } from "../../view-models/navigation";
 
@@ -24,9 +24,7 @@ Component({
   },
   lifetimes: {
     attached(this: NavigationComponent) {
-      const windowInfo = wx.getWindowInfo?.() ?? wx.getSystemInfoSync();
-      const capsule = wx.getMenuButtonBoundingClientRect?.() ?? {};
-      this.setData(buildNavigationMetrics(windowInfo, capsule));
+      this.setData(readNavigationMetrics(wx));
     },
   },
   methods: {

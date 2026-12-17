@@ -63,17 +63,19 @@ describe("native page artifacts", () => {
     expect(services).toContain("analytics: AnalyticsReporter");
     expect(services).toContain("const analytics = getAnalytics()");
     expect(services).toContain("return { appStore, analytics,");
-    expect(home).toContain('report("training_module_select"');
-    expect(scaleConfig).toContain('stage: "audio_prepare"');
-    expect(intervalConfig).toContain('stage: "audio_prepare"');
+    expect(home).toContain("reportTrainingModuleSelect(getAnalytics(), exerciseKind)");
+    expect(home).toContain("reportUpdateApplyFailure(getAnalytics(), error)");
+    expect(scaleConfig).toContain('reportRuntimeFailure(ready.analytics, "audio_prepare")');
+    expect(intervalConfig).toContain('reportRuntimeFailure(ready.analytics, "audio_prepare")');
     expect(training).toContain('"audio_play"');
     expect(training).toContain('"session_create"');
-    expect(statistics).toContain('report("statistics_view"');
-    expect(statistics).toContain('report("statistics_reset"');
-    expect(statistics).toContain('stage: "statistics_load"');
-    expect(statistics).toContain('stage: "statistics_reset"');
-    expect(settings).toContain('stage: "audio_play"');
-    expect(settings).toContain('stage: "update_apply"');
+    expect(training).toContain('"session_finish"');
+    expect(statistics).toContain("reportStatisticsView(getAnalytics(), selected)");
+    expect(statistics).toContain("reportStatisticsReset(getAnalytics())");
+    expect(statistics).toContain('reportRuntimeFailure(getAnalytics(), "statistics_load")');
+    expect(statistics).toContain('reportRuntimeFailure(getAnalytics(), "statistics_reset")');
+    expect(settings).toContain('reportRuntimeFailure(services.analytics, "audio_play")');
+    expect(settings).toContain("reportUpdateApplyFailure(services.analytics, error)");
   });
 
   it("keeps audio cache status visible while release storage details are conditional", async () => {

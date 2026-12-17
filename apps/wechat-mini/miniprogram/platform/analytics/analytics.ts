@@ -4,6 +4,7 @@ import type { MiniProgramEnvVersion } from "../runtime/app-environment";
 export type AnalyticsExerciseKind = "scale_degree" | "interval";
 export type RuntimeFailureStage =
   | "session_create"
+  | "session_finish"
   | "audio_prepare"
   | "audio_play"
   | "attempt_save"
@@ -12,6 +13,7 @@ export type RuntimeFailureStage =
   | "update_apply";
 export type RuntimeFailureCode =
   | "session_create_failed"
+  | "session_finish_failed"
   | "audio_prepare_failed"
   | "audio_play_failed"
   | "attempt_save_failed"
@@ -78,6 +80,7 @@ const EXERCISE_KINDS: readonly AnalyticsExerciseKind[] = ["scale_degree", "inter
 const QUESTION_COUNTS: readonly QuestionCount[] = [10, 20, 50];
 const FAILURE_CODE_BY_STAGE: Readonly<Record<RuntimeFailureStage, RuntimeFailureCode>> = {
   session_create: "session_create_failed",
+  session_finish: "session_finish_failed",
   audio_prepare: "audio_prepare_failed",
   audio_play: "audio_play_failed",
   attempt_save: "attempt_save_failed",
@@ -89,8 +92,11 @@ const FAILURE_CODE_BY_STAGE: Readonly<Record<RuntimeFailureStage, RuntimeFailure
 const isNonNegativeInteger: ValueValidator = (value): value is number => (
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 );
-const isPositiveInteger: ValueValidator = (value): value is number => (
+const isPositiveInteger = (value: unknown): value is number => (
   typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+);
+const isQuestionIndex: ValueValidator = (value): value is number => (
+  isPositiveInteger(value) && value <= 50
 );
 const isBinaryFlag: ValueValidator = (value): value is BinaryFlag => value === 0 || value === 1;
 const isExerciseKind: ValueValidator = (value): value is AnalyticsExerciseKind => (
@@ -121,7 +127,7 @@ const EVENT_SCHEMAS: Readonly<Record<keyof AnalyticsEventMap, EventSchema>> = {
   },
   training_answer: {
     exercise_kind: isExerciseKind,
-    question_index: isPositiveInteger,
+    question_index: isQuestionIndex,
     correct: isBinaryFlag,
     replayed: isBinaryFlag,
   },
@@ -199,11 +205,13 @@ export function createWechatAnalytics(
 ): AnalyticsReporter {
   return {
     report(eventId, data) {
-      if (envVersion !== "release" || typeof api.reportEvent !== "function") return;
-      const payload = validateAnalyticsPayload(eventId, data);
-      if (!payload) return;
       try {
-        api.reportEvent(eventId, payload);
+        if (envVersion !== "release") return;
+        const reportEvent = api.reportEvent;
+        if (typeof reportEvent !== "function") return;
+        const payload = validateAnalyticsPayload(eventId, data);
+        if (!payload) return;
+        reportEvent.call(api, eventId, payload);
       } catch {
         return;
       }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AttemptV1, SessionV1, TrainingRepository } from "@goldear/core";
+import type { AnalyticsReporter } from "../miniprogram/platform/analytics/analytics";
+import { reportStatisticsView } from "../miniprogram/platform/analytics/product-events";
 
 import {
   createStatisticsRequestCoordinator,
@@ -116,12 +118,25 @@ describe("native statistics page flow", () => {
 
     const staleLoad = requests.load();
     const currentLoad = requests.load();
-    await expect(currentLoad).resolves.toEqual(expect.objectContaining({
+    const accepted = await currentLoad;
+    expect(accepted).toEqual(expect.objectContaining({
       "scale-degree": expect.objectContaining({ points: [] }),
       interval: expect.objectContaining({ points: [] }),
     }));
+    const report = vi.fn();
+    const analytics = { report } as AnalyticsReporter;
+    reportStatisticsView(
+      analytics,
+      accepted ? selectStatisticsKind(accepted, "scale-degree") : null,
+    );
     rejectOld(new Error("stale-read-failed"));
-    await expect(staleLoad).resolves.toBeNull();
+    const stale = await staleLoad;
+    expect(stale).toBeNull();
+    reportStatisticsView(
+      analytics,
+      stale ? selectStatisticsKind(stale, "scale-degree") : null,
+    );
+    expect(report).toHaveBeenCalledOnce();
   });
 
 

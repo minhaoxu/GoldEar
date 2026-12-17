@@ -86,6 +86,12 @@ describe("createWechatAnalytics", () => {
       correct: 1,
       replayed: 0,
     });
+    analytics.report("training_answer", {
+      exercise_kind: "interval",
+      question_index: 51,
+      correct: 1,
+      replayed: 0,
+    });
     analytics.report("runtime_failure", {
       stage: "attempt_save",
       error_code: "free-text-error",
@@ -106,6 +112,28 @@ describe("createWechatAnalytics", () => {
     expect(() => createWechatAnalytics({ reportEvent }, "release")
       .report("statistics_reset", {})).not.toThrow();
     expect(reportEvent).toHaveBeenCalledOnce();
+  });
+
+  it("swallows exceptions while reading the reporting API", () => {
+    const api = Object.defineProperty({}, "reportEvent", {
+      get() {
+        throw new Error("getter-failed");
+      },
+    });
+    expect(() => createWechatAnalytics(api, "release")
+      .report("statistics_reset", {})).not.toThrow();
+  });
+
+  it("accepts the closed session finalization failure pair", () => {
+    const reportEvent = vi.fn();
+    createWechatAnalytics({ reportEvent }, "release").report("runtime_failure", {
+      stage: "session_finish",
+      error_code: "session_finish_failed",
+    } as never);
+    expect(reportEvent).toHaveBeenCalledWith("runtime_failure", {
+      stage: "session_finish",
+      error_code: "session_finish_failed",
+    });
   });
 
   it("installs and returns the active reporter", () => {

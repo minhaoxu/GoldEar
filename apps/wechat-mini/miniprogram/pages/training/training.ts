@@ -25,6 +25,7 @@ import {
   getAnalytics,
   type RuntimeFailureStage,
 } from "../../platform/analytics/analytics";
+import { reportRuntimeFailure } from "../../platform/analytics/product-events";
 import type { DatasetEvent, PageInstance } from "../../types/page";
 
 type TrainingData = ReturnType<typeof buildTrainingView> & {
@@ -74,7 +75,7 @@ function refresh(page: PageInstance<TrainingData>): void {
 async function run(
   page: PageInstance<TrainingData>,
   operation: () => Promise<unknown>,
-  failureStage?: RuntimeFailureStage,
+  failureStage?: RuntimeFailureStage | (() => RuntimeFailureStage),
 ): Promise<void> {
   if (page.data.busy) return;
   page.setData({ busy: true, error: "" });
@@ -84,10 +85,10 @@ async function run(
     refresh(page);
   } catch {
     if (failureStage) {
-      getAnalytics().report("runtime_failure", {
-        stage: failureStage,
-        error_code: `${failureStage}_failed`,
-      });
+      reportRuntimeFailure(
+        getAnalytics(),
+        typeof failureStage === "function" ? failureStage() : failureStage,
+      );
     }
     page.setData({ error: "操作未完成，请重试；未保存的答案不会计入统计。" });
   } finally {
@@ -152,10 +153,7 @@ Page({
       const stage = runtime?.controller.getState().phase === "audio-blocked"
         ? "audio_play"
         : "session_create";
-      getAnalytics().report("runtime_failure", {
-        stage,
-        error_code: stage === "audio_play" ? "audio_play_failed" : "session_create_failed",
-      });
+      reportRuntimeFailure(getAnalytics(), stage);
       this.setData({
         error: "无法开始训练，请检查音频和本地存储后重试。",
         ...buildStartFailureView(Boolean(runtime), runtime?.controller.getState().phase ?? "preparing"),
@@ -187,7 +185,12 @@ Page({
     if (runtime) void run(this, () => runtime!.controller.resumeAudioFromUserGesture(), "audio_play");
   },
   next(this: PageInstance<TrainingData>) {
-    if (runtime) void run(this, () => runtime!.controller.next());
+    if (!runtime) return;
+    const state = runtime.controller.getState();
+    const failureStage = state.includedCount >= state.questionCount
+      ? "session_finish"
+      : "audio_play";
+    void run(this, () => runtime!.controller.next(), failureStage);
   },
   playFeedback(this: PageInstance<TrainingData>, event: DatasetEvent) {
     const index = Number(event.currentTarget.dataset.index);
@@ -195,13 +198,26 @@ Page({
     if (plan && services) void run(this, () => services!.audio.play(plan.plan), "audio_play");
   },
   exit(this: PageInstance<TrainingData>) {
-    if (runtime) void run(this, () => runtime!.controller.exit());
-    else wx.navigateBack();
+    if (!runtime) {
+      wx.navigateBack();
+      return;
+    }
+    const state = runtime.controller.getState();
+    const failureStage = state.includedCount >= state.questionCount
+      ? "session_finish"
+      : undefined;
+    void run(this, () => runtime!.controller.exit(), failureStage);
   },
   retryStart(this: PageInstance<TrainingData>) {
     if (!runtime) return;
     this.setData({ showStartRetry: false, showInitializationBack: false });
-    void run(this, () => runtime!.controller.start(), "session_create").then(() => {
+    void run(
+      this,
+      () => runtime!.controller.start(),
+      () => runtime?.controller.getState().phase === "audio-blocked"
+        ? "audio_play"
+        : "session_create",
+    ).then(() => {
       if (!runtime) return;
       const state = runtime.controller.getState();
       this.setData(buildStartFailureView(true, state.phase));
