@@ -80,8 +80,9 @@ Typography and color contract:
 - dark `#282b37` background, matching the current native bar;
 - white title text;
 - title size `38rpx`, weight `700`, single line with ellipsis;
-- navigation content row at least `88rpx` high;
-- back target at least `88rpx × 88rpx`;
+- navigation content row at least `88rpx` high, with a measured `44px` row
+  floor on narrow devices;
+- back target `88rpx × 88rpx`, with `44px × 44px` minimum dimensions;
 - symmetric title-safe padding derived from the capsule width so the visual
   title remains centered without overlap.
 
@@ -105,7 +106,7 @@ Tab contract:
 - selected text is weight `700` and uses existing selected color `#a47a29`;
 - inactive text retains `#696b70`;
 - the bar retains the current light background and top border;
-- every item has an accessible minimum 44px touch target;
+- every item uses `88rpx` responsive height with an accessible `44px` minimum;
 - the bar includes `env(safe-area-inset-bottom)` and page content reserves the
   same final occupied height so actions are not covered.
 
@@ -176,14 +177,15 @@ finite, non-negative integers. Enum values are closed lists.
 Closed enums:
 
 - `exercise_kind`: `scale_degree | interval`;
-- `runtime_failure.stage`: `session_create | audio_prepare | audio_play |
-  attempt_save | statistics_load | statistics_reset | update_apply`;
-- `runtime_failure.error_code`: a small reviewed product enum, never a thrown
-  message or platform-provided free text.
+- `runtime_failure.stage`: `session_create | session_finish | audio_prepare |
+  audio_play | attempt_save | statistics_load | statistics_reset |
+  update_apply`;
+- `runtime_failure.error_code`: the matching `<stage>_failed` closed value,
+  never a thrown message or platform-provided free text.
 
-`question_index` is one-based. `replayed` is `1` when the committed attempt had
+`question_index` is one-based and bounded to `1..50`. `replayed` is `1` when the committed attempt had
 one or more user replay actions. `duration_ms` is derived from the durable
-session start and completion timestamps. Transient failures recovered inside an
+session start and the exact `endedAt` accepted by `finishSession`. Transient failures recovered inside an
 operation are not reported as `runtime_failure`; only the final failure exposed
 to the user is reported.
 

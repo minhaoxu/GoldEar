@@ -1,6 +1,6 @@
 # GoldEar WeChat Release Navigation and Analytics Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Deliver readable custom WeChat navigation chrome, release-safe Settings diagnostics, and privacy-bounded We分析 events without changing training behavior or adding a dependency.
 
@@ -72,7 +72,7 @@ apps/wechat-mini/miniprogram/custom-tab-bar/
 - Produces: `createAppRuntime(lifecycle, analytics)` with `onShow(options)` and `onHide()`.
 - Consumes later: Tasks 2 and 3 use the installed reporter and environment normalizer.
 
-- [ ] **Step 1: Write RED environment and analytics tests**
+- [x] **Step 1: Write RED environment and analytics tests**
 
 Create `apps/wechat-mini/tests/app-environment.test.ts` with explicit release,
 trial, develop, unknown, missing-API, and throwing-API cases:
@@ -154,7 +154,7 @@ describe("createWechatAnalytics", () => {
 });
 ```
 
-- [ ] **Step 2: Run the focused tests and verify RED**
+- [x] **Step 2: Run the focused tests and verify RED**
 
 Run:
 
@@ -164,7 +164,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/app-environment.test.ts t
 
 Expected: FAIL because both modules are absent.
 
-- [ ] **Step 3: Implement the environment boundary and analytics schema**
+- [x] **Step 3: Implement the environment boundary and analytics schema**
 
 Implement `app-environment.ts` with no access to account fields other than
 `miniProgram.envVersion`:
@@ -227,7 +227,7 @@ export function createWechatAnalytics(
 Initialize the module accessor to a no-op reporter so imports cannot fail before
 `app.ts` installs the release-aware instance.
 
-- [ ] **Step 4: Add a testable App runtime and emit active events**
+- [x] **Step 4: Add a testable App runtime and emit active events**
 
 Implement `runtime/app-runtime.ts`:
 
@@ -267,7 +267,7 @@ const runtime = createAppRuntime(lifecycle, analytics);
 App(runtime);
 ```
 
-- [ ] **Step 5: Run GREEN and the complete WeChat gate**
+- [x] **Step 5: Run GREEN and the complete WeChat gate**
 
 Run:
 
@@ -279,7 +279,7 @@ npm run check:wechat
 Expected: focused tests PASS; all WeChat tests, lint, typecheck, shared generation,
 and package audit PASS.
 
-- [ ] **Step 6: Commit only Task 1 files**
+- [x] **Step 6: Commit only Task 1 files**
 
 ```bash
 git add apps/wechat-mini/miniprogram/platform/runtime/app-environment.ts apps/wechat-mini/miniprogram/platform/analytics/analytics.ts apps/wechat-mini/miniprogram/runtime/app-runtime.ts apps/wechat-mini/miniprogram/types/wx.d.ts apps/wechat-mini/miniprogram/app.ts apps/wechat-mini/tests/app-environment.test.ts apps/wechat-mini/tests/analytics.test.ts
@@ -310,7 +310,7 @@ git commit -m "feat: add release WeChat analytics boundary"
 - Produces: pages emit module selection, accepted statistics views/resets, audio preparation failures, and final visible operation failures.
 - Preserves: excluded attempts never emit `training_answer`; retry of the same attempt never duplicates it.
 
-- [ ] **Step 1: Write RED runtime event tests**
+- [x] **Step 1: Write RED runtime event tests**
 
 Extend `training-runtime.test.ts` with a recording reporter and assertions around
 the existing persisted ten-question flow:
@@ -352,7 +352,7 @@ Add separate tests proving:
 - incomplete `exit()` emits one `training_exit` and no completion;
 - repeated completion callbacks and `dispose()` do not duplicate events.
 
-- [ ] **Step 2: Run the runtime tests and verify RED**
+- [x] **Step 2: Run the runtime tests and verify RED**
 
 Run:
 
@@ -363,7 +363,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/training-runtime.test.ts
 Expected: FAIL because `createTrainingRuntime` has no analytics dependency or
 event guards.
 
-- [ ] **Step 3: Implement durable transition observation in training runtime**
+- [x] **Step 3: Implement durable transition observation in training runtime**
 
 Add `analytics: AnalyticsReporter` to the dependencies. Keep local guards and
 counters in the wrapper, not shared core:
@@ -417,7 +417,7 @@ const unsubscribe = controller.subscribe(() => {
 fixed target; otherwise it emits `training_exit`. Clamp duration to a finite
 non-negative safe integer. Keep `onActiveChange` behavior exactly as before.
 
-- [ ] **Step 4: Add page-level RED tests for remaining event points**
+- [x] **Step 4: Add page-level RED tests for remaining event points**
 
 Extend `native-pages.test.ts`, `training-page-flow.test.ts`, and
 `statistics-page-flow.test.ts` to require these source/runtime contracts:
@@ -438,7 +438,7 @@ Add pure assertions around accepted statistics models: only an accepted current
 request can report `statistics_view`, and reset reports only after the reset
 coordinator returns a current result.
 
-- [ ] **Step 5: Run the page tests and verify RED**
+- [x] **Step 5: Run the page tests and verify RED**
 
 Run:
 
@@ -448,7 +448,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/native-pages.test.ts test
 
 Expected: FAIL on the missing reporting calls and failure-stage mappings.
 
-- [ ] **Step 6: Wire analytics into services and pages**
+- [x] **Step 6: Wire analytics into services and pages**
 
 Add `analytics: AnalyticsReporter` to `WechatServices` and populate it with
 `getAnalytics()`. Pass it to `createTrainingRuntime`.
@@ -474,7 +474,7 @@ expected `update-application-blocked` safety response as a runtime failure. In
 Home, catch a rejected update apply, let the existing coordinator state drive
 the visible prompt error, and report `update_apply_failed` once.
 
-- [ ] **Step 7: Run GREEN and regression gates**
+- [x] **Step 7: Run GREEN and regression gates**
 
 Run:
 
@@ -487,7 +487,7 @@ npm run test:parity
 Expected: all focused tests PASS; the complete WeChat and parity gates PASS with
 no shared-core behavior change.
 
-- [ ] **Step 8: Commit only Task 2 files**
+- [x] **Step 8: Commit only Task 2 files**
 
 ```bash
 git add apps/wechat-mini/miniprogram/runtime/training-runtime.ts apps/wechat-mini/miniprogram/runtime/services.ts apps/wechat-mini/miniprogram/pages/home/home.ts apps/wechat-mini/miniprogram/pages/scale-degree-config/scale-degree-config.ts apps/wechat-mini/miniprogram/pages/interval-config/interval-config.ts apps/wechat-mini/miniprogram/pages/training/training.ts apps/wechat-mini/miniprogram/pages/statistics/statistics.ts apps/wechat-mini/miniprogram/pages/settings/settings.ts apps/wechat-mini/tests/training-runtime.test.ts apps/wechat-mini/tests/training-page-flow.test.ts apps/wechat-mini/tests/statistics-page-flow.test.ts apps/wechat-mini/tests/native-pages.test.ts
@@ -511,7 +511,7 @@ git commit -m "feat: report WeChat training funnel events"
 - Produces: `loadSettingsDiagnostics(envVersion, readStorage)` that never calls `readStorage` outside develop/trial.
 - Produces: Settings data field `showStorageDiagnostics: boolean`.
 
-- [ ] **Step 1: Write RED release Settings tests**
+- [x] **Step 1: Write RED release Settings tests**
 
 Create `settings-page-flow.test.ts`:
 
@@ -543,7 +543,7 @@ Extend `native-pages.test.ts` to require the audio card to contain
 `audioCacheState` and the storage card to use
 `wx:if="{{showStorageDiagnostics}}"`.
 
-- [ ] **Step 2: Run focused tests and verify RED**
+- [x] **Step 2: Run focused tests and verify RED**
 
 Run:
 
@@ -553,7 +553,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/settings-page-flow.test.t
 
 Expected: FAIL because the view-model and conditional markup are absent.
 
-- [ ] **Step 3: Implement release-aware diagnostics**
+- [x] **Step 3: Implement release-aware diagnostics**
 
 Implement `loadStorageDiagnostics` as a pure function. In Settings `onShow`,
 normalize the environment once and apply the returned diagnostic fields. In
@@ -580,7 +580,7 @@ Render a separate release-conditional storage card:
 Change the generic settings-load error copy to `无法读取音频和设置状态。` so a
 release user is not told to inspect a hidden storage module.
 
-- [ ] **Step 4: Run GREEN and WeChat checks**
+- [x] **Step 4: Run GREEN and WeChat checks**
 
 Run:
 
@@ -592,7 +592,7 @@ npm run check:wechat
 Expected: release/unknown avoid the storage API; develop/trial retain it; audio
 diagnostics and all existing update behavior PASS.
 
-- [ ] **Step 5: Commit only Task 3 files**
+- [x] **Step 5: Commit only Task 3 files**
 
 ```bash
 git add apps/wechat-mini/miniprogram/view-models/settings.ts apps/wechat-mini/miniprogram/pages/settings/settings.ts apps/wechat-mini/miniprogram/pages/settings/settings.wxml apps/wechat-mini/miniprogram/pages/settings/settings.wxss apps/wechat-mini/tests/settings-page-flow.test.ts apps/wechat-mini/tests/native-pages.test.ts
@@ -633,7 +633,7 @@ git commit -m "feat: hide release storage diagnostics"
 - Produces: `<app-navigation title="训练" show-back="{{false}}" />` and the matching pushed-page form with `show-back="{{true}}"`.
 - Consumes: optional `wx.getWindowInfo()` and `wx.getMenuButtonBoundingClientRect()` with deterministic fallback.
 
-- [ ] **Step 1: Write RED pure geometry and static layout tests**
+- [x] **Step 1: Write RED pure geometry and static layout tests**
 
 Create `navigation-layout.test.ts` with exact standard, narrow, missing-safe-area,
 invalid-capsule, and iPad cases:
@@ -668,7 +668,7 @@ Extend static tests to require global `navigationStyle: "custom"`, `38rpx`,
 weight `700`, `88rpx` back target, single-line ellipsis, no wildcard selector,
 and exactly six page-level component declarations and usages.
 
-- [ ] **Step 2: Run focused tests and verify RED**
+- [x] **Step 2: Run focused tests and verify RED**
 
 Run:
 
@@ -678,7 +678,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/navigation-layout.test.ts
 
 Expected: FAIL because custom navigation and its global config are absent.
 
-- [ ] **Step 3: Implement pure geometry and component behavior**
+- [x] **Step 3: Implement pure geometry and component behavior**
 
 Implement finite-number guards. For valid capsule data use:
 
@@ -706,7 +706,7 @@ Required WXML shape:
 </view>
 ```
 
-- [ ] **Step 4: Register and render custom navigation on all six pages**
+- [x] **Step 4: Register and render custom navigation on all six pages**
 
 Set `window.navigationStyle` to `custom` in `app.json`. Register
 `app-navigation` in each exact page JSON and prepend it before `page-shell`:
@@ -727,7 +727,7 @@ hero titles and existing explicit page buttons.
 Extend `wx.d.ts` only with the geometry methods and optional fields consumed by
 the component; do not widen unrelated APIs to `any`.
 
-- [ ] **Step 5: Run GREEN and real compiler gate**
+- [x] **Step 5: Run GREEN and real compiler gate**
 
 Run:
 
@@ -740,7 +740,7 @@ Expected: focused tests and package compile PASS. Then compile the project in th
 installed WeChat Developer Tools and confirm no WXML/WXSS selector or component
 resolution error before committing.
 
-- [ ] **Step 6: Commit only Task 4 files**
+- [x] **Step 6: Commit only Task 4 files**
 
 ```bash
 git add apps/wechat-mini/miniprogram/view-models/navigation.ts apps/wechat-mini/miniprogram/components/app-navigation/app-navigation.json apps/wechat-mini/miniprogram/components/app-navigation/app-navigation.ts apps/wechat-mini/miniprogram/components/app-navigation/app-navigation.wxml apps/wechat-mini/miniprogram/components/app-navigation/app-navigation.wxss apps/wechat-mini/miniprogram/app.json apps/wechat-mini/miniprogram/types/wx.d.ts apps/wechat-mini/miniprogram/pages/home/home.json apps/wechat-mini/miniprogram/pages/home/home.wxml apps/wechat-mini/miniprogram/pages/scale-degree-config/scale-degree-config.json apps/wechat-mini/miniprogram/pages/scale-degree-config/scale-degree-config.wxml apps/wechat-mini/miniprogram/pages/interval-config/interval-config.json apps/wechat-mini/miniprogram/pages/interval-config/interval-config.wxml apps/wechat-mini/miniprogram/pages/training/training.json apps/wechat-mini/miniprogram/pages/training/training.wxml apps/wechat-mini/miniprogram/pages/statistics/statistics.json apps/wechat-mini/miniprogram/pages/statistics/statistics.wxml apps/wechat-mini/miniprogram/pages/settings/settings.json apps/wechat-mini/miniprogram/pages/settings/settings.wxml apps/wechat-mini/tests/navigation-layout.test.ts apps/wechat-mini/tests/native-pages.test.ts apps/wechat-mini/tests/project-config.test.ts apps/wechat-mini/tests/ui-layout-contract.test.ts
@@ -777,7 +777,7 @@ git commit -m "feat: add readable WeChat top navigation"
 - Produces: component method `switchTab(event)` that commits selected state only in the `success` callback.
 - Preserves: same page paths, labels, colors, and official `wx.switchTab` semantics.
 
-- [ ] **Step 1: Write RED tab behavior and layout tests**
+- [x] **Step 1: Write RED tab behavior and layout tests**
 
 Create `tab-bar.test.ts` around an exported testable state helper:
 
@@ -814,7 +814,7 @@ Extend config and layout tests to require `custom: true`, labels in their
 existing order, `28rpx`, normal weight `600`, selected weight `700`, three 44px
 targets, safe-area padding, and no icon asset.
 
-- [ ] **Step 2: Run focused tests and verify RED**
+- [x] **Step 2: Run focused tests and verify RED**
 
 Run:
 
@@ -824,7 +824,7 @@ npm run test --workspace @goldear/wechat-mini -- tests/tab-bar.test.ts tests/nat
 
 Expected: FAIL because the helper, component, and custom config are absent.
 
-- [ ] **Step 3: Implement the tab switch and page synchronization helpers**
+- [x] **Step 3: Implement the tab switch and page synchronization helpers**
 
 Implement these exact semantics:
 
@@ -851,7 +851,7 @@ export function syncCustomTabBar(page: TabPageInstance, selected: number): void 
 Extend `PageInstance` through a separate `TabPageInstance` type and add optional
 `success`/`fail` callbacks to the exact `switchTab` declaration.
 
-- [ ] **Step 4: Implement the official custom-tab-bar component**
+- [x] **Step 4: Implement the official custom-tab-bar component**
 
 Use this fixed list in component data:
 
@@ -871,7 +871,7 @@ WXSS must contain these literal contracts:
 
 ```css
 .custom-tab-bar { padding-bottom: env(safe-area-inset-bottom); }
-.custom-tab-bar__item { min-height: 88rpx; font-size: 28rpx; font-weight: 600; }
+.custom-tab-bar__item { height: 88rpx; min-height: 44px; font-size: 28rpx; font-weight: 600; }
 .custom-tab-bar__item--selected { color: #a47a29; font-weight: 700; }
 ```
 
@@ -879,7 +879,7 @@ Set `tabBar.custom` to `true` while retaining all existing tab declarations.
 Add one shared tab-page bottom reserve class to `app.wxss` and apply it to the
 three tab roots so the final control is never obscured.
 
-- [ ] **Step 5: Synchronize all three tab roots**
+- [x] **Step 5: Synchronize all three tab roots**
 
 At the start of each tab page’s existing `onShow`, call:
 
@@ -892,7 +892,7 @@ syncCustomTabBar(this, 2);
 Use only the matching call in Home, Statistics, and Settings respectively. Keep
 their existing update, data-load, audio, and analytics behavior after the sync.
 
-- [ ] **Step 6: Run GREEN and real component gate**
+- [x] **Step 6: Run GREEN and real component gate**
 
 Run:
 
@@ -906,7 +906,7 @@ Expected: focused tests PASS; package remains within budget. In WeChat Developer
 Tools, switch through all three tabs and verify selected state updates, repeated
 tap is stable, and the bottom bar clears the safe area.
 
-- [ ] **Step 7: Commit only Task 5 files**
+- [x] **Step 7: Commit only Task 5 files**
 
 ```bash
 git add apps/wechat-mini/miniprogram/platform/navigation/tab-bar.ts apps/wechat-mini/miniprogram/custom-tab-bar/index.json apps/wechat-mini/miniprogram/custom-tab-bar/index.ts apps/wechat-mini/miniprogram/custom-tab-bar/index.wxml apps/wechat-mini/miniprogram/custom-tab-bar/index.wxss apps/wechat-mini/miniprogram/app.json apps/wechat-mini/miniprogram/app.wxss apps/wechat-mini/miniprogram/types/page.ts apps/wechat-mini/miniprogram/types/wx.d.ts apps/wechat-mini/miniprogram/pages/home/home.ts apps/wechat-mini/miniprogram/pages/home/home.wxml apps/wechat-mini/miniprogram/pages/statistics/statistics.ts apps/wechat-mini/miniprogram/pages/statistics/statistics.wxml apps/wechat-mini/miniprogram/pages/settings/settings.ts apps/wechat-mini/miniprogram/pages/settings/settings.wxml apps/wechat-mini/tests/tab-bar.test.ts apps/wechat-mini/tests/native-pages.test.ts apps/wechat-mini/tests/project-config.test.ts apps/wechat-mini/tests/ui-layout-contract.test.ts
@@ -927,7 +927,7 @@ git commit -m "feat: add readable WeChat custom tabs"
 - Consumes: Tasks 1–5.
 - Produces: exact automated counts, package bytes, simulator matrix, reviewer findings, We分析 event-registration ledger, and external-gate status.
 
-- [ ] **Step 1: Run fresh complete automated gates**
+- [x] **Step 1: Run fresh complete automated gates**
 
 Run each command separately and record its exact output summary:
 
@@ -946,7 +946,7 @@ no new skip. If the matching Playwright WebKit revision is unavailable, record
 Chromium separately and classify WebKit as an environment blocker rather than a
 test assertion pass.
 
-- [ ] **Step 2: Audit privacy and repository boundaries**
+- [x] **Step 2: Audit privacy and repository boundaries**
 
 Run:
 
@@ -979,7 +979,15 @@ Write text evidence to
 `.superpowers/sdd/wechat-release-navigation-analytics-review.md`. Store images
 only in `/private/tmp/goldear-wechat-ui-review/`.
 
-- [ ] **Step 4: Record We分析 setup without mutating the external console**
+Status: PARTIAL. Five device sizes, all six page titles/back states, all three
+tab selected states, real WXML/WXSS compilation, and develop Settings passed.
+The Developer Tools automation API could not override the app-start
+`getAccountInfoSync` value: a claimed-success mock left the cached develop UI,
+and a subsequent mock returned `wx.getAccountInfoSync not exists`. The API was
+restored. Release hiding remains covered by behavioral tests, while a valid
+release-mode simulator screenshot stays pending and is not reported as PASS.
+
+- [x] **Step 4: Record We分析 setup without mutating the external console**
 
 Add this exact registration checklist to `README.md` and the verification ledger:
 
@@ -999,7 +1007,7 @@ Mark We分析 console creation, data-test acceptance, and first-release dashboar
 observation `PENDING` because those are external mutations not authorized by this
 implementation plan.
 
-- [ ] **Step 5: Perform a read-only final review and close findings locally**
+- [x] **Step 5: Perform a read-only final review and close findings locally**
 
 Review `8ba180c..HEAD` against
 `docs/superpowers/specs/2026-12-17-wechat-release-navigation-analytics-design.md`.
@@ -1008,24 +1016,24 @@ new RED/GREEN tests. Record Minor findings and fix those that affect the approve
 contract. Re-run the affected focused gate after each fix and the complete gate
 after the last fix.
 
-- [ ] **Step 6: Update plan state and verification evidence**
+- [x] **Step 6: Update plan state and verification evidence**
 
 Mark completed checkboxes only for commands and simulator checks actually run.
 Record exact test counts, package bytes, component states, remaining external
 We分析 gates, remaining iPhone/listening/licensing gates, and the unchanged local
 config status in `docs/verification/wechat-mini-program.md`.
 
-- [ ] **Step 7: Commit documentation-only evidence with explicit paths**
+- [x] **Step 7: Commit documentation-only evidence with explicit paths**
 
 ```bash
-git add README.md docs/verification/wechat-mini-program.md docs/superpowers/plans/2026-12-17-wechat-release-navigation-analytics.md
+git add README.md docs/verification/wechat-mini-program.md docs/superpowers/specs/2026-12-17-wechat-release-navigation-analytics-design.md docs/superpowers/plans/2026-12-17-wechat-release-navigation-analytics.md
 git add -f .superpowers/sdd/wechat-release-navigation-analytics-review.md
 git diff --cached --name-only
 git diff --cached --check
 git commit -m "docs: record WeChat release analytics verification"
 ```
 
-Expected staged paths are exactly the four paths above. They never include a
+Expected staged paths are exactly the five paths above. They never include a
 Developer Tools config, screenshot, WAV, generated shared module, or `resource/`.
 
 ---

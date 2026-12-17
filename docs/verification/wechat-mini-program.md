@@ -137,6 +137,85 @@ reviewer 随后只读复查当前证据工作树，确认所有既有 Critical/I
 
 微信 UI 布局 reviewer 只读检查 `fc2d836..06049b6`，确认无 Critical/Important，代码和布局 Ready to merge。其唯一 Minor 是初版截图证据未覆盖 persistence-retry、统计 empty/loading/error、设置 busy/requested 和非首页宽屏页面；上述状态补图后经 follow-up review 全部关闭，最终无 Critical/Important/Minor。
 
+## 2026-12-17 正式版导航、设置与 We分析
+
+### 实施提交
+
+| Commit | 内容 |
+| --- | --- |
+| `8ba180c` | 自定义导航、正式版设置与 We分析设计 |
+| `004b04b` | 六任务 TDD 实施计划 |
+| `72620f1` | release 环境与类型化 We分析边界 |
+| `cd03941` | 训练漏斗、统计与可靠性事件 |
+| `4d9a9e1` | 正式版隐藏存储诊断并保留音频状态 |
+| `ab58d93` | 胶囊安全的自定义顶部导航 |
+| `dae034a` | 官方 custom TabBar 与选中态同步 |
+| `f867c0d` | 关闭独立审查的全部 Important/Minor |
+
+### 功能结果
+
+- 顶部改为第一方 custom navigation：标题 `38rpx / 700`，返回键与标题避开
+  状态栏和胶囊；测量失败使用确定性 fallback；导航行保留 `88rpx` 响应式
+  高度，交互区有 `44px` 真正下限。
+- 底部改为官方 custom TabBar：三项维持“训练 / 统计 / 设置”；普通文字
+  `28rpx / 600`，选中态 `700`；重复点击 no-op，只有 `switchTab.success`
+  才提交选中态；安全区和页面底部预留生效。
+- 正式版与未知环境不渲染“微信本地存储”卡片，也不为隐藏 UI 调用
+  `getStorageInfoSync()`；开发版和体验版保留诊断；音频卡片在所有环境继续
+  显示 `piano-demo-v2`、`7 / 7` 和约 `905 KiB`。
+- We分析只在 `release` 使用 `wx.reportEvent`。九类事件覆盖活跃、模块选择、
+  开始、持久化作答、完成、中途退出、统计查看、重置和可靠性失败。
+- `question_index` 限定 `1..50`；完成耗时使用存储已接受的精确 `endedAt`；
+  持久化重试、重复完成和 stale statistics request 不重复上报。
+- `runtime_failure` 新增完成持久化闭环
+  `session_finish/session_finish_failed`。update safety block 不计为失败。
+- payload 不含用户/设备标识、原始答案、MIDI/音高、session ID、fingerprint、
+  存储内容、自由文本、异常 message/stack、URL 或客户端时间戳。
+
+### 新鲜自动化证据
+
+`2026-12-17` 在 `f867c0d` 新鲜运行：
+
+- `npm run check`: PASS；
+  - shared core：`16` 个测试文件、`114` 项测试；
+  - React PWA：`17` 个测试文件、`236` 项测试；
+  - 原生微信：`19` 个测试文件、`86` 项测试；
+  - cross-platform parity：`11` 个测试文件、`23` 项测试；
+  - 合计：`63` 个测试文件、`459` 项测试；
+- PWA TypeScript/Vite/PWA 构建 PASS，precache `14 entries (297.37 KiB)`；
+- `npm run e2e`: `13 passed`, `1 skipped`；跳过项仍仅为批准的 WebKit
+  offline reload；
+- workspace/resource boundary：PASS；
+- 微信主包：`1127342` bytes，小于 `1250000` bytes；WAV `7` 个、
+  `926408` bytes；
+- `git diff --check 8ba180c..f867c0d`：PASS。
+
+### 真实编译与模拟器
+
+- WeChat Developer Tools `2.02.2612010`、wechatide skill `0.3.16`，版本
+  `equal`、登录有效；
+- 受影响的 `8` 个 WXML 与 `3` 个 WXSS 入口逐文件真实编译全部
+  `success: true`；
+- 模拟器 console 对 `error|fail|exception` 的过滤结果为空；
+- 首页覆盖 `327 × 327`、`346 × 781`、`375 × 812`、`430 × 932`、
+  `744 × 1133`；标题均避开胶囊，Tab 保持可读且选中态明显；
+- 375px 统计与设置页选中态通过；截图只位于
+  `/private/tmp/goldear-wechat-ui-review/`；
+- 微信自动化工具无法可靠覆盖 app 启动时缓存的 `getAccountInfoSync`：一次
+  mock 返回成功但页面仍保持 develop，随后 mock 明确返回 API 不存在；API 已
+  restore。因此 release 隐藏卡片有自动化行为证据，但没有有效的 release-mode
+  模拟器截图，不把失败截图计为 PASS。
+
+### 独立审查
+
+只读 reviewer 检查 `8ba180c..dae034a`：无 Critical，发现六个 Important 与
+两个 Minor。`f867c0d` 以 RED/GREEN 全部关闭：精确完成时间、44px floor、
+viewport ownership、question index 上限、行为级事件测试、session finish
+失败事件、reportEvent getter 隔离和测量 API throw fallback。修复后的完整
+Gate 与真实编译证据见上。
+
+文字证据：`.superpowers/sdd/wechat-release-navigation-analytics-review.md`。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
@@ -155,6 +234,8 @@ reviewer 随后只读复查当前证据工作树，确认所有既有 Critical/I
 | --- | --- | --- |
 | 微信开发者工具打开项目 | PASS | 已安装并导入 `apps/wechat-mini/`；真实 WXML/WXSS 编译、运行时和截图矩阵通过 |
 | 注册小程序 AppID | PASS（仅本地） | 真实 AppID 位于 Git 忽略的 private config；Git 跟踪/包体均不包含 |
+| We分析后台配置 | PENDING | 创建并发布九类事件/属性，通过数据测试，并观察首个正式版 DAU、留存与训练漏斗 |
+| release 设置页实包截图 | PENDING | 在真实 release 构建确认只显示音频卡片，不显示微信本地存储卡片 |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
 | iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
 | iPhone PWA/微信设备回录频率 | PENDING | 对 MIDI 48–84 做独立分析工具或音频接口回录，目标误差 ≤ `0.5 cents` |

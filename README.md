@@ -40,6 +40,37 @@ PWA 构建输出位于 `apps/pwa/dist/`。现有 CloudBase 线上版本没有在
 
 真实 AppID、AppSecret、上传私钥、CloudBase 凭证与用户音频缓存不得提交。
 
+## 微信正式版与 We分析
+
+- 正式版通过 `wx.getAccountInfoSync().miniProgram.envVersion === "release"`
+  隐藏“微信本地存储”技术卡片；音频卡片始终保留
+  `piano-demo-v2`、缓存根音数、缓存字节数和诊断播放。
+- 开发版和体验版保留本地存储容量与训练记录说明，便于本地诊断。
+- We分析只在正式版调用 `wx.reportEvent`；开发版、体验版、未知环境、
+  缺失 API、非法 payload 和上报异常全部静默降级。
+- 上报字段只允许固定枚举、`0 | 1` 和有界非负整数；不得加入用户标识、
+  原始答案、MIDI/音高、session ID、fingerprint、存储内容、异常文本或 URL。
+
+发布前在微信 We分析后台创建下列事件和属性：
+
+```text
+app_active(scene, env_version)
+training_module_select(exercise_kind)
+training_start(exercise_kind, question_count)
+training_answer(exercise_kind, question_index, correct, replayed)
+training_complete(exercise_kind, question_count, correct_count, duration_ms)
+training_exit(exercise_kind, answered_count, question_count)
+statistics_view(exercise_kind, has_points)
+statistics_reset()
+runtime_failure(stage, error_code)
+```
+
+`runtime_failure.stage` 的封闭值为 `session_create`、`session_finish`、
+`audio_prepare`、`audio_play`、`attempt_save`、`statistics_load`、
+`statistics_reset`、`update_apply`；`error_code` 必须是对应的
+`<stage>_failed`。后台事件创建、数据测试和首个正式版漏斗观察属于外部
+Gate，未实际完成前保持 `PENDING`。
+
 ## 验收口径
 
 - PWA 保留原有功能、中文文案、IndexedDB 数据契约、Service Worker 和浏览器 E2E；
