@@ -16,6 +16,7 @@
     "navigationStyle": "custom"
   },
   "tabBar": {
+    "custom": true,
     "backgroundColor": "#fcfbf7",
     "borderStyle": "black",
     "color": "#696b70",

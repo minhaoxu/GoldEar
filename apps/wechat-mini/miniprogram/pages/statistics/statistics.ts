@@ -8,7 +8,8 @@ import {
   analyticsExerciseKind,
   getAnalytics,
 } from "../../platform/analytics/analytics";
-import type { DatasetEvent, PageInstance } from "../../types/page";
+import { syncCustomTabBar } from "../../platform/navigation/tab-bar";
+import type { DatasetEvent, PageInstance, TabPageInstance } from "../../types/page";
 
 type SelectedStatistics = ReturnType<typeof selectStatisticsKind>;
 type StatisticsData = SelectedStatistics & {
@@ -81,7 +82,8 @@ Page({
     resetting: false,
     error: "",
   },
-  onShow(this: PageInstance<StatisticsData>) {
+  onShow(this: TabPageInstance<StatisticsData>) {
+    syncCustomTabBar(this, 1);
     void load(this, true);
   },
   onHide() {

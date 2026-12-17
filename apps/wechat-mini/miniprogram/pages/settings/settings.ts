@@ -1,6 +1,7 @@
 import { getWechatServices, type WechatServices } from "../../runtime/services";
 import { readMiniProgramEnvVersion } from "../../platform/runtime/app-environment";
-import type { PageInstance } from "../../types/page";
+import { syncCustomTabBar } from "../../platform/navigation/tab-bar";
+import type { PageInstance, TabPageInstance } from "../../types/page";
 import { loadStorageDiagnostics } from "../../view-models/settings";
 
 type SettingsData = {
@@ -45,7 +46,8 @@ Page({
     updateAvailable: false,
     updateRequested: false,
   },
-  async onShow(this: PageInstance<SettingsData>) {
+  async onShow(this: TabPageInstance<SettingsData>) {
+    syncCustomTabBar(this, 2);
     try {
       services = await getWechatServices();
       unsubscribeAudio?.();

@@ -3,6 +3,12 @@ export type PageInstance<Data extends object> = {
   setData(update: Partial<Data>): void;
 };
 
+export type TabPageInstance<Data extends object> = PageInstance<Data> & {
+  getTabBar?: () => Readonly<{
+    setData(update: Readonly<{ selected: number }>): void;
+  }> | undefined;
+};
+
 export type ValueEvent<Value = string> = Readonly<{
   detail: Readonly<{ value: Value }>;
 }>;

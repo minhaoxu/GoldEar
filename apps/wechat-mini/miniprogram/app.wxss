@@ -30,6 +30,7 @@ button:active, button:focus { background: #ece2cb; border-color: #a47a29; }
 .primary:active, .primary:focus { color: #fff8f0; background: #414552; border-color: #414552; }
 
 .page-shell { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 40rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); }
+.page-shell.tab-page-shell { padding-bottom: calc(136rpx + env(safe-area-inset-bottom)); }
 .eyebrow { color: #a47a29; font-size: 24rpx; font-weight: 700; letter-spacing: 3rpx; }
 .title { margin: 12rpx 0 18rpx; font-size: 56rpx; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
 .muted { display: block; color: #696b70; line-height: 1.6; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 <app-navigation title="设置" />
-<view class="page-shell">
+<view class="page-shell tab-page-shell">
   <brand />
   <text class="eyebrow">设备与数据</text>
   <view class="title">设置</view>

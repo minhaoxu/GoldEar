@@ -99,4 +99,15 @@ describe("native page artifacts", () => {
       expect(template).toContain("<app-navigation");
     }
   });
+
+  it("synchronizes the official custom tab bar from the three tab roots", async () => {
+    const [home, statistics, settings] = await Promise.all([
+      readFile(resolve(root, "pages/home/home.ts"), "utf8"),
+      readFile(resolve(root, "pages/statistics/statistics.ts"), "utf8"),
+      readFile(resolve(root, "pages/settings/settings.ts"), "utf8"),
+    ]);
+    expect(home).toContain("syncCustomTabBar(this, 0)");
+    expect(statistics).toContain("syncCustomTabBar(this, 1)");
+    expect(settings).toContain("syncCustomTabBar(this, 2)");
+  });
 });

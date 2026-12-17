@@ -132,4 +132,24 @@ describe("native Mini Program layout contract", () => {
     expect(back).toMatch(/min-height:\s*88rpx/);
     expect(`${template}\n${style}`).not.toMatch(/>\s*\*/);
   });
+
+  it("keeps the custom tab bar readable touchable and safe-area aware", async () => {
+    const [template, style] = await Promise.all([
+      readFile(resolve(miniRoot, "custom-tab-bar/index.wxml"), "utf8"),
+      readFile(resolve(miniRoot, "custom-tab-bar/index.wxss"), "utf8"),
+    ]);
+    const bar = selectorRule(style, ".custom-tab-bar");
+    const item = selectorRule(style, ".custom-tab-bar__item");
+    const selected = selectorRule(style, ".custom-tab-bar__item--selected");
+
+    expect(template.match(/class="custom-tab-bar__item/g)).toHaveLength(1);
+    expect(template).toContain("wx:for=\"{{items}}\"");
+    expect(template).not.toContain("<image");
+    expect(bar).toMatch(/padding-bottom:\s*env\(safe-area-inset-bottom\)/);
+    expect(item).toMatch(/min-height:\s*88rpx/);
+    expect(item).toMatch(/font-size:\s*28rpx/);
+    expect(item).toMatch(/font-weight:\s*600/);
+    expect(selected).toMatch(/font-weight:\s*700/);
+    expect(selected).toMatch(/color:\s*#a47a29/);
+  });
 });

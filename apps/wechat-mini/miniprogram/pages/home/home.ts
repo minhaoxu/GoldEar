@@ -1,7 +1,8 @@
 import { HOME_MODULES } from "../../view-models/config";
 import { getAnalytics } from "../../platform/analytics/analytics";
+import { syncCustomTabBar } from "../../platform/navigation/tab-bar";
 import { getAppStore } from "../../runtime/app-store";
-import type { DatasetEvent, PageInstance } from "../../types/page";
+import type { DatasetEvent, PageInstance, TabPageInstance } from "../../types/page";
 
 type HomeData = {
   modules: typeof HOME_MODULES;
@@ -22,7 +23,8 @@ Page({
     updateAvailable: false,
     updateRequested: false,
   },
-  onShow(this: PageInstance<HomeData>) {
+  onShow(this: TabPageInstance<HomeData>) {
+    syncCustomTabBar(this, 0);
     unsubscribeUpdate?.();
     const store = getAppStore();
     unsubscribeUpdate = store.updates.subscribe(() => refresh(this));

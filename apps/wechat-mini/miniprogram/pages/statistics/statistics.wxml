@@ -1,5 +1,5 @@
 <app-navigation title="统计" />
-<view class="page-shell">
+<view class="page-shell tab-page-shell">
   <brand />
   <text class="eyebrow">最近训练</text>
   <view class="title">练习表现</view>

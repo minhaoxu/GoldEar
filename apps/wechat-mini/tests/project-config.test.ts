@@ -37,12 +37,14 @@ describe("native Mini Program project", () => {
       "pages/settings/settings",
     ]);
     expect(app.tabBar).toMatchObject({
+      custom: true,
       list: [
         { pagePath: "pages/home/home", text: "训练" },
         { pagePath: "pages/statistics/statistics", text: "统计" },
         { pagePath: "pages/settings/settings", text: "设置" },
       ],
     });
+    expect(JSON.stringify(app.tabBar)).not.toContain("iconPath");
     expect(app.window).toMatchObject({ navigationStyle: "custom" });
   });
 

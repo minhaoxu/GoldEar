@@ -41,7 +41,11 @@ declare const wx: {
   createWebAudioContext(): unknown;
   navigateTo(options: { url: string; fail?(error: unknown): void }): void;
   navigateBack(options?: { delta?: number }): void;
-  switchTab(options: { url: string }): void;
+  switchTab(options: {
+    url: string;
+    success?(): void;
+    fail?(error: unknown): void;
+  }): void;
   showModal(options: {
     title: string;
     content: string;
