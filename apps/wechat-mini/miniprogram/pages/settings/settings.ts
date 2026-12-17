@@ -1,10 +1,13 @@
 import { getWechatServices, type WechatServices } from "../../runtime/services";
+import { readMiniProgramEnvVersion } from "../../platform/runtime/app-environment";
 import type { PageInstance } from "../../types/page";
+import { loadStorageDiagnostics } from "../../view-models/settings";
 
 type SettingsData = {
   audioState: string;
   audioCacheState: string;
   storageState: string;
+  showStorageDiagnostics: boolean;
   busy: boolean;
   error: string;
   updateAvailable: boolean;
@@ -14,16 +17,17 @@ type SettingsData = {
 let services: WechatServices | null = null;
 let unsubscribeAudio: (() => void) | null = null;
 let unsubscribeUpdate: (() => void) | null = null;
+const envVersion = readMiniProgramEnvVersion(wx);
 
 async function refresh(page: PageInstance<SettingsData>): Promise<void> {
   if (!services) return;
-  const storage = wx.getStorageInfoSync();
+  const storage = loadStorageDiagnostics(envVersion, () => wx.getStorageInfoSync());
   const update = services.appStore.updates.getState();
   const cache = await services.audioCache.status();
   page.setData({
     audioState: services.audio.currentState(),
     audioCacheState: `音频离线缓存：${cache.cachedRootCount} / ${cache.totalRootCount} 个根音 · ${Math.round(cache.cachedBytes / 1024)} KiB · ${cache.assetVersion}`,
-    storageState: `微信本地存储：${storage.currentSize} KB / ${storage.limitSize} KB`,
+    ...storage,
     updateAvailable: update.available,
     updateRequested: update.requested,
     error: update.error,
@@ -35,6 +39,7 @@ Page({
     audioState: "尚未启用",
     audioCacheState: "正在检查音频离线缓存…",
     storageState: "正在检查微信本地存储…",
+    showStorageDiagnostics: envVersion === "develop" || envVersion === "trial",
     busy: false,
     error: "",
     updateAvailable: false,
@@ -49,7 +54,7 @@ Page({
       unsubscribeUpdate = services.appStore.updates.subscribe(() => { void refresh(this); });
       await refresh(this);
     } catch {
-      this.setData({ error: "无法读取音频和本地存储状态。" });
+      this.setData({ error: "无法读取音频和设置状态。" });
     }
   },
   onHide() {

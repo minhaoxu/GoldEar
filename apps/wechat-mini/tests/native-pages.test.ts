@@ -75,4 +75,12 @@ describe("native page artifacts", () => {
     expect(settings).toContain('stage: "audio_play"');
     expect(settings).toContain('stage: "update_apply"');
   });
+
+  it("keeps audio cache status visible while release storage details are conditional", async () => {
+    const settings = await readFile(resolve(root, "pages/settings/settings.wxml"), "utf8");
+    const audioCard = settings.match(/<view class="card"><view class="section-title">音频<\/view>(.*?)<\/view>/s)?.[1] ?? "";
+    expect(audioCard).toContain("{{audioCacheState}}");
+    expect(settings).toContain('wx:if="{{showStorageDiagnostics}}"');
+    expect(settings).toContain("{{storageState}}");
+  });
 });
