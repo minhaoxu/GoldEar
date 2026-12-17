@@ -1,3 +1,4 @@
+<app-navigation title="统计" />
 <view class="page-shell">
   <brand />
   <text class="eyebrow">最近训练</text>

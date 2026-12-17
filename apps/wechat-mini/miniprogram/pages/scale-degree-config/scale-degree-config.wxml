@@ -1,3 +1,4 @@
+<app-navigation title="配置调内音级" show-back="{{true}}" />
 <view class="page-shell">
   <brand />
   <text class="eyebrow">调内音级 · 钢琴</text>

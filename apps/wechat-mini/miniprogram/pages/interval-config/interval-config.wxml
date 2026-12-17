@@ -1,3 +1,4 @@
+<app-navigation title="配置音程" show-back="{{true}}" />
 <view class="page-shell">
   <brand />
   <text class="eyebrow">音程 · 钢琴</text>

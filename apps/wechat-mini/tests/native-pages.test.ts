@@ -83,4 +83,20 @@ describe("native page artifacts", () => {
     expect(settings).toContain('wx:if="{{showStorageDiagnostics}}"');
     expect(settings).toContain("{{storageState}}");
   });
+
+  it("registers and renders the shared custom navigation on every page", async () => {
+    for (const page of pages) {
+      const [configSource, template] = await Promise.all([
+        readFile(resolve(root, "pages", `${page}.json`), "utf8"),
+        readFile(resolve(root, "pages", `${page}.wxml`), "utf8"),
+      ]);
+      const config = JSON.parse(configSource) as {
+        usingComponents?: Record<string, string>;
+      };
+      expect(config.usingComponents?.["app-navigation"]).toBe(
+        "/components/app-navigation/app-navigation",
+      );
+      expect(template).toContain("<app-navigation");
+    }
+  });
 });

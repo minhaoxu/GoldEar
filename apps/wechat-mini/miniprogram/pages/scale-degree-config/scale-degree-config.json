@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "配置调内音级",
   "usingComponents": {
+    "app-navigation": "/components/app-navigation/app-navigation",
     "brand": "/components/brand/brand"
   }
 }

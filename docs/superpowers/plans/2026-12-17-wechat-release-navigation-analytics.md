@@ -649,7 +649,7 @@ describe("custom navigation geometry", () => {
       { top: 51, bottom: 83, left: 288, right: 363, width: 75, height: 32 },
     )).toEqual({
       statusBarHeight: 47,
-      navigationRowHeight: 40,
+      navigationRowHeight: 44,
       titleSidePadding: 99,
     });
   });
@@ -684,7 +684,7 @@ Implement finite-number guards. For valid capsule data use:
 
 ```ts
 const topGap = Math.max(0, capsule.top - statusBarHeight);
-const navigationRowHeight = Math.max(40, capsule.height + topGap * 2);
+const navigationRowHeight = Math.max(44, capsule.height + topGap * 2);
 const titleSidePadding = Math.max(56, windowWidth - capsule.left + 12);
 ```
 

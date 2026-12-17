@@ -1,3 +1,4 @@
+<app-navigation title="设置" />
 <view class="page-shell">
   <brand />
   <text class="eyebrow">设备与数据</text>

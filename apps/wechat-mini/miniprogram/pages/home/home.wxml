@@ -1,3 +1,4 @@
+<app-navigation title="训练" />
 <view class="page-shell">
   <brand />
   <text class="eyebrow">每天，听得更清楚一点</text>

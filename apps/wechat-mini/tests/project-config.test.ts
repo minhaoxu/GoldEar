@@ -43,6 +43,7 @@ describe("native Mini Program project", () => {
         { pagePath: "pages/settings/settings", text: "设置" },
       ],
     });
+    expect(app.window).toMatchObject({ navigationStyle: "custom" });
   });
 
   it("wires production audio to the bundled v2 path without a remote base URL", async () => {

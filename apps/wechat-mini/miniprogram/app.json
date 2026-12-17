@@ -12,7 +12,8 @@
     "backgroundTextStyle": "dark",
     "navigationBarBackgroundColor": "#282b37",
     "navigationBarTextStyle": "white",
-    "navigationBarTitleText": "金耳朵"
+    "navigationBarTitleText": "金耳朵",
+    "navigationStyle": "custom"
   },
   "tabBar": {
     "backgroundColor": "#fcfbf7",

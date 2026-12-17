@@ -8,6 +8,20 @@ declare const wx: {
   };
   getSystemInfoSync(): {
     SDKVersion: string;
+    windowWidth?: number;
+    statusBarHeight?: number;
+  };
+  getWindowInfo?(): {
+    windowWidth?: number;
+    statusBarHeight?: number;
+  };
+  getMenuButtonBoundingClientRect?(): {
+    top?: number;
+    bottom?: number;
+    left?: number;
+    right?: number;
+    width?: number;
+    height?: number;
   };
   getAccountInfoSync?(): {
     miniProgram?: {

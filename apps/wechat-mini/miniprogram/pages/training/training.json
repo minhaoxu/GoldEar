@@ -2,6 +2,7 @@
   "navigationBarTitleText": "训练",
   "disableScroll": false,
   "usingComponents": {
+    "app-navigation": "/components/app-navigation/app-navigation",
     "brand": "/components/brand/brand"
   }
 }

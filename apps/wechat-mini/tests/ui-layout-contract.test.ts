@@ -114,4 +114,22 @@ describe("native Mini Program layout contract", () => {
     expect(statisticsStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
     expect(updateStyle).toMatch(/@media\s*\(max-width:\s*350px\)/);
   });
+
+  it("keeps custom navigation readable capsule-safe and compiler-safe", async () => {
+    const [template, style] = await Promise.all([
+      readFile(resolve(miniRoot, "components/app-navigation/app-navigation.wxml"), "utf8"),
+      readFile(resolve(miniRoot, "components/app-navigation/app-navigation.wxss"), "utf8"),
+    ]);
+    const title = selectorRule(style, ".app-navigation__title");
+    const back = selectorRule(style, ".app-navigation__back");
+
+    expect(template).toContain("{{titleSidePadding}}px");
+    expect(title).toMatch(/font-size:\s*38rpx/);
+    expect(title).toMatch(/font-weight:\s*700/);
+    expect(title).toMatch(/white-space:\s*nowrap/);
+    expect(title).toMatch(/text-overflow:\s*ellipsis/);
+    expect(back).toMatch(/min-width:\s*88rpx/);
+    expect(back).toMatch(/min-height:\s*88rpx/);
+    expect(`${template}\n${style}`).not.toMatch(/>\s*\*/);
+  });
 });

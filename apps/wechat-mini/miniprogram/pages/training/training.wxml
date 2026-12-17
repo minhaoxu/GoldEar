@@ -1,3 +1,4 @@
+<app-navigation title="{{title}}" show-back="{{true}}" />
 <view class="page-shell">
   <brand />
   <view class="training-top"><text class="training-progress">已保存有效题数：{{includedCount}} / {{questionCount}}</text><button class="training-exit" size="mini" disabled="{{busy || phase === 'completed'}}" bindtap="exit">退出训练</button></view>

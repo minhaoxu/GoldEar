@@ -1,0 +1,6 @@
+<view class="app-navigation" style="padding-top: {{statusBarHeight}}px;">
+  <view class="app-navigation__row" style="height: {{navigationRowHeight}}px; padding-left: {{titleSidePadding}}px; padding-right: {{titleSidePadding}}px;">
+    <button wx:if="{{showBack}}" class="app-navigation__back" aria-label="返回" bindtap="tapBack">←</button>
+    <text class="app-navigation__title">{{title}}</text>
+  </view>
+</view>
