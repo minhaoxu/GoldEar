@@ -6,6 +6,10 @@ import {
   type TrainingRepository,
 } from "../shared-generated/index.js";
 import { MINI_PROGRAM_BASE_LIBRARY } from "../config/runtime";
+import {
+  getAnalytics,
+  type AnalyticsReporter,
+} from "../platform/analytics/analytics";
 import { assertWebAudioCompatibility } from "../platform/audio/compatibility";
 import {
   createWechatAudioAssetIO,
@@ -28,6 +32,7 @@ export type PendingTraining =
 
 export type WechatServices = Readonly<{
   appStore: AppStore;
+  analytics: AnalyticsReporter;
   audio: AudioPort;
   audioCache: WechatSampleCache;
   preferences: ReturnType<typeof createWechatPreferences>;
@@ -49,6 +54,7 @@ async function createServices(): Promise<WechatServices> {
   const system = wx.getSystemInfoSync();
   assertWebAudioCompatibility(system.SDKVersion || MINI_PROGRAM_BASE_LIBRARY);
   const appStore = getAppStore();
+  const analytics = getAnalytics();
   const preferences = createWechatPreferences(wx as unknown as WxStorageApi);
   const repository = await openWechatTrainingRepository(wx as unknown as WxStorageApi, randomUUID);
   const io = createWechatAudioAssetIO(wx as unknown as WechatAudioAssetApi);
@@ -61,7 +67,7 @@ async function createServices(): Promise<WechatServices> {
     createContext: () => wx.createWebAudioContext() as unknown as WechatWebAudioContext,
     sampleCache,
   });
-  return { appStore, audio, audioCache: sampleCache, preferences, repository, randomUUID };
+  return { appStore, analytics, audio, audioCache: sampleCache, preferences, repository, randomUUID };
 }
 
 export function initializeWechatServices(): Promise<WechatServices> {

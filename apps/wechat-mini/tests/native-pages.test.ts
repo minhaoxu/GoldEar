@@ -48,4 +48,31 @@ describe("native page artifacts", () => {
     expect(appStyle).toMatch(/button:focus/);
     expect(pageStyles.join("\n")).not.toMatch(/min-height:\s*(?:[0-7]?\d|8[0-7])rpx/);
   });
+
+  it("wires core WeAnalysis events only at named product transitions", async () => {
+    const [services, home, scaleConfig, intervalConfig, training, statistics, settings] = await Promise.all([
+      readFile(resolve(root, "runtime/services.ts"), "utf8"),
+      readFile(resolve(root, "pages/home/home.ts"), "utf8"),
+      readFile(resolve(root, "pages/scale-degree-config/scale-degree-config.ts"), "utf8"),
+      readFile(resolve(root, "pages/interval-config/interval-config.ts"), "utf8"),
+      readFile(resolve(root, "pages/training/training.ts"), "utf8"),
+      readFile(resolve(root, "pages/statistics/statistics.ts"), "utf8"),
+      readFile(resolve(root, "pages/settings/settings.ts"), "utf8"),
+    ]);
+
+    expect(services).toContain("analytics: AnalyticsReporter");
+    expect(services).toContain("const analytics = getAnalytics()");
+    expect(services).toContain("return { appStore, analytics,");
+    expect(home).toContain('report("training_module_select"');
+    expect(scaleConfig).toContain('stage: "audio_prepare"');
+    expect(intervalConfig).toContain('stage: "audio_prepare"');
+    expect(training).toContain('"audio_play"');
+    expect(training).toContain('"session_create"');
+    expect(statistics).toContain('report("statistics_view"');
+    expect(statistics).toContain('report("statistics_reset"');
+    expect(statistics).toContain('stage: "statistics_load"');
+    expect(statistics).toContain('stage: "statistics_reset"');
+    expect(settings).toContain('stage: "audio_play"');
+    expect(settings).toContain('stage: "update_apply"');
+  });
 });

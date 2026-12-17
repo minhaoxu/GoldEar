@@ -8,6 +8,7 @@ import type {
   TrainingRepository,
 } from "@goldear/core";
 
+import type { AnalyticsReporter } from "../miniprogram/platform/analytics/analytics";
 import { createAppLifecycle } from "../miniprogram/platform/lifecycle/app-lifecycle";
 import { openWechatTrainingRepository } from "../miniprogram/platform/storage/training-repository";
 import { buildTrainingView } from "../miniprogram/view-models/training";
@@ -89,8 +90,11 @@ describe("createTrainingRuntime", () => {
       buildFeedback: () => [],
     };
     let now = 100;
+    const report = vi.fn();
+    const analytics: AnalyticsReporter = { report };
     const runtime = createTrainingRuntime({
       audio,
+      analytics,
       repository,
       lifecycle,
       exercise,
@@ -118,7 +122,21 @@ describe("createTrainingRuntime", () => {
     expect(buildTrainingTypeStats({ exerciseKind: "scale-degree", sessions, attempts }).points).toEqual([
       expect.objectContaining({ questionCount: 10, correctCount: 10, score: 1 }),
     ]);
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_start")).toEqual([
+      ["training_start", { exercise_kind: "scale_degree", question_count: 10 }],
+    ]);
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_answer")).toHaveLength(10);
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_complete")).toEqual([
+      ["training_complete", {
+        exercise_kind: "scale_degree",
+        question_count: 10,
+        correct_count: 10,
+        duration_ms: expect.any(Number),
+      }],
+    ]);
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_exit")).toEqual([]);
     runtime.dispose();
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_complete")).toHaveLength(1);
   });
 
   it("keeps durable session creation successful when preference storage throws", async () => {
@@ -176,8 +194,10 @@ describe("createTrainingRuntime", () => {
       buildFeedback: vi.fn(() => []),
     };
     const active = vi.fn();
+    const report = vi.fn();
     const runtime = createTrainingRuntime({
       audio,
+      analytics: { report },
       repository,
       lifecycle,
       exercise,
@@ -196,6 +216,7 @@ describe("createTrainingRuntime", () => {
       inclusion: "excluded",
       excludedReason: "audio-interrupted",
     }));
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_answer")).toEqual([]);
 
     lifecycle.show();
     expect(exercise.nextQuestion).toHaveBeenCalledOnce();
@@ -204,5 +225,85 @@ describe("createTrainingRuntime", () => {
 
     runtime.dispose();
     expect(active.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("reports one save failure one durable answer and one incomplete exit", async () => {
+    const lifecycle = createAppLifecycle();
+    const audio: AudioPort = {
+      resumeFromUserGesture: vi.fn().mockResolvedValue(undefined),
+      play: vi.fn().mockResolvedValue("completed"),
+      cancel: vi.fn(),
+      currentState: vi.fn(() => "running"),
+      subscribeState: vi.fn(() => () => undefined),
+    };
+    const saveAttempt = vi.fn()
+      .mockRejectedValueOnce(new Error("quota"))
+      .mockResolvedValue(undefined);
+    const repository: TrainingRepository = {
+      createSession: vi.fn().mockResolvedValue(undefined),
+      saveAttempt,
+      finishSession: vi.fn().mockResolvedValue(undefined),
+      getSession: vi.fn().mockResolvedValue(undefined),
+      listSessions: vi.fn().mockResolvedValue([]),
+      listAttempts: vi.fn().mockResolvedValue([]),
+      resetTrainingData: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn(),
+    };
+    let questionNumber = 0;
+    const exercise: TrainingExercise = {
+      kind: "scale-degree",
+      title: "调内音级",
+      awaitingAnswerText: "请选择你听到的音级",
+      promptReplayLabel: "重播目标音",
+      answerOptions: [{ value: "1", label: "1级" }, { value: "3", label: "3级" }],
+      answerLabel: (answer) => `${answer}级`,
+      nextQuestion: () => question(`retry-question-${questionNumber += 1}`),
+      buildFeedback: () => [],
+    };
+    const report = vi.fn();
+    const runtime = createTrainingRuntime({
+      audio,
+      analytics: { report },
+      repository,
+      lifecycle,
+      exercise,
+      now: () => 200,
+      session,
+      questionCount: 10,
+      onActiveChange: vi.fn(),
+    });
+
+    await runtime.controller.start();
+    await runtime.controller.answer("1");
+    expect(runtime.controller.getState().phase).toBe("persistence-blocked");
+    expect(report.mock.calls.filter(([eventId]) => eventId === "runtime_failure")).toEqual([
+      ["runtime_failure", {
+        stage: "attempt_save",
+        error_code: "attempt_save_failed",
+      }],
+    ]);
+
+    await runtime.controller.retryPersistence();
+    expect(runtime.controller.getState().phase).toBe("feedback");
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_answer")).toEqual([
+      ["training_answer", {
+        exercise_kind: "scale_degree",
+        question_index: 1,
+        correct: 1,
+        replayed: 0,
+      }],
+    ]);
+
+    await runtime.controller.exit();
+    await runtime.controller.exit();
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_exit")).toEqual([
+      ["training_exit", {
+        exercise_kind: "scale_degree",
+        answered_count: 1,
+        question_count: 10,
+      }],
+    ]);
+    expect(report.mock.calls.filter(([eventId]) => eventId === "training_complete")).toEqual([]);
+    runtime.dispose();
   });
 });

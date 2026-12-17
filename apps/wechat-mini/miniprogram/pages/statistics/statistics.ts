@@ -4,6 +4,10 @@ import {
   type StatisticsPageModel,
 } from "../../view-models/statistics";
 import { getWechatServices, type WechatServices } from "../../runtime/services";
+import {
+  analyticsExerciseKind,
+  getAnalytics,
+} from "../../platform/analytics/analytics";
 import type { DatasetEvent, PageInstance } from "../../types/page";
 
 type SelectedStatistics = ReturnType<typeof selectStatisticsKind>;
@@ -27,6 +31,13 @@ function emptySelected(): SelectedStatistics {
   };
 }
 
+function reportView(selected: SelectedStatistics): void {
+  getAnalytics().report("statistics_view", {
+    exercise_kind: analyticsExerciseKind(selected.selectedKind),
+    has_points: selected.points.length > 0 ? 1 : 0,
+  });
+}
+
 async function load(page: PageInstance<StatisticsData>, preserveVisible: boolean): Promise<void> {
   page.setData({ loading: true, error: "" });
   if (!preserveVisible) page.setData(emptySelected());
@@ -36,8 +47,14 @@ async function load(page: PageInstance<StatisticsData>, preserveVisible: boolean
     const next = await requests.load();
     if (!next) return;
     model = next;
-    page.setData(selectStatisticsKind(model, page.data.selectedKind));
+    const selected = selectStatisticsKind(model, page.data.selectedKind);
+    page.setData(selected);
+    reportView(selected);
   } catch {
+    getAnalytics().report("runtime_failure", {
+      stage: "statistics_load",
+      error_code: "statistics_load_failed",
+    });
     page.setData({ error: "无法读取已保存记录，请重试。" });
   } finally {
     page.setData({ loading: false });
@@ -73,7 +90,9 @@ Page({
   selectKind(this: PageInstance<StatisticsData>, event: DatasetEvent) {
     const kind = event.currentTarget.dataset.kind;
     if (!model || (kind !== "scale-degree" && kind !== "interval")) return;
-    this.setData(selectStatisticsKind(model, kind));
+    const selected = selectStatisticsKind(model, kind);
+    this.setData(selected);
+    reportView(selected);
   },
   retry(this: PageInstance<StatisticsData>) {
     void load(this, false);
@@ -91,8 +110,14 @@ Page({
       const next = await requests.reset();
       if (!next) return;
       model = next;
-      this.setData(selectStatisticsKind(model, this.data.selectedKind));
+      const selected = selectStatisticsKind(model, this.data.selectedKind);
+      this.setData(selected);
+      getAnalytics().report("statistics_reset", {});
     } catch {
+      getAnalytics().report("runtime_failure", {
+        stage: "statistics_reset",
+        error_code: "statistics_reset_failed",
+      });
       this.setData({ error: "重置失败，现有统计数据未删除，请重试。" });
     } finally {
       services.appStore.setOperationBusy(false);

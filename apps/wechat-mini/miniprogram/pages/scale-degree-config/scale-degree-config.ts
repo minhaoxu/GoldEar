@@ -114,6 +114,10 @@ Page({
       setPendingTraining({ kind: "scale-degree", config: this.data.config });
       wx.navigateTo({ url: "/pages/training/training" });
     } catch {
+      ready.analytics.report("runtime_failure", {
+        stage: "audio_prepare",
+        error_code: "audio_prepare_failed",
+      });
       this.setData({ error: "无法开始训练，请检查音频和本地存储后重试。" });
     } finally {
       this.setData({ busy: false });

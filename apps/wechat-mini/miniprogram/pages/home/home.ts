@@ -1,4 +1,5 @@
 import { HOME_MODULES } from "../../view-models/config";
+import { getAnalytics } from "../../platform/analytics/analytics";
 import { getAppStore } from "../../runtime/app-store";
 import type { DatasetEvent, PageInstance } from "../../types/page";
 
@@ -33,6 +34,9 @@ Page({
   },
   openModule(this: PageInstance<HomeData>, event: DatasetEvent) {
     const kind = event.currentTarget.dataset.kind;
+    getAnalytics().report("training_module_select", {
+      exercise_kind: kind === "interval" ? "interval" : "scale_degree",
+    });
     wx.navigateTo({
       url: kind === "interval"
         ? "/pages/interval-config/interval-config"
@@ -40,6 +44,13 @@ Page({
     });
   },
   async applyUpdate() {
-    await getAppStore().updates.apply();
+    try {
+      await getAppStore().updates.apply();
+    } catch {
+      getAnalytics().report("runtime_failure", {
+        stage: "update_apply",
+        error_code: "update_apply_failed",
+      });
+    }
   },
 });
