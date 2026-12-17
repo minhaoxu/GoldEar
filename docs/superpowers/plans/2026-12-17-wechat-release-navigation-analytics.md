@@ -1007,6 +1007,15 @@ Mark We分析 console creation, data-test acceptance, and first-release dashboar
 observation `PENDING` because those are external mutations not authorized by this
 implementation plan.
 
+**2026-12-17 addendum:** the user separately authorized console setup and
+acceptance (“你帮我配置好，并验证验收”). The nine events and thirteen
+properties were created in the We分析 console for the real AppID, and all nine
+events showed “上报正常” in develop-simulator test collection through a
+default-off local acceptance gate (`goldear_analytics_acceptance_v1`). Console
+schema and develop data-test acceptance are now DONE with evidence in
+`docs/verification/wechat-mini-program.md`; trial/real-device acceptance and
+first-release DAU/funnel observation remain external PENDING gates.
+
 - [x] **Step 5: Perform a read-only final review and close findings locally**
 
 Review `8ba180c..HEAD` against

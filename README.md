@@ -46,12 +46,17 @@ PWA 构建输出位于 `apps/pwa/dist/`。现有 CloudBase 线上版本没有在
   隐藏“微信本地存储”技术卡片；音频卡片始终保留
   `piano-demo-v2`、缓存根音数、缓存字节数和诊断播放。
 - 开发版和体验版保留本地存储容量与训练记录说明，便于本地诊断。
-- We分析只在正式版调用 `wx.reportEvent`；开发版、体验版、未知环境、
-  缺失 API、非法 payload 和上报异常全部静默降级。
+- We分析默认只在正式版（`envVersion === "release"`）调用 `wx.reportEvent`；
+  未知环境、缺失 API、非法 payload 和上报异常全部静默降级。
+- 开发版/体验版验收使用**默认关闭**的本地门：在开发者工具 Storage 写入
+  精确布尔 `goldear_analytics_acceptance_v1 = true`（字符串 `"true"` 无效，
+  仅 develop/trial 生效）并重启，才向 We分析“测试事件”收集上报；验收后删除
+  该键。正式版不读取此开关，上报行为不受影响。
 - 上报字段只允许固定枚举、`0 | 1` 和有界非负整数；不得加入用户标识、
   原始答案、MIDI/音高、session ID、fingerprint、存储内容、异常文本或 URL。
 
-发布前在微信 We分析后台创建下列事件和属性：
+下列九类事件与十三个属性已于 `2026-12-17` 在 We分析后台创建并绑定；
+develop 模拟器对九类事件的“测试事件”收集均显示“上报正常”。事件合同：
 
 ```text
 app_active(scene, env_version)
@@ -68,8 +73,26 @@ runtime_failure(stage, error_code)
 `runtime_failure.stage` 的封闭值为 `session_create`、`session_finish`、
 `audio_prepare`、`audio_play`、`attempt_save`、`statistics_load`、
 `statistics_reset`、`update_apply`；`error_code` 必须是对应的
-`<stage>_failed`。后台事件创建、数据测试和首个正式版漏斗观察属于外部
-Gate，未实际完成前保持 `PENDING`。
+`<stage>_failed`。后台 Schema 与 develop 测试事件验收已完成（证据见
+`docs/verification/wechat-mini-program.md` 的 2026-12-17 小节）；体验版真机
+验收与发布后首个正式版 DAU、留存、训练漏斗观察仍为外部 Gate。
+
+### 如何触发 release 编译与正式上报
+
+1. 用微信开发者工具打开 `apps/wechat-mini/`，确认 AppID 为已开通 We分析的
+   小程序（真实 AppID 只放在 Git 忽略的 `project.private.config.json`），
+   先跑通 `npm run check:wechat` 与主包体积审计；
+2. 点击开发者工具右上角 **上传**，填写版本号与备注：上传产物是开发版本，
+   运行时 `envVersion=develop`，默认不产生正式上报；
+3. 登录微信公众平台 `mp.weixin.qq.com` → **管理 → 版本管理**，在“开发版本”
+   中找到刚上传的版本，可先设为体验版做真机验收（trial 需打开上面的本地
+   验收门才能在“测试事件”中看数据）；
+4. 体验验收通过后在同一开发版本上 **提交审核**，按后台要求补全类目与隐私
+   指引；审核通过后回到 **版本管理** 手动 **发布**；
+5. 发布后正式版本 `envVersion=release`，无需任何开关即通过
+   `wx.reportEvent` 上报九类事件，在 We分析后台观察正式 DAU、留存与训练漏斗。
+
+本仓库工作流不自动上传、提交审核或发布；这些步骤需要账号权限与人工确认。
 
 ## 验收口径
 

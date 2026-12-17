@@ -216,6 +216,100 @@ Gate 与真实编译证据见上。
 
 文字证据：`.superpowers/sdd/wechat-release-navigation-analytics-review.md`。
 
+## 2026-12-17 We分析后台配置与 develop 测试事件验收
+
+原计划约束“不配置真实 We分析后台”；用户在执行过程中明确表示已开通
+We分析并追加授权“帮我配置好，并验证验收”，因此本节记录经授权的外部
+控制台变更。真实 AppID 只保存在 Git 忽略的
+`apps/wechat-mini/project.private.config.json`，本文与 Git 跟踪文件均不记录。
+
+### 后台 Schema（已创建）
+
+在 We分析“上报管理”创建 `13` 个属性：
+
+| 属性 | 类型 | 属性 | 类型 |
+| --- | --- | --- | --- |
+| `scene` | int | `correct_count` | int |
+| `env_version` | string | `duration_ms` | int |
+| `exercise_kind` | string | `answered_count` | int |
+| `question_count` | int | `has_points` | int |
+| `question_index` | int | `stage` | string |
+| `correct` | int | `error_code` | string |
+| `replayed` | int | | |
+
+创建 `9` 个元事件并按合同绑定属性：
+
+```text
+app_active(scene, env_version)
+training_module_select(exercise_kind)
+training_start(exercise_kind, question_count)
+training_answer(exercise_kind, question_index, correct, replayed)
+training_complete(exercise_kind, question_count, correct_count, duration_ms)
+training_exit(exercise_kind, answered_count, question_count)
+statistics_view(exercise_kind, has_points)
+statistics_reset()
+runtime_failure(stage, error_code)
+```
+
+后台返回“9个事件创建成功”。配置截图与 DOM 提取证据位于
+`/private/tmp/goldear-wedata-final-evidence/`（`events-created.png`、
+`properties-created.png`、`wedata-acceptance-results.json`、
+`acceptance-rows.json`、`collector.log`），`/private/tmp` 不进入 Git。
+
+### develop 测试事件验收（9/9 上报正常）
+
+为在开发者工具 develop 环境验收，新增**默认关闭**的本地验收门：仅当
+`wx.getStorageSync("goldear_analytics_acceptance_v1") === true`（精确布尔，
+字符串 `"true"` 与异常均视为关闭）且 `envVersion` 为 `develop`/`trial` 时
+才允许 `wx.reportEvent`；`unknown` 即使开关为 `true` 也不上报；`release`
+路径不读取该开关，始终按原合同上报。该门有独立行为测试，不改变正式版行为。
+
+开发者工具项目已切换到 We分析后台对应的真实 AppID（仅私有配置），重开后
+`automation_evaluate` 确认 `envVersion=develop` 且
+`typeof wx.reportEvent === "function"`。在模拟器完成首页选择、一组 10 题
+调内音级训练、统计查看/重置和中途退出；We分析九个“测试事件”收集页全部
+显示“上报正常”：
+
+| 事件 | 验收行（节选，后台原文） |
+| --- | --- |
+| `app_active` | `12-17 16:51:43 1001 develop` |
+| `training_module_select` | `12-17 16:53:13 scale_degree`（退出流程另产生 `17:03:14`） |
+| `training_start` | `12-17 16:53:40 scale_degree 10` |
+| `training_answer` | `16:54:07..16:57:11` 共 10 行，`question_index=1..10` |
+| `training_complete` | `12-17 16:57:14 scale_degree 10 0 216971` |
+| `training_exit` | `12-17 17:03:55 scale_degree 0 10` |
+| `statistics_view` | `12-17 16:58:54 scale_degree 1` |
+| `statistics_reset` | `12-17 16:59:55` |
+| `runtime_failure` | `16:54:52..17:03:43` 共 7 行 `audio_play audio_play_failed` |
+
+快速自动答题曾触发模拟器 `audio-blocked`，其 6 次 `audio_play_failed`
+同样被测试收集判为“上报正常”，失败事件通道一并得到真实验证；随后通过
+模拟器可信点击恢复音频并完成 10 题。统计重置通过仅存在于当次运行时的
+`wx.showModal` 自动确认完成，未写入产品代码。
+
+边界：这是 **develop 模拟器 + We分析“测试事件”收集**验收，证明后台
+Schema、属性类型和 `wx.reportEvent` 通道正确；它**不是**体验版/正式版验收，
+测试收集数据也不替代正式报表。体验版真机与发布后首个正式版 DAU、留存、
+训练漏斗仍为外部 PENDING Gate。
+
+### 验收门改动后的新鲜 Gate
+
+`2026-12-17` 在验收门代码与文档改动后新鲜运行：
+
+- `npm run check:wechat`：PASS；ESLint 无告警，Vitest `19` 文件 /
+  `91` 测试（其中 `analytics.test.ts` `17/17`，含验收门、精确布尔 storage、
+  unknown 环境拒绝与 trial 透传），TypeScript PASS；
+- 微信主包审计：`1128477` bytes ≤ `1250000`；WAV `7` 个、`926408` bytes；
+- `npm run test:parity`：PASS，`11` 文件 / `23` 测试；
+- `npm run check:core`：PASS，`16` 文件 / `114` 测试；
+- `npm run check:pwa`：lint/test/typecheck 与 Vite PWA 构建均 PASS，
+  precache `14 entries (297.37 KiB)`；
+- `git diff --check`：PASS；
+- 提交只包含 `app.ts`、`app-runtime.ts`、`analytics.ts`、
+  `tests/analytics.test.ts` 与两份文档；DevTools 对 tracked
+  `project.config.json` 的编辑器噪声已还原，真实 AppID 私有配置和 worktree
+  根目录的游离 DevTools 文件均不提交。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
@@ -234,7 +328,7 @@ Gate 与真实编译证据见上。
 | --- | --- | --- |
 | 微信开发者工具打开项目 | PASS | 已安装并导入 `apps/wechat-mini/`；真实 WXML/WXSS 编译、运行时和截图矩阵通过 |
 | 注册小程序 AppID | PASS（仅本地） | 真实 AppID 位于 Git 忽略的 private config；Git 跟踪/包体均不包含 |
-| We分析后台配置 | PENDING | 创建并发布九类事件/属性，通过数据测试，并观察首个正式版 DAU、留存与训练漏斗 |
+| We分析后台配置 | PARTIAL | 九事件/十三属性已在后台创建，develop 模拟器九类事件测试收集全部“上报正常”（2026-12-17）；体验版真机验收与发布后首个正式版 DAU、留存、训练漏斗仍待完成 |
 | release 设置页实包截图 | PENDING | 在真实 release 构建确认只显示音频卡片，不显示微信本地存储卡片 |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
 | iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
