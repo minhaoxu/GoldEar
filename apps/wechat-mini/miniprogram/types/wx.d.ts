@@ -1,4 +1,4 @@
-declare function App(options: Record<string, unknown>): void;
+declare function App<Options extends object>(options: Options): void;
 declare function Page(options: Record<string, unknown>): void;
 declare function Component(options: Record<string, unknown>): void;
 
@@ -9,6 +9,12 @@ declare const wx: {
   getSystemInfoSync(): {
     SDKVersion: string;
   };
+  getAccountInfoSync?(): {
+    miniProgram?: {
+      envVersion?: string;
+    };
+  };
+  reportEvent?(eventId: string, data: Record<string, string | number>): void;
   getStorage(options: unknown): void;
   setStorage(options: unknown): void;
   removeStorage(options: unknown): void;
