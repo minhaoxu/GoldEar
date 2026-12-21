@@ -1,8 +1,8 @@
 # 微信小程序等价复刻验证
 
-**状态：** 自动化、微信开发者工具模拟器和注册 AppID 本地导入 PASS；iPhone 微信真机听感和样本公开分发授权 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
+**状态：** 自动化、微信开发者工具模拟器和注册 AppID 本地导入 PASS；2026-12-21 一台 iPhone 预览真机已确认设置诊断音与真实训练播放可听（InnerAudio 通道），但完整十项真机清单、耳机/外放听感矩阵和样本公开分发授权仍 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
 
-**日期：** 2026-12-16
+**日期：** 2026-12-16（2026-12-21 更新真机音频结论）
 
 **隔离分支：** `worktree-wechat-mini-parity`
 
@@ -51,8 +51,8 @@
 | 音程配置与校验 | React + localStorage | 原生 checkbox/picker + wx storage | core interval tests、page-model tests、question parity |
 | shuffle bag 和问题生成 | 共享 core | 共享生成 core | `question-parity.test.ts` 固定随机序列 |
 | 播放完成前隐藏答案 | React TrainingScreen | training WXML/view-model | PWA E2E、`page-models.test.ts` |
-| 重播和错误反馈 | Web Audio | `wx.createWebAudioContext` | core feedback tests、WebAudio engine tests |
-| 音频中断排除当前题 | visibility/audio state | App hide/WebAudio state | 89 个 PWA session tests、training runtime test |
+| 重播和错误反馈 | Web Audio | `wx.createInnerAudioContext({ useWebAudioImplement: true })`，每音符一个实例 | core feedback tests、InnerAudio engine tests、iPhone 预览真机确认 |
+| 音频中断排除当前题 | visibility/audio state | App hide/播放 generation 取消并销毁音频实例 | 89 个 PWA session tests、training runtime test、inner-audio-engine cancellation tests |
 | 写入失败阻止下一题并重试 | IndexedDB transaction | generation storage 单实体写入 | PWA E2E、repository contract、training page flow |
 | 完整训练趋势 | IndexedDB raw records | wx storage raw records | recent-training tests、statistics parity |
 | 题型趋势隔离 | 调内音级/音程 | 调内音级/音程 | PWA E2E、statistics page flow |
@@ -310,6 +310,74 @@ Schema、属性类型和 `wx.reportEvent` 通道正确；它**不是**体验版/
   `project.config.json` 的编辑器噪声已还原，真实 AppID 私有配置和 worktree
   根目录的游离 DevTools 文件均不提交。
 
+## 2026-12-21 iPhone 真机无声定位与 InnerAudio 引擎切换
+
+### 现象与定位证据
+
+体验版/预览在 iPhone 上最初完全无声（设置诊断音也无声），缓存页显示
+`7 / 7 · 约 905 KiB`，包内 WAV 读取与 SHA-256 校验在真机通过。启动增加
+`wx.setInnerAudioOption({ obeyMuteSwitch: false, speakerOn: true })` 后，
+现象收敛为：第一次点诊断音只响约 0.3 秒即中断，之后每次点击均无声；无红色
+错误、无 `runtime_failure`。
+
+开发/体验版设置页新增**仅本地**的音频轨迹卡片（环形缓冲，不接 WeAnalysis、
+不进 release），为每个事件记录相对毫秒与上下文时钟。关键轨迹（同一台
+iPhone、预览直达 `pages/settings/settings`）：
+
+- 解码正常：`loaded` 报告 `duration: 1.5, numberOfChannels: 1,
+  sampleRate: 44100`，字节数 `132344` 与 `tone-40.wav` 一致；
+- 第一次 A 通道（裸 `wx.createWebAudioContext()`）：
+  `schedule { start: 0.194, releaseEnd: 1.134 }` 后仅 `51ms` 出现
+  `source_ended { ctxTime: 0.258 }`，即 source 在起播约 `64ms` 后被结束
+  （对应听到的约 0.3s）；该次 `cancel { hadActive: false }`、
+  `source_ended { consumed: false, obsolete: false }`，排除应用层取消；
+- 第二、三次点击：`schedule` 与 `source_ended` 的 `ctxTime` 完全相同
+  （`4.098`、`8.94`），source 0ms 即死亡，WebAudio 输出链首次中断后不可自行恢复；
+- 对照 B 探针 `wx.createInnerAudioContext({ useWebAudioImplement: true })`
+  播放同一包内 WAV：`native_probe_create`（+40836ms）→ `canplay`（+25ms）→
+  `play`（+37ms）→ `ended`（+1552ms），完整播完约 1.5s；用户现场确认
+  **“B 有声且正常”**。
+
+结论：该 iPhone 微信客户端上裸 WebAudio 的输出/会话链路存在系统级兼容缺陷；
+采样资源、hash 校验、解码、调度数据与训练状态机均正常。InnerAudio 通道
+（底层使用 WebAudio 实现）可正常出声。
+
+### 修复（commit `2cadf2f`）
+
+- 新增 `miniprogram/platform/audio/inner-audio-engine.ts`，实现同一
+  `AudioPort` 合同：每个音符一个
+  `wx.createInnerAudioContext({ useWebAudioImplement: true })`；按
+  `startMs` 定时器起播、在 `startMs + durationMs + 40ms` 释放截止
+  `stop()/destroy()`；保持 `velocity / sqrt(同组音符数)` 力度归一化与
+  `playbackRateForTuning(shift, tuningCents)` 移调；generation 取消会清理
+  全部定时器并停止/销毁音频实例；生命周期写入本地 `audioTrace`。
+- `runtime/services.ts` 装配切换到新引擎；`audio-session.ts` 在基础库断言后
+  全局设置 `obeyMuteSwitch:false, speakerOn:true`（失败只记录状态，不阻断）。
+- 设置页保留 develop/trial 专属“音频自检轨迹”卡片（800ms 刷新、可长按复制，
+  纯本地）；定位用的临时 B 探针与旧 `web-audio-engine.ts` 及其测试已删除。
+- `assertWebAudioCompatibility("2.19.0")` 保留：该版本同时是
+  `createInnerAudioContext({ useWebAudioImplement })` 选项的基础库下限；
+  其行为测试迁移到独立的 `tests/compatibility.test.ts`。
+
+### 验收
+
+- TDD：新增 `tests/inner-audio-engine.test.ts` 6 个用例（正常完成与力度/
+  移调/src 归一化、延迟事件与释放截止、取消清理、新播放取消旧播放、原生
+  `onError` 拒绝并销毁全部实例、手势后状态与订阅）；`audio-trace.test.ts`
+  4 个、`audio-session.test.ts` 3 个、`compatibility.test.ts` 1 个。
+- 2026-12-21 清理后新鲜 `npm run check:wechat`：PASS；微信子项目
+  `22` 个测试文件 / `102` 项测试，ESLint 与 TypeScript 通过；主包
+  `1137094 / 1250000` bytes，WAV `7` 个 / `926408` bytes；
+  `pages/settings/settings.wxml/.wxss` 经微信开发者工具真实编译器均
+  `success: true`；清理版 auto_preview 整包编译推送成功（total
+  `1068113` bytes）。
+- 真机：在切换到 InnerAudio 引擎的预览构建（auto_preview total
+  `1069786` bytes）上，用户确认设置诊断音 A 每次可听、真实训练（单音、
+  和声与答题反馈）播放正常。提交 `2cadf2f` 相对该构建仅删除临时 B 探针与
+  死代码；清理后的最终提交未再做一次真机听感复核。
+- 未记录该 iPhone 型号、iOS 与微信版本；本次只覆盖播放主路径，**不**据此
+  宣称完成下列十项真机清单或耳机/外放听感矩阵。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
@@ -331,7 +399,7 @@ Schema、属性类型和 `wx.reportEvent` 通道正确；它**不是**体验版/
 | We分析后台配置 | PARTIAL | 九事件/十三属性已在后台创建，develop 模拟器九类事件测试收集全部“上报正常”（2026-12-17）；体验版真机验收与发布后首个正式版 DAU、留存、训练漏斗仍待完成 |
 | release 设置页实包截图 | PENDING | 在真实 release 构建确认只显示音频卡片，不显示微信本地存储卡片 |
 | 样本公开再分发授权 | PENDING | 取得清晰授权或替换为已批准资产后才能公开生产发布 |
-| iPhone 微信真机 | PENDING | 完成下列十项人工清单并记录设备、iOS、微信版本和证据 |
+| iPhone 微信真机 | PARTIAL | 2026-12-21 一台 iPhone 预览确认设置诊断音与真实训练播放可听（InnerAudio 通道，`2cadf2f`）；仍需记录型号/iOS/微信版本，并完成下列十项清单（断网启动、后台/锁屏中断、统计趋势、重置保留配置等） |
 | iPhone PWA/微信设备回录频率 | PENDING | 对 MIDI 48–84 做独立分析工具或音频接口回录，目标误差 ≤ `0.5 cents` |
 | iPhone PWA/微信主观听感 | PENDING | 完成耳机/外放四组合听感矩阵，不能用自动 DSP 代替 |
 
