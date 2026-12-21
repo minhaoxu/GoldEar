@@ -378,6 +378,31 @@ iPhone、预览直达 `pages/settings/settings`）：
 - 未记录该 iPhone 型号、iOS 与微信版本；本次只覆盖播放主路径，**不**据此
   宣称完成下列十项真机清单或耳机/外放听感矩阵。
 
+### 体验候选版 `0.1.0` 上传记录（2026-12-21）
+
+- 经用户在会话中明确选择「立即上传 `0.1.0` 体验版（推荐）」并确认七个 demo
+  WAV 可用于**小范围体验成员测试**后，执行
+  `wechatide -c wechatide upload --upload-version 0.1.0`；异步确认任务
+  `confirmation_upload_88f74cf0-f797-44d1-a943-19ed2993d404` 最终
+  `status: success / detail: execution_success`（2026-12-21 16:34 CST），
+  上传包 `total 1071219 bytes`，对应代码 `d652d45`（音频修复代码为
+  `2cadf2f`，文档提交不进入小程序包）。
+- 该授权**仅覆盖微信后台体验版与被添加的体验成员小范围测试**；不构成
+  Human Gate 2 的公开/生产再分发授权，正式提审与公开发布前仍必须取得钢琴
+  样本再分发许可或替换为已批准资产（见 `docs/assets/sample-baseline.md`）。
+- 上传后仍需在 `mp.weixin.qq.com` 后台完成（CLI 不提供提审/发布能力）：
+  管理 → 版本管理 → 开发版本，找到 `0.1.0` 并「选为体验版」；管理 → 成员管理
+  → 体验成员添加测试微信号；体验版入口路径留空（默认 `pages/home/home`）
+  或显式填 `pages/home/home`，不要使用微信示例的 `page/index/index`。
+- 体验版（`envVersion=trial`）继续显示本地存储诊断卡与音频轨迹卡；WeAnalysis
+  在体验版默认不上报，如需在体验版验证测试事件，须在调试控制台写入精确布尔
+  `wx.setStorageSync("goldear_analytics_acceptance_v1", true)`；正式 release
+  不读该开关并按合同默认上报。
+- 本次上传不等于提交审核或发布。正式发布剩余门槛：样本授权（Human Gate 2）、
+  MIDI 48–84 设备回录 ≤ `0.5 cents`、十项真机清单余下项、耳机/外放听感矩阵、
+  小程序 ICP 备案、后台隐私保护指引与服务类目/主体范围核对、release 实包
+  设置页截图与发布后正式版报表观察。
+
 ## 七个音频文件
 
 | 文件 | SHA-256 |
