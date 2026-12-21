@@ -1,3 +1,6 @@
+// 2.19.0 is the floor for both wx.createWebAudioContext and the
+// createInnerAudioContext({ useWebAudioImplement: true }) driver used by the
+// current InnerAudio playback engine.
 const WEB_AUDIO_MINIMUM = [2, 19, 0] as const;
 
 function versionParts(version: string): readonly number[] {

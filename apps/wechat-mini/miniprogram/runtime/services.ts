@@ -10,6 +10,10 @@ import {
   getAnalytics,
   type AnalyticsReporter,
 } from "../platform/analytics/analytics";
+import {
+  configureWechatAudioSession,
+  type WechatAudioSessionApi,
+} from "../platform/audio/audio-session";
 import { assertWebAudioCompatibility } from "../platform/audio/compatibility";
 import {
   createWechatAudioAssetIO,
@@ -18,9 +22,9 @@ import {
   type WechatSampleCache,
 } from "../platform/audio/sample-cache";
 import {
-  createWechatAudioEngine,
-  type WechatWebAudioContext,
-} from "../platform/audio/web-audio-engine";
+  createWechatInnerAudioEngine,
+  type InnerAudioContextLike,
+} from "../platform/audio/inner-audio-engine";
 import { createWechatPreferences } from "../platform/storage/preferences";
 import { openWechatTrainingRepository } from "../platform/storage/training-repository";
 import type { WxStorageApi } from "../platform/storage/wx-promises";
@@ -53,6 +57,7 @@ function randomUUID(): string {
 async function createServices(): Promise<WechatServices> {
   const system = wx.getSystemInfoSync();
   assertWebAudioCompatibility(system.SDKVersion || MINI_PROGRAM_BASE_LIBRARY);
+  configureWechatAudioSession(wx as unknown as WechatAudioSessionApi);
   const appStore = getAppStore();
   const analytics = getAnalytics();
   const preferences = createWechatPreferences(wx as unknown as WxStorageApi);
@@ -63,8 +68,15 @@ async function createServices(): Promise<WechatServices> {
     bundledBasePath: "assets/audio/piano-demo-v2",
     ...io,
   });
-  const audio = createWechatAudioEngine({
-    createContext: () => wx.createWebAudioContext() as unknown as WechatWebAudioContext,
+  const audio = createWechatInnerAudioEngine({
+    createAudio: () => {
+      if (typeof wx.createInnerAudioContext !== "function") {
+        throw new Error("wechat-inner-audio-unsupported");
+      }
+      return wx.createInnerAudioContext({
+        useWebAudioImplement: true,
+      }) as unknown as InnerAudioContextLike;
+    },
     sampleCache,
   });
   return { appStore, analytics, audio, audioCache: sampleCache, preferences, repository, randomUUID };

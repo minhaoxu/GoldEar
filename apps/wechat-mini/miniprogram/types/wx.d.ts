@@ -39,6 +39,9 @@ declare const wx: {
   getFileSystemManager(): unknown;
   downloadFile(options: unknown): void;
   createWebAudioContext(): unknown;
+  createInnerAudioContext?(options?: {
+    useWebAudioImplement?: boolean;
+  }): unknown;
   navigateTo(options: { url: string; fail?(error: unknown): void }): void;
   navigateBack(options?: { delta?: number }): void;
   switchTab(options: {
