@@ -1,14 +1,39 @@
 # 微信小程序等价复刻验证
 
-**状态：** 自动化、微信开发者工具模拟器和注册 AppID 本地导入 PASS；2026-12-21 一台 iPhone 预览真机已确认设置诊断音与真实训练播放可听（InnerAudio 通道），但完整十项真机清单、耳机/外放听感矩阵和样本公开分发授权仍 PENDING。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
+**状态：** 用户于 2026-12-30 确认微信小程序 `0.1.0` 已公开发布。自动化、开发者工具和真机的既有结果保留在各自日期/候选下；发布确认不补写未记录的验收结果。`piano-demo-v2` 已包内可用，不再需要音频 download 域名。
 
-**日期：** 2026-12-16（2026-12-21 更新真机音频结论）
+**日期：** 2026-12-16（2026-12-30 更新公开发布确认）
 
 **隔离分支：** `worktree-wechat-mini-parity`
 
 **worktree：** `/Users/simon/playground/GoldEar/.trae/worktrees/wechat-mini-parity`
 
 **PWA 行为基线：** `83108604949fcf04710bd33b8a15d7969aeefbd7`
+
+## 2026-12-30 公开版本 `0.1.0` 确认
+
+- 证据来源：用户在当前会话明确说明微信小程序 `0.1.0` 已公开发布，并要求提交
+  worktree 中的代码、更新 `AGENTS.md`。当前产品状态因此为已公开发布。
+- `2026-12-30` 是本次确认的记录日期；实际发布时间及微信后台发布构建标识未在
+  本次会话提供，不推定它们与某个 Git 提交严格对应。
+- 本 worktree 的现有开发历史截至 `65fd126`，包含共享 core、原生页面、包内音频、
+  InnerAudio 修复、正式版导航/设置和 WeAnalysis；本轮提交仅更新开发指导与记录。
+- `2026-12-21` 体验版上传及下文外部 Gate 表是历史快照。它们不再表示小程序仍未
+  发布；未提供新证据的设备矩阵、听感和许可条目也不自动改写为 PASS。
+- 后续维护直接面向已有公开 `0.1.0` 产品，并使用最新代码的重新验证结果。
+
+### 本轮 Git 提交前重新验证
+
+- `npm run check`：core `16` 文件 / `114` 测试、PWA `17` / `236`、微信
+  `22` / `102`、parity `11` / `23`；合计 `66` 文件 / `475` 测试通过，
+  lint、TypeScript 和 PWA/微信构建通过。
+- `npm run e2e`：`13 passed / 1 skipped`；skip 为既有 WebKit 离线重启场景。
+- `node scripts/verify-workspace-layout.mjs`：PASS。
+- `node scripts/audit-wechat-package.mjs`：`1137094` bytes，低于 `1250000`
+  bytes；七个 WAV 合计 `926408` bytes。
+- 两个 checkout 的 `AGENTS.md` 本地链接、npm 命令和路径验证通过；暂存 diff
+  whitespace 检查通过。初次受限沙箱运行因 Vite/report 写入 `EPERM` 失败，
+  相同命令在允许写入和启动浏览器后通过。
 
 ## 实施提交
 
@@ -415,7 +440,10 @@ iPhone、预览直达 `pages/settings/settings`）：
 | `tone-58.wav` | `e2966ec0179db5aee740f7586cee1c9532e7fd407f5aa6b60bacb46178db750d` |
 | `tone-64.wav` | `9d2ff88415b814f44e873e2acf36e9a78d5ec59712e798da1252c299ee418667` |
 
-## 外部 Gate
+## 外部 Gate 历史快照（2026-12-21）
+
+以下是公开发布确认前的证据状态。当前发布状态见上方 2026-12-30 记录；本表
+继续保留当时记录，便于后续按实际证据更新具体条目。
 
 | Gate | 当前状态 | 完成条件 |
 | --- | --- | --- |

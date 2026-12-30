@@ -2,6 +2,13 @@
 
 GoldEar 同时维护 React PWA 与原生微信小程序。两端共享同一套 TypeScript 音乐领域、题目生成、训练状态、fingerprint 和统计逻辑；平台 UI、音频、存储、生命周期与更新分别适配。
 
+## 当前发布状态
+
+用户于 `2026-12-30` 确认微信小程序 `0.1.0` 已公开发布。此日期为确认记录日期，
+不是推定的发布时间。本分支 `worktree-wechat-mini-parity` 保存已开发的小程序与
+共享 workspace；开发指导见 `AGENTS.md`。早期 `2026-12-21` 体验版上传记录保留
+为历史证据，当前状态以用户的公开发布确认为准。
+
 ## 目录
 
 ```text
@@ -97,6 +104,6 @@ runtime_failure(stage, error_code)
 ## 验收口径
 
 - PWA 保留原有功能、中文文案、IndexedDB 数据契约、Service Worker 和浏览器 E2E；
-- 微信端使用 `wx.createWebAudioContext`、包内 hash 校验 WAV、generation storage、App hide/show 和 UpdateManager；
+- 微信生产音频使用 `wx.createInnerAudioContext({ useWebAudioImplement: true })`、包内 hash 校验 WAV、generation storage、App hide/show 和 UpdateManager；
 - 自动化比较源码 core 与微信生成 core 的 fingerprint、题目、AudioPlan、reducer、统计和 repository 行为；
 - 微信开发者工具及 iPhone 微信听感/后台验收属于外部人工 Gate，未执行时只能标记 `PENDING`；音频包内可用不再依赖域名或首次联网。
